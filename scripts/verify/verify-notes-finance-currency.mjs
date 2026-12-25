@@ -104,7 +104,10 @@ try {
     await rates.getByText('1 USD = 32 TWD').waitFor();
     assert.deepEqual(requested.slice(-1), ['/latest/TWD']);
     // Overview: total in TWD = 30000 + 100 × 32 + 10 × 35 (EUR kept its manual rate).
-    await app.getByRole('tab', { name: '總覽' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '總覽', exact: true })
+      .click();
     const total = app.getByRole('group', { name: '合計淨資產' });
     await total.getByText('TWD 33,550.00').waitFor();
     // A cross-currency transfer: TWD 3,200 out, USD 100 in.
@@ -131,7 +134,10 @@ try {
       { 台幣: ['TWD', 2680000], 美金: ['USD', 20000], 歐元: ['EUR', 1000] }
     );
     // The USD account's ledger shows the USD side.
-    await app.getByRole('tab', { name: '交易' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '交易', exact: true })
+      .click();
     await app.getByRole('button', { name: '篩選', exact: true }).click();
     await app.getByLabel('帳戶篩選').selectOption({ label: '美金' });
     const table = app.locator('table.fin-table');
@@ -141,13 +147,19 @@ try {
     await app.getByLabel('帳戶篩選').selectOption('');
     await table.getByText('→ USD 100').waitFor();
     // Switching the base currency: TWD now has no rate into USD.
-    await app.getByRole('tab', { name: '帳戶' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '帳戶', exact: true })
+      .click();
     await rates.getByLabel('主幣別').selectOption('USD');
     await app
       .getByRole('status')
       .filter({ hasText: '主幣別改為 USD' })
       .waitFor();
-    await app.getByRole('tab', { name: '總覽' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '總覽', exact: true })
+      .click();
     await total.getByText('未計入', { exact: false }).waitFor();
     assert.match(await total.innerText(), /TWD/);
     validate(

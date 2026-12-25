@@ -139,7 +139,10 @@ try {
     await all.getByText('超支 TWD 100.00').waitFor();
     assert.equal(await all.locator('.fin-budget-bar.over').count(), 1);
     // The overview warns about it.
-    await app.getByRole('tab', { name: '總覽' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '總覽', exact: true })
+      .click();
     const alerts = app.getByRole('region', { name: '預算提醒' });
     await alerts
       .getByRole('listitem')
@@ -147,7 +150,11 @@ try {
       .getByText('超支 TWD 100.00')
       .waitFor();
     await alerts.getByRole('button', { name: '看預算' }).click();
-    await app.getByRole('tab', { name: '預算', selected: true }).waitFor();
+    await page
+      .locator("[aria-label='帳本分頁'] [aria-current='page']", {
+        hasText: '預算',
+      })
+      .waitFor();
 
     // The note block shows the same budgets, privately.
     const note = (
@@ -223,7 +230,10 @@ try {
       '20'
     );
     // The overview lists open goals and links to the Goals tab.
-    await app.getByRole('tab', { name: '總覽' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '總覽', exact: true })
+      .click();
     const summary = app.getByRole('region', { name: '儲蓄目標' });
     await summary.getByText('日本旅行').waitFor();
     assert.equal(

@@ -113,6 +113,7 @@ import {
 import { followNewLine, leaveLinkEnd } from './enter-follow';
 import { FindBar } from './FindBar';
 import { nextFootnoteLabel } from './FootnotePlugins';
+import type { Overview } from './finance/finance-types';
 import { FINANCE_TABS, type FinanceTab } from './finance-tabs';
 import { changedFrontmatter } from './frontmatter-changes';
 import {
@@ -385,6 +386,11 @@ const AnnotationPanel = lazy(() =>
 );
 const ChatView = lazy(() =>
   import('./ChatView').then((m) => ({ default: m.ChatView }))
+);
+const FinanceSidebar = lazy(() =>
+  import('./finance/FinanceSidebar').then((m) => ({
+    default: m.FinanceSidebar,
+  }))
 );
 const FinanceApp = lazy(() =>
   import('./FinanceApp').then((m) => ({ default: m.FinanceApp }))
@@ -1576,6 +1582,11 @@ export function CmsApp() {
   // 日記's search replaces its home (年輪) until a day or another tab opens.
   const [diarySearch, setDiarySearch] = useState(false);
   const [financeTab, setFinanceTab] = useState<FinanceTab>('overview');
+  const [financeOverview, setFinanceOverview] = useState<Overview>();
+  const [financeAccount, setFinanceAccount] = useState<{
+    id: string;
+    n: number;
+  }>();
   // Bumped by ⌘K「記一筆」to focus the finance quick entry.
   const [financeEntry, setFinanceEntry] = useState(0);
   // Bumped by 帳本's tab bar: a tapped tab goes back to its first screen.
@@ -6467,311 +6478,351 @@ export function CmsApp() {
           </button>
         </div>
 
-        <label className="cms-search-field">
-          <Search size={15} aria-hidden="true" />
-          <input
-            aria-label="Search posts"
-            placeholder="搜尋"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
-
-        <nav className="cms-side-nav" aria-label="快速動作">
-          {showInSidebar('home') && (
-            <button
-              className="cms-home-nav cms-on-tabbar"
-              type="button"
-              onClick={() => switchWorkspace(workspaceId)}
-            >
-              <Home size={16} aria-hidden="true" /> 工作區首頁
-            </button>
-          )}
-          <div className="cms-side-row">
-            <button
-              className="cms-home-nav"
-              type="button"
-              title="今天的每日筆記（⌘⇧D）"
-              onClick={() => void openDaily()}
-            >
-              <CalendarDays size={16} aria-hidden="true" /> 今天
-            </button>
-            {/* Other days are one click away instead of a calendar that
-                always takes a fifth of the sidebar. */}
-            <details className="cms-daily-picker" onKeyDown={closeOnEscape}>
-              <summary aria-label="選擇每日筆記日期" title="選擇每日筆記日期">
-                <CalendarRange size={14} aria-hidden="true" />
-              </summary>
-              <div className="cms-daily-popover">
-                <MiniCalendar
-                  month={calendarMonth}
-                  days={dailyDays}
-                  selected={
-                    typeof selectedPost?.frontmatter?.daily === 'string'
-                      ? selectedPost.frontmatter.daily
-                      : undefined
-                  }
-                  onMonth={setCalendarMonth}
-                  weekStart={preferences.weekStart}
-                  onPick={(day) => {
-                    document
-                      .querySelector('.cms-daily-picker')
-                      ?.removeAttribute('open');
-                    setSidebarOpen(false);
-                    void openDaily(day);
-                  }}
-                />
-              </div>
-            </details>
-          </div>
-          <button
-            className="cms-home-nav cms-on-tabbar"
-            type="button"
-            aria-current={view === 'tasks' ? 'page' : undefined}
-            onClick={() => openTasks()}
-          >
-            <ListTodo size={16} aria-hidden="true" /> 待辦
-          </button>
-          {workspaceFeatureIds.includes('finance') && (
-            <button
-              className="cms-home-nav"
-              type="button"
-              aria-current={view === 'finance' ? 'page' : undefined}
-              onClick={() => openFinance()}
-            >
-              <Wallet size={16} aria-hidden="true" /> 理財
-            </button>
-          )}
-          {/* Desktop shows these three as one icon row (cms-sidebar-nav.css). */}
-          <div className="cms-side-icons">
-            <button
-              className="cms-home-nav"
-              type="button"
-              title="快速記錄到收件匣（⌥⌘N）"
-              onClick={() => setCaptureOpen(true)}
-            >
-              <InboxIcon size={16} aria-hidden="true" />{' '}
-              <span className="cms-side-label">快速記錄</span>
-            </button>
-            <button
-              className="cms-home-nav"
-              type="button"
-              title="新對話"
-              onClick={() => void newChat()}
-            >
-              <MessageSquarePlus size={16} aria-hidden="true" />{' '}
-              <span className="cms-side-label">新對話</span>
-            </button>
-            <button
-              className="cms-home-nav"
-              type="button"
-              title="頁面庫"
-              aria-current={view === 'library' ? 'page' : undefined}
-              onClick={() => openLibrary()}
-            >
-              <LibraryIcon size={16} aria-hidden="true" />{' '}
-              <span className="cms-side-label">頁面庫</span>
-            </button>
-          </div>
-        </nav>
-
-        {favoritePages.length > 0 && (
-          <details className="cms-side-section" open>
-            <summary>
-              <ChevronRight size={12} aria-hidden="true" /> 收藏
-            </summary>
-            <ul className="cms-sidebar-chats" aria-label="收藏的頁面">
-              {favoritePages.map((page) => (
-                <li key={page.path}>
-                  <button
-                    type="button"
-                    aria-current={
-                      page.path === selectedPath ? 'page' : undefined
-                    }
-                    onClick={() => {
-                      setSidebarOpen(false);
-                      void selectPost(page.path);
-                    }}
-                  >
-                    {page.icon ? (
-                      <span className="cms-page-icon" aria-hidden="true">
-                        {page.icon}
-                      </span>
-                    ) : (
-                      <FileText size={14} aria-hidden="true" />
-                    )}
-                    <span>{page.title || '未命名'}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-
-        {showInSidebar('chats') && visibleChats.length > 0 && (
-          // Folded until you are in a chat; a manual toggle sticks until the view changes.
-          <details
-            className="cms-side-section"
-            open={view === 'chat' || undefined}
-          >
-            <summary>
-              <ChevronRight size={12} aria-hidden="true" /> AI 對話
-            </summary>
-            <ul className="cms-sidebar-chats" aria-label="最近的 AI 對話">
-              {visibleChats.slice(0, 5).map((chat) => (
-                <li key={chat.id}>
-                  <button
-                    type="button"
-                    aria-current={
-                      view === 'chat' && chatId === chat.id ? 'page' : undefined
-                    }
-                    onClick={() => openChat(chat.id)}
-                  >
-                    <MessageSquare size={14} aria-hidden="true" />
-                    <span>{chat.title || '未命名對話'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="cms-sidebar-chat-delete"
-                    aria-label={`刪除對話 ${chat.title || '未命名對話'}`}
-                    title="刪除對話"
-                    onClick={() => void deleteChat(chat.id)}
-                  >
-                    <Trash2 size={13} aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-              {visibleChats.length > 5 && (
-                <li>
-                  <button
-                    type="button"
-                    className="cms-side-more"
-                    onClick={() => openLibrary('push', 'chats')}
-                  >
-                    全部對話
-                  </button>
-                </li>
-              )}
-            </ul>
-          </details>
-        )}
-
-        <div className="cms-side-pages-head">
-          <span>頁面</span>
-          {view !== 'trash' && filter !== 'all' && (
-            <button
-              type="button"
-              className="cms-side-filter-chip"
-              title="顯示全部筆記"
-              aria-label={`清除篩選：${FILTER_LABELS[filter]}`}
-              onClick={() => setFilter('all')}
-            >
-              {FILTER_LABELS[filter]} <X size={11} aria-hidden="true" />
-            </button>
-          )}
-          <span className="cms-side-head-actions">
-            <details className="cms-nav-options" onKeyDown={closeOnEscape}>
-              <summary aria-label="檢視選項" title="排序與篩選">
-                <MoreHorizontal size={14} aria-hidden="true" />
-              </summary>
-              <div className="cms-nav-options-panel">
-                <label>
-                  排序
-                  <select
-                    aria-label="Sort posts"
-                    value={sort}
-                    onChange={(event) =>
-                      setSort(event.target.value as SortMode)
-                    }
-                  >
-                    <option value="manual">頁面排列順序</option>
-                    <option value="updated">最近更新</option>
-                    <option value="date">日期（新到舊）</option>
-                    <option value="title">標題 A–Z</option>
-                  </select>
-                </label>
-                <div
-                  className="cms-segmented"
-                  role="group"
-                  aria-label="篩選頁面"
-                  hidden={!showInSidebar('filters')}
-                >
-                  {(['all', 'favorites', 'published', 'drafts'] as FilterMode[])
-                    .filter(
-                      (item) =>
-                        publishingEnabled ||
-                        !['published', 'drafts'].includes(item)
-                    )
-                    .map((item) => (
-                      <button
-                        key={item}
-                        type="button"
-                        aria-pressed={view !== 'trash' && filter === item}
-                        className={
-                          view !== 'trash' && filter === item ? 'active' : ''
-                        }
-                        onClick={() => setFilter(item)}
-                      >
-                        {item === 'favorites' ? (
-                          <Star size={13} aria-hidden="true" />
-                        ) : item === 'published' ? (
-                          <Globe size={13} aria-hidden="true" />
-                        ) : null}
-                        {FILTER_LABELS[item]}
-                      </button>
-                    ))}
-                </div>
-              </div>
-            </details>
-            <TemplateMenu
-              templates={availableTemplates.map((page) => ({
-                id: page.id,
-                title: page.title,
-                icon: page.icon,
-              }))}
-              disabled={saving || uploadingImages > 0}
-              onPick={(id) => void newFromTemplate(id)}
-            />
-            <button
-              type="button"
-              aria-label="新增頁面"
-              title="新增頁面"
-              disabled={saving || uploadingImages > 0}
-              onClick={() => {
+        {FINANCE_APP && view === 'finance' ? (
+          <Suspense fallback={null}>
+            <FinanceSidebar
+              tab={financeTab}
+              overview={financeOverview}
+              onTab={(tab) => {
                 setSidebarOpen(false);
-                newPost();
+                // As the top tabs: a section closes an open account or stock.
+                setFinanceHome((n) => n + 1);
+                setFinanceTab(tab);
+                writeEntry(
+                  { workspaceId, path: '', view: 'finance', tab },
+                  'replace'
+                );
               }}
-            >
-              <Plus size={14} aria-hidden="true" />
-            </button>
-          </span>
-        </div>
+              onAccount={(id) => {
+                setSidebarOpen(false);
+                setFinanceAccount((last) => ({ id, n: (last?.n ?? 0) + 1 }));
+              }}
+            />
+          </Suspense>
+        ) : (
+          <>
+            <label className="cms-search-field">
+              <Search size={15} aria-hidden="true" />
+              <input
+                aria-label="Search posts"
+                placeholder="搜尋"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </label>
 
-        {showInSidebar('tree') && (
-          <PageTree
-            pages={filteredPosts}
-            allPages={posts}
-            locked={dirty || saving || conflict || uploadingImages > 0}
-            onMove={movePage}
-            selectedPath={selectedPath}
-            searching={Boolean(query.trim())}
-            manual={sort === 'manual'}
-            onSelect={(path) => {
-              setSidebarOpen(false);
-              return selectPost(path).then(() => {});
-            }}
-            onAddChild={(path) => {
-              setSidebarOpen(false);
-              pageActions.onNewChild(path);
-            }}
-            publication={publicationPages}
-            diary={currentWorkspace?.features?.includes('diary')}
-            onFavorite={(path) => {
-              const page = pageByPath(path);
-              if (page) void libraryActions.onFavorite([page], !page.favorite);
-            }}
-            onTrash={(path) => void pageActions.onTrash(path)}
-          />
+            <nav className="cms-side-nav" aria-label="快速動作">
+              {showInSidebar('home') && (
+                <button
+                  className="cms-home-nav cms-on-tabbar"
+                  type="button"
+                  onClick={() => switchWorkspace(workspaceId)}
+                >
+                  <Home size={16} aria-hidden="true" /> 工作區首頁
+                </button>
+              )}
+              <div className="cms-side-row">
+                <button
+                  className="cms-home-nav"
+                  type="button"
+                  title="今天的每日筆記（⌘⇧D）"
+                  onClick={() => void openDaily()}
+                >
+                  <CalendarDays size={16} aria-hidden="true" /> 今天
+                </button>
+                {/* Other days are one click away instead of a calendar that
+                always takes a fifth of the sidebar. */}
+                <details className="cms-daily-picker" onKeyDown={closeOnEscape}>
+                  <summary
+                    aria-label="選擇每日筆記日期"
+                    title="選擇每日筆記日期"
+                  >
+                    <CalendarRange size={14} aria-hidden="true" />
+                  </summary>
+                  <div className="cms-daily-popover">
+                    <MiniCalendar
+                      month={calendarMonth}
+                      days={dailyDays}
+                      selected={
+                        typeof selectedPost?.frontmatter?.daily === 'string'
+                          ? selectedPost.frontmatter.daily
+                          : undefined
+                      }
+                      onMonth={setCalendarMonth}
+                      weekStart={preferences.weekStart}
+                      onPick={(day) => {
+                        document
+                          .querySelector('.cms-daily-picker')
+                          ?.removeAttribute('open');
+                        setSidebarOpen(false);
+                        void openDaily(day);
+                      }}
+                    />
+                  </div>
+                </details>
+              </div>
+              <button
+                className="cms-home-nav cms-on-tabbar"
+                type="button"
+                aria-current={view === 'tasks' ? 'page' : undefined}
+                onClick={() => openTasks()}
+              >
+                <ListTodo size={16} aria-hidden="true" /> 待辦
+              </button>
+              {workspaceFeatureIds.includes('finance') && (
+                <button
+                  className="cms-home-nav"
+                  type="button"
+                  aria-current={view === 'finance' ? 'page' : undefined}
+                  onClick={() => openFinance()}
+                >
+                  <Wallet size={16} aria-hidden="true" /> 理財
+                </button>
+              )}
+              {/* Desktop shows these three as one icon row (cms-sidebar-nav.css). */}
+              <div className="cms-side-icons">
+                <button
+                  className="cms-home-nav"
+                  type="button"
+                  title="快速記錄到收件匣（⌥⌘N）"
+                  onClick={() => setCaptureOpen(true)}
+                >
+                  <InboxIcon size={16} aria-hidden="true" />{' '}
+                  <span className="cms-side-label">快速記錄</span>
+                </button>
+                <button
+                  className="cms-home-nav"
+                  type="button"
+                  title="新對話"
+                  onClick={() => void newChat()}
+                >
+                  <MessageSquarePlus size={16} aria-hidden="true" />{' '}
+                  <span className="cms-side-label">新對話</span>
+                </button>
+                <button
+                  className="cms-home-nav"
+                  type="button"
+                  title="頁面庫"
+                  aria-current={view === 'library' ? 'page' : undefined}
+                  onClick={() => openLibrary()}
+                >
+                  <LibraryIcon size={16} aria-hidden="true" />{' '}
+                  <span className="cms-side-label">頁面庫</span>
+                </button>
+              </div>
+            </nav>
+
+            {favoritePages.length > 0 && (
+              <details className="cms-side-section" open>
+                <summary>
+                  <ChevronRight size={12} aria-hidden="true" /> 收藏
+                </summary>
+                <ul className="cms-sidebar-chats" aria-label="收藏的頁面">
+                  {favoritePages.map((page) => (
+                    <li key={page.path}>
+                      <button
+                        type="button"
+                        aria-current={
+                          page.path === selectedPath ? 'page' : undefined
+                        }
+                        onClick={() => {
+                          setSidebarOpen(false);
+                          void selectPost(page.path);
+                        }}
+                      >
+                        {page.icon ? (
+                          <span className="cms-page-icon" aria-hidden="true">
+                            {page.icon}
+                          </span>
+                        ) : (
+                          <FileText size={14} aria-hidden="true" />
+                        )}
+                        <span>{page.title || '未命名'}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+
+            {showInSidebar('chats') && visibleChats.length > 0 && (
+              // Folded until you are in a chat; a manual toggle sticks until the view changes.
+              <details
+                className="cms-side-section"
+                open={view === 'chat' || undefined}
+              >
+                <summary>
+                  <ChevronRight size={12} aria-hidden="true" /> AI 對話
+                </summary>
+                <ul className="cms-sidebar-chats" aria-label="最近的 AI 對話">
+                  {visibleChats.slice(0, 5).map((chat) => (
+                    <li key={chat.id}>
+                      <button
+                        type="button"
+                        aria-current={
+                          view === 'chat' && chatId === chat.id
+                            ? 'page'
+                            : undefined
+                        }
+                        onClick={() => openChat(chat.id)}
+                      >
+                        <MessageSquare size={14} aria-hidden="true" />
+                        <span>{chat.title || '未命名對話'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="cms-sidebar-chat-delete"
+                        aria-label={`刪除對話 ${chat.title || '未命名對話'}`}
+                        title="刪除對話"
+                        onClick={() => void deleteChat(chat.id)}
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                  {visibleChats.length > 5 && (
+                    <li>
+                      <button
+                        type="button"
+                        className="cms-side-more"
+                        onClick={() => openLibrary('push', 'chats')}
+                      >
+                        全部對話
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              </details>
+            )}
+
+            <div className="cms-side-pages-head">
+              <span>頁面</span>
+              {view !== 'trash' && filter !== 'all' && (
+                <button
+                  type="button"
+                  className="cms-side-filter-chip"
+                  title="顯示全部筆記"
+                  aria-label={`清除篩選：${FILTER_LABELS[filter]}`}
+                  onClick={() => setFilter('all')}
+                >
+                  {FILTER_LABELS[filter]} <X size={11} aria-hidden="true" />
+                </button>
+              )}
+              <span className="cms-side-head-actions">
+                <details className="cms-nav-options" onKeyDown={closeOnEscape}>
+                  <summary aria-label="檢視選項" title="排序與篩選">
+                    <MoreHorizontal size={14} aria-hidden="true" />
+                  </summary>
+                  <div className="cms-nav-options-panel">
+                    <label>
+                      排序
+                      <select
+                        aria-label="Sort posts"
+                        value={sort}
+                        onChange={(event) =>
+                          setSort(event.target.value as SortMode)
+                        }
+                      >
+                        <option value="manual">頁面排列順序</option>
+                        <option value="updated">最近更新</option>
+                        <option value="date">日期（新到舊）</option>
+                        <option value="title">標題 A–Z</option>
+                      </select>
+                    </label>
+                    <div
+                      className="cms-segmented"
+                      role="group"
+                      aria-label="篩選頁面"
+                      hidden={!showInSidebar('filters')}
+                    >
+                      {(
+                        [
+                          'all',
+                          'favorites',
+                          'published',
+                          'drafts',
+                        ] as FilterMode[]
+                      )
+                        .filter(
+                          (item) =>
+                            publishingEnabled ||
+                            !['published', 'drafts'].includes(item)
+                        )
+                        .map((item) => (
+                          <button
+                            key={item}
+                            type="button"
+                            aria-pressed={view !== 'trash' && filter === item}
+                            className={
+                              view !== 'trash' && filter === item
+                                ? 'active'
+                                : ''
+                            }
+                            onClick={() => setFilter(item)}
+                          >
+                            {item === 'favorites' ? (
+                              <Star size={13} aria-hidden="true" />
+                            ) : item === 'published' ? (
+                              <Globe size={13} aria-hidden="true" />
+                            ) : null}
+                            {FILTER_LABELS[item]}
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                </details>
+                <TemplateMenu
+                  templates={availableTemplates.map((page) => ({
+                    id: page.id,
+                    title: page.title,
+                    icon: page.icon,
+                  }))}
+                  disabled={saving || uploadingImages > 0}
+                  onPick={(id) => void newFromTemplate(id)}
+                />
+                <button
+                  type="button"
+                  aria-label="新增頁面"
+                  title="新增頁面"
+                  disabled={saving || uploadingImages > 0}
+                  onClick={() => {
+                    setSidebarOpen(false);
+                    newPost();
+                  }}
+                >
+                  <Plus size={14} aria-hidden="true" />
+                </button>
+              </span>
+            </div>
+
+            {showInSidebar('tree') && (
+              <PageTree
+                pages={filteredPosts}
+                allPages={posts}
+                locked={dirty || saving || conflict || uploadingImages > 0}
+                onMove={movePage}
+                selectedPath={selectedPath}
+                searching={Boolean(query.trim())}
+                manual={sort === 'manual'}
+                onSelect={(path) => {
+                  setSidebarOpen(false);
+                  return selectPost(path).then(() => {});
+                }}
+                onAddChild={(path) => {
+                  setSidebarOpen(false);
+                  pageActions.onNewChild(path);
+                }}
+                publication={publicationPages}
+                diary={currentWorkspace?.features?.includes('diary')}
+                onFavorite={(path) => {
+                  const page = pageByPath(path);
+                  if (page)
+                    void libraryActions.onFavorite([page], !page.favorite);
+                }}
+                onTrash={(path) => void pageActions.onTrash(path)}
+              />
+            )}
+          </>
         )}
         <footer className="cms-side-footer">
           <button
@@ -7754,6 +7805,8 @@ export function CmsApp() {
                 tab={financeTab}
                 focusEntry={financeEntry}
                 home={financeHome}
+                onOverview={setFinanceOverview}
+                openAccount={financeAccount}
                 onTab={(tab) => {
                   setFinanceTab(tab);
                   writeEntry(

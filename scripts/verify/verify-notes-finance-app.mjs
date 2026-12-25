@@ -283,10 +283,11 @@ try {
     );
     await app.locator('.fin-category-tree').getByText('餐飲').waitFor();
     assert.equal(
-      await app
-        .getByRole('tab', { name: '分類', exact: true })
-        .getAttribute('aria-selected'),
-      'true'
+      await page
+        .getByRole('navigation', { name: '帳本分頁' })
+        .getByRole('button', { name: '分類', exact: true })
+        .getAttribute('aria-current'),
+      'page'
     );
 
     // Phones: no sideways scrolling on the overview.

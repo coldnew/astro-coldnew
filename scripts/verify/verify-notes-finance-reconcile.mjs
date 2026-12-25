@@ -118,7 +118,10 @@ try {
       .filter({ hasText: '對帳完成：2 筆標為已核對' })
       .waitFor();
     // Reconciled rows are locked in the ledger.
-    await app.getByRole('tab', { name: '交易' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '交易', exact: true })
+      .click();
     await app.getByLabel('期間').selectOption('all');
     const table = app.locator('table.fin-table');
     const locked = table.getByRole('button', { name: '狀態：已核對' });

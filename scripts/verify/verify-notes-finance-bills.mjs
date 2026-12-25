@@ -207,13 +207,19 @@ try {
     );
 
     // Overview lists what is coming up; pausing hides it.
-    await app.getByRole('tab', { name: '總覽' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '總覽', exact: true })
+      .click();
     await app
       .getByRole('region', { name: '即將到期' })
       .getByText('健身房')
       .first()
       .waitFor();
-    await app.getByRole('tab', { name: '帳單' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '帳單', exact: true })
+      .click();
     await app.getByRole('button', { name: '暫停' }).first().click();
     await app.getByRole('status').filter({ hasText: '已暫停排程' }).waitFor();
     await app.getByText('未來 30 天沒有到期的帳單。').waitFor();
@@ -252,10 +258,17 @@ try {
       .getByRole('list', { name: '預計不足的帳戶' })
       .getByRole('button')
       .click();
-    await app.getByRole('tab', { name: '交易', selected: true }).waitFor();
+    await page
+      .locator("[aria-label='帳本分頁'] [aria-current='page']", {
+        hasText: '交易',
+      })
+      .waitFor();
 
     // Bill calendar: the auto-posted salary is paid, the rent still to come.
-    await app.getByRole('tab', { name: '帳單' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '帳單', exact: true })
+      .click();
     const calendar = app.getByRole('region', { name: '帳單月曆' });
     const openDay = async (value) => {
       const months = (text) =>

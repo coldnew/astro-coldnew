@@ -42,6 +42,8 @@ export function FinanceApp({
   focusEntry = 0,
   standalone = false,
   home = 0,
+  onOverview,
+  openAccount,
 }: {
   workspaceId: string;
   workspaceName: string;
@@ -54,6 +56,10 @@ export function FinanceApp({
   standalone?: boolean;
   /** Bumped when the tab bar is tapped: close an open account or stock. */
   home?: number;
+  /** The loaded ledger, for 帳本's sidebar. */
+  onOverview?: (overview: Overview) => void;
+  /** An account picked in the sidebar; `n` repeats a pick. */
+  openAccount?: { id: string; n: number };
 }) {
   const call = useFinance(workspaceId);
   const [overview, setOverview] = useState<Overview>();
@@ -169,6 +175,25 @@ export function FinanceApp({
     setStatus(text);
     reload();
   };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: report each new ledger only
+  useEffect(() => {
+    if (overview) onOverview?.(overview);
+  }, [overview]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new sidebar pick
+  useEffect(() => {
+    if (!openAccount || !overview) return;
+    // As showAccount below: an investment account opens its page, others their transactions.
+    if (
+      overview.accounts.find((item) => item.id === openAccount.id)?.type ===
+      'investment'
+    ) {
+      setBroker(openAccount.id);
+      onTab('accounts');
+      return;
+    }
+    setAccountFilter(openAccount.id);
+    onTab('transactions');
+  }, [openAccount?.n]);
   if (!overview)
     return (
       <section className="fin-app" aria-label="理財">

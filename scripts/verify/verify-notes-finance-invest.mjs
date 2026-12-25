@@ -155,14 +155,20 @@ try {
       .getByText('證券戶', { exact: true })
       .waitFor();
     // The broker's cash and the holdings both count in net worth.
-    await app.getByRole('tab', { name: '總覽' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '總覽', exact: true })
+      .click();
     await app
       .getByRole('group', { name: '總覽' })
       .getByText('TWD 21,820.00')
       .first()
       .waitFor();
     // Trade cash appears in the ledger but is changed only from 投資.
-    await app.getByRole('tab', { name: '交易' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '交易', exact: true })
+      .click();
     await app.getByLabel('期間').selectOption('all');
     const table = app.locator('table.fin-table');
     await table.getByText('買入 10 @ 600', { exact: false }).waitFor();
@@ -175,7 +181,10 @@ try {
       true
     );
     // Deleting the dividend removes its income too.
-    await app.getByRole('tab', { name: '投資' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '投資', exact: true })
+      .click();
     await app
       .getByRole('button', { name: '刪除投資紀錄 2330 2026-04-05' })
       .click();
@@ -210,10 +219,16 @@ try {
       .waitFor({ state: 'detached' });
     await watch.getByRole('button', { name: '查看 2330 行情' }).click();
     await app.getByRole('heading', { name: '2330' }).waitFor();
-    await app.getByRole('tab', { name: '投資' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '投資', exact: true })
+      .click();
 
     // 帳戶: a named group, the account's cash plus holdings, and a gain badge.
-    await app.getByRole('tab', { name: '帳戶' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '帳戶', exact: true })
+      .click();
     await app.getByRole('button', { name: '編輯帳戶 證券戶' }).click();
     await app.getByLabel('群組').fill('美股帳戶');
     await app
@@ -313,7 +328,10 @@ try {
     );
     await stock.getByRole('radio', { name: '6個月' }).click();
     await stock.locator('.fin-candles rect').first().waitFor();
-    await app.getByRole('tab', { name: '帳戶' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '帳戶', exact: true })
+      .click();
     await app.getByRole('group', { name: '美股帳戶' }).waitFor();
 
     await page.setViewportSize({ width: 390, height: 800 });

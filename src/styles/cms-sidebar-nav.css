@@ -207,3 +207,13 @@
   .cms-sidebar .cms-side-footer .cms-theme-picker { position: relative; min-width: 32px; min-height: 28px; justify-content: center; margin-left: auto; padding: 0; }
   .cms-sidebar .cms-side-footer .cms-theme-picker select { position: absolute; inset: 0; width: 100%; opacity: 0; }
 }
+
+/* 帳本's sidebar: accounts with balances; it carries the sections, so the top tabs go on wide screens. */
+.fin-side-accounts { display: grid; gap: 1px; margin: 0; padding: 2px 0 0; list-style: none; }
+.fin-side-accounts button { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; min-height: 30px; padding: 5px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--note-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.fin-side-accounts button:hover { background: var(--note-hover); }
+.fin-side-accounts span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fin-side-accounts small { flex: 0 0 auto; color: var(--cms-text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.fin-side-accounts small[data-negative] { color: var(--cms-danger); }
+@media (min-width: 1024px) { .cms-shell:has([aria-label='帳本分頁']) .fin-tabs { display: none; } }
+.cms-sidebar:has([aria-label='帳本分頁']) .cms-side-footer { margin-top: auto; }

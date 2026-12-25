@@ -93,7 +93,10 @@ try {
     const entry = await fin(`/transactions?workspace=${ws}&text=信義店`);
     assert.equal(entry.entries[0].category, '飲食/超市');
     // A new payee in quick entry gets the rule's category.
-    await app.getByRole('tab', { name: '總覽' }).click();
+    await page
+      .getByRole('navigation', { name: '帳本分頁' })
+      .getByRole('button', { name: '總覽', exact: true })
+      .click();
     const quick = app.getByRole('form', { name: '記一筆' });
     await quick.getByLabel('對象').fill('全聯 中山店');
     assert.equal(await quick.getByLabel('分類').inputValue(), '飲食/超市');
