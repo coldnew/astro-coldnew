@@ -13,6 +13,7 @@ import {
   PUBLIC_STATES,
   PUBLICATION_LABELS,
 } from './publication-status';
+import { chapterName } from './SeriesView';
 
 export type WorkspacePage = TreePage & {
   published: boolean;
@@ -202,201 +203,215 @@ export function PageTree({
       {rows.length === 0 && (
         <p className="cms-tree-empty">沒有符合條件的筆記。</p>
       )}
-      {rows.map(({ page, depth, hasChildren }) => (
-        <div
-          key={page.id}
-          className={`cms-tree-row${drop?.path === page.path ? ` drop-${drop.placement}` : ''}`}
-          data-page-path={page.path}
-          onDragOver={(event) => dragOver(event, page)}
-          onDragLeave={(event) => {
-            if (
-              !event.currentTarget.contains(event.relatedTarget as Node | null)
-            )
-              setDrop(null);
-          }}
-          onDrop={onDrop}
-          style={{ paddingLeft: Math.min(depth, 10) * 16 }}
-          onTouchStart={(event) => {
-            const point = event.touches[0];
-            touch.current = point && { x: point.clientX, y: point.clientY };
-          }}
-          onTouchEnd={(event) => {
-            const begun = touch.current;
-            const point = event.changedTouches[0];
-            touch.current = undefined;
-            if (!begun || !point || !onTrash || page.deletedAt) return;
-            const dx = point.clientX - begun.x;
-            const dy = point.clientY - begun.y;
-            if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
-            setSwiped(dx < 0 ? page.path : '');
-          }}
-          data-swiped={swiped === page.path || undefined}
-        >
-          <button
-            type="button"
-            className="cms-tree-grip"
-            aria-label={`拖曳 ${page.title}`}
-            title="拖曳移動；鍵盤可使用上方移動頁面表單"
-            draggable={!locked && manual && !searching && !page.deletedAt}
-            disabled={locked || !manual || searching || Boolean(page.deletedAt)}
-            onDragStart={(event) => {
-              setDraggedPath(page.path);
-              event.dataTransfer.effectAllowed = 'move';
-              event.dataTransfer.setData('application/x-mdx-page', page.path);
+      {rows.map(({ page, depth, hasChildren }) => {
+        // A chapter shows only its own name; the series row above it carries the rest.
+        const series = rows.find(
+          (row) =>
+            row.page.id === page.parentId && row.page.frontmatter?.seriesSlug
+        )?.page.title;
+        return (
+          <div
+            key={page.id}
+            className={`cms-tree-row${drop?.path === page.path ? ` drop-${drop.placement}` : ''}`}
+            data-page-path={page.path}
+            onDragOver={(event) => dragOver(event, page)}
+            onDragLeave={(event) => {
+              if (
+                !event.currentTarget.contains(
+                  event.relatedTarget as Node | null
+                )
+              )
+                setDrop(null);
             }}
-            onDragEnd={() => {
-              setDraggedPath('');
-              setDrop(null);
+            onDrop={onDrop}
+            style={{ paddingLeft: Math.min(depth, 10) * 16 }}
+            onTouchStart={(event) => {
+              const point = event.touches[0];
+              touch.current = point && { x: point.clientX, y: point.clientY };
             }}
+            onTouchEnd={(event) => {
+              const begun = touch.current;
+              const point = event.changedTouches[0];
+              touch.current = undefined;
+              if (!begun || !point || !onTrash || page.deletedAt) return;
+              const dx = point.clientX - begun.x;
+              const dy = point.clientY - begun.y;
+              if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.6)
+                return;
+              setSwiped(dx < 0 ? page.path : '');
+            }}
+            data-swiped={swiped === page.path || undefined}
           >
-            ⠿
-          </button>
-          {hasChildren ? (
             <button
               type="button"
-              className="cms-tree-toggle"
-              aria-label={`${collapsed.has(page.id) && !searching ? '展開' : '收合'} ${page.title}`}
-              aria-expanded={searching || !collapsed.has(page.id)}
-              disabled={searching}
-              onClick={() =>
-                setCollapsed((previous) => {
-                  const next = new Set(previous);
-                  if (next.has(page.id)) next.delete(page.id);
-                  else next.add(page.id);
-                  return next;
-                })
+              className="cms-tree-grip"
+              aria-label={`拖曳 ${page.title}`}
+              title="拖曳移動；鍵盤可使用上方移動頁面表單"
+              draggable={!locked && manual && !searching && !page.deletedAt}
+              disabled={
+                locked || !manual || searching || Boolean(page.deletedAt)
               }
+              onDragStart={(event) => {
+                setDraggedPath(page.path);
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('application/x-mdx-page', page.path);
+              }}
+              onDragEnd={() => {
+                setDraggedPath('');
+                setDrop(null);
+              }}
             >
-              {collapsed.has(page.id) && !searching ? '▸' : '▾'}
+              ⠿
             </button>
-          ) : (
-            <span className="cms-tree-spacer" aria-hidden="true" />
-          )}
-          <button
-            type="button"
-            className={`cms-tree-page${page.path === selectedPath ? ' active' : ''}`}
-            aria-current={page.path === selectedPath ? 'page' : undefined}
-            onClick={() => {
-              // A tap while a row is swiped open only closes it, as in Notes.
-              if (swiped) return setSwiped('');
-              void onSelect(page.path);
-            }}
-          >
-            {page.icon ? (
-              <span className="cms-page-icon" aria-hidden="true">
-                {page.icon}
-              </span>
+            {hasChildren ? (
+              <button
+                type="button"
+                className="cms-tree-toggle"
+                aria-label={`${collapsed.has(page.id) && !searching ? '展開' : '收合'} ${page.title}`}
+                aria-expanded={searching || !collapsed.has(page.id)}
+                disabled={searching}
+                onClick={() =>
+                  setCollapsed((previous) => {
+                    const next = new Set(previous);
+                    if (next.has(page.id)) next.delete(page.id);
+                    else next.add(page.id);
+                    return next;
+                  })
+                }
+              >
+                {collapsed.has(page.id) && !searching ? '▸' : '▾'}
+              </button>
             ) : (
-              <FileText size={16} strokeWidth={1.5} aria-hidden="true" />
+              <span className="cms-tree-spacer" aria-hidden="true" />
             )}
-            <span>{page.title}</span>
-            {page.template && <small className="cms-tree-badge">範本</small>}
-            {Boolean(page.frontmatter?.seriesSlug) && (
-              <small className="cms-tree-badge">系列</small>
-            )}
-            {(() => {
-              const state = publication?.[page.id]?.state;
-              if (!state || !PUBLIC_STATES.has(state)) return null;
-              const label = `Blog：${PUBLICATION_LABELS[state]}`;
-              return (
-                <span
-                  className="cms-tree-publication"
-                  data-state={state}
-                  role="img"
-                  aria-label={label}
-                  title={label}
-                >
-                  <Globe size={12} aria-hidden="true" />
+            <button
+              type="button"
+              className={`cms-tree-page${page.path === selectedPath ? ' active' : ''}`}
+              aria-current={page.path === selectedPath ? 'page' : undefined}
+              onClick={() => {
+                // A tap while a row is swiped open only closes it, as in Notes.
+                if (swiped) return setSwiped('');
+                void onSelect(page.path);
+              }}
+            >
+              {page.icon ? (
+                <span className="cms-page-icon" aria-hidden="true">
+                  {page.icon}
                 </span>
-              );
-            })()}
-          </button>
-          {onAddChild && !page.deletedAt && (
-            <span className="cms-tree-actions">
-              <button
-                type="button"
-                aria-label={`${page.title} 的頁面選單`}
-                title="刪除、重新命名、建立副本…"
-                onClick={(event) => {
-                  // Opens the same menu as a right-click on this row.
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  event.currentTarget.dispatchEvent(
-                    new MouseEvent('contextmenu', {
-                      bubbles: true,
-                      cancelable: true,
-                      clientX: rect.left,
-                      clientY: rect.bottom + 4,
-                    })
-                  );
-                }}
-              >
-                <MoreHorizontal size={15} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                aria-label={`在 ${page.title} 下新增子頁面`}
-                title="新增子頁面"
-                onClick={() => void onAddChild(page.path)}
-              >
-                <Plus size={15} aria-hidden="true" />
-              </button>
-            </span>
-          )}
-          {swiped === page.path && (
-            <span className="cms-tree-swipe-actions">
-              <button
-                type="button"
-                className="more"
-                onClick={(event) => {
-                  // The row's … menu: iPhone has no right-click and the button is hidden there.
-                  // Opened from the row, which stays when the swipe buttons go.
-                  const anchor = event.currentTarget
-                    .closest('.cms-tree-row')
-                    ?.querySelector('.cms-tree-page');
-                  setSwiped('');
-                  if (!anchor) return;
-                  const rect = anchor.getBoundingClientRect();
-                  anchor.dispatchEvent(
-                    new MouseEvent('contextmenu', {
-                      bubbles: true,
-                      cancelable: true,
-                      clientX: rect.left,
-                      clientY: rect.bottom,
-                    })
-                  );
-                }}
-              >
-                <MoreHorizontal size={18} aria-hidden="true" />
-                更多
-              </button>
-              {onFavorite && (
+              ) : (
+                <FileText size={16} strokeWidth={1.5} aria-hidden="true" />
+              )}
+              <span>
+                {series ? chapterName(page.title, series) : page.title}
+              </span>
+              {page.template && <small className="cms-tree-badge">範本</small>}
+              {Boolean(page.frontmatter?.seriesSlug) && (
+                <small className="cms-tree-badge">系列</small>
+              )}
+              {(() => {
+                const state = publication?.[page.id]?.state;
+                if (!state || !PUBLIC_STATES.has(state)) return null;
+                const label = `Blog：${PUBLICATION_LABELS[state]}`;
+                return (
+                  <span
+                    className="cms-tree-publication"
+                    data-state={state}
+                    role="img"
+                    aria-label={label}
+                    title={label}
+                  >
+                    <Globe size={12} aria-hidden="true" />
+                  </span>
+                );
+              })()}
+            </button>
+            {onAddChild && !page.deletedAt && (
+              <span className="cms-tree-actions">
                 <button
                   type="button"
-                  className="favorite"
-                  onClick={() => {
-                    setSwiped('');
-                    onFavorite(page.path);
+                  aria-label={`${page.title} 的頁面選單`}
+                  title="刪除、重新命名、建立副本…"
+                  onClick={(event) => {
+                    // Opens the same menu as a right-click on this row.
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    event.currentTarget.dispatchEvent(
+                      new MouseEvent('contextmenu', {
+                        bubbles: true,
+                        cancelable: true,
+                        clientX: rect.left,
+                        clientY: rect.bottom + 4,
+                      })
+                    );
                   }}
                 >
-                  <Star size={18} aria-hidden="true" />
-                  {page.favorite ? '取消收藏' : '收藏'}
+                  <MoreHorizontal size={15} aria-hidden="true" />
                 </button>
-              )}
-              <button
-                type="button"
-                className="trash"
-                onClick={() => {
-                  setSwiped('');
-                  onTrash?.(page.path);
-                }}
-              >
-                <Trash2 size={18} aria-hidden="true" />
-                刪除
-              </button>
-            </span>
-          )}
-        </div>
-      ))}
+                <button
+                  type="button"
+                  aria-label={`在 ${page.title} 下新增子頁面`}
+                  title="新增子頁面"
+                  onClick={() => void onAddChild(page.path)}
+                >
+                  <Plus size={15} aria-hidden="true" />
+                </button>
+              </span>
+            )}
+            {swiped === page.path && (
+              <span className="cms-tree-swipe-actions">
+                <button
+                  type="button"
+                  className="more"
+                  onClick={(event) => {
+                    // The row's … menu: iPhone has no right-click and the button is hidden there.
+                    // Opened from the row, which stays when the swipe buttons go.
+                    const anchor = event.currentTarget
+                      .closest('.cms-tree-row')
+                      ?.querySelector('.cms-tree-page');
+                    setSwiped('');
+                    if (!anchor) return;
+                    const rect = anchor.getBoundingClientRect();
+                    anchor.dispatchEvent(
+                      new MouseEvent('contextmenu', {
+                        bubbles: true,
+                        cancelable: true,
+                        clientX: rect.left,
+                        clientY: rect.bottom,
+                      })
+                    );
+                  }}
+                >
+                  <MoreHorizontal size={18} aria-hidden="true" />
+                  更多
+                </button>
+                {onFavorite && (
+                  <button
+                    type="button"
+                    className="favorite"
+                    onClick={() => {
+                      setSwiped('');
+                      onFavorite(page.path);
+                    }}
+                  >
+                    <Star size={18} aria-hidden="true" />
+                    {page.favorite ? '取消收藏' : '收藏'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="trash"
+                  onClick={() => {
+                    setSwiped('');
+                    onTrash?.(page.path);
+                  }}
+                >
+                  <Trash2 size={18} aria-hidden="true" />
+                  刪除
+                </button>
+              </span>
+            )}
+          </div>
+        );
+      })}
       <details className="cms-tree-move">
         <summary>移動頁面</summary>
         <form

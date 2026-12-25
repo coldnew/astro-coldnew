@@ -6480,7 +6480,7 @@ export function CmsApp() {
         <nav className="cms-side-nav" aria-label="快速動作">
           {showInSidebar('home') && (
             <button
-              className="cms-home-nav"
+              className="cms-home-nav cms-on-tabbar"
               type="button"
               onClick={() => switchWorkspace(workspaceId)}
             >
@@ -6525,7 +6525,7 @@ export function CmsApp() {
             </details>
           </div>
           <button
-            className="cms-home-nav"
+            className="cms-home-nav cms-on-tabbar"
             type="button"
             aria-current={view === 'tasks' ? 'page' : undefined}
             onClick={() => openTasks()}

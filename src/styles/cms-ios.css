@@ -241,6 +241,23 @@
   /* The move form sits on the page background, below the group of rows. */
   .cms-post-list .cms-tree-move { padding: 12px 8px 0; background: var(--ios-grouped); box-shadow: inset 0 .5px 0 var(--ios-separator); }
   .cms-post-list .cms-tree-publication svg { width: 13px; height: 13px; }
+  /* 頁面 in 帳本's look: white page, plain rows with dividers, no file icons; a series reads as a bold group like 帳本's 銀行. */
+  .cms-sidebar { background: var(--ios-cell); }
+  .cms-post-list { margin: 0 8px 0 0; border-radius: 0; background: none; }
+  .cms-post-list .cms-tree-row + .cms-tree-row { box-shadow: inset 0 1px 0 var(--fin-divider, #f1f1ee); }
+  .cms-post-list .cms-tree-page > svg { display: none; }
+  .cms-post-list .cms-tree-row { border-radius: 0; }
+  .cms-post-list .cms-tree-page:not(.active, :active) { background: none; }
+  .cms-post-list .cms-tree-page { font-size: 16px; }
+  .cms-post-list .cms-tree-row:has(.cms-tree-toggle) .cms-tree-page span { font-weight: 600; }
+  /* 首頁 and 待辦 are on the tab bar; the footer sits on the same white page. */
+  .cms-sidebar .cms-on-tabbar { display: none; }
+  .cms-sidebar .cms-home-nav:not(:active, [aria-current]) { background: none; }
+  .cms-sidebar .cms-side-footer { background: var(--ios-cell); }
+  .cms-post-list .cms-tree-move { background: none; }
+  .cms-post-list .cms-tree-toggle { color: var(--ios-label-2); }
+  /* Live posts are the normal case in Blog; only a post that needs attention keeps its mark. */
+  .cms-post-list .cms-tree-publication:is([data-state='live'], [data-state='published']) { display: none; }
   /* The tab bar stays over the open list; 頁面 closes it again. */
   .cms-sidebar { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
   .cms-shell.sidebar-open .cms-tabbar { z-index: 120; }
