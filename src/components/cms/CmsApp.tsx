@@ -766,6 +766,7 @@ export function CmsApp() {
   const { openedIds, visited, remember: rememberPage } = useRecentPages();
   const [draggingImage, setDraggingImage] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(0);
+  const [uploadedImages, setUploadedImages] = useState(0);
   const uploadingRef = useRef(false);
   const imageInsertAtRef = useRef<number | undefined>(undefined);
   // Where the ＋ panel inserts, read when it opens (its own buttons take the caret away).
@@ -5961,7 +5962,12 @@ export function CmsApp() {
     }
   };
   /** `replace`: an empty image block the new images take the place of. */
-  const handleImageFiles = async (files: File[], replace?: string) => {
+  const handleImageFiles = async (
+    files: File[],
+    replace?: string,
+    /** The photo already in the block, kept first when pictures are added to it. */
+    keep: UploadedImage[] = []
+  ) => {
     const images = files.filter(
       (file) => isImageFile(file) || isVideoFile(file)
     );
@@ -5982,10 +5988,13 @@ export function CmsApp() {
     uploadingRef.current = true;
     setError('');
     setUploadingImages(images.length);
-    setStatus(`正在上傳 ${images.length} 張圖片…`);
     try {
-      const uploaded: UploadedImage[] = [];
-      for (const file of images) uploaded.push(await uploadImage(file));
+      const uploaded: UploadedImage[] = [...keep];
+      setUploadedImages(0);
+      for (const file of images) {
+        uploaded.push(await uploadImage(file));
+        setUploadedImages((done) => done + 1);
+      }
       const carousel = uploaded.length > 1 && !selectedPath.endsWith('.md');
       if (visual && carousel)
         // Several images at once become one carousel, not a long column.
@@ -6043,7 +6052,7 @@ export function CmsApp() {
       if (visual && replace && editor.getEditorValue()[replace])
         editor.deleteBlock({ blockId: replace, focus: false });
       setRecentUploads((current) => [...uploaded, ...current].slice(0, 4));
-      setStatus('圖片已插入，正在儲存…');
+      setStatus('儲存中…');
     } catch (err) {
       setError(errorText(err));
       setStatus('圖片上傳失敗');
@@ -6240,7 +6249,19 @@ export function CmsApp() {
     const block = editor.getEditorValue()[blockId];
     if (!block) return;
     imageInsertAtRef.current = block.meta.order;
-    void handleImageFiles(files, blockId);
+    // 加圖片 on a photo: it stays first, the new ones join it as a carousel.
+    const image = (block.value[0] as { props?: Record<string, unknown> })
+      ?.props;
+    const keep =
+      typeof image?.src === 'string' && image.src
+        ? [
+            {
+              url: image.src,
+              fileName: String(image.alt ?? ''),
+            } as UploadedImage,
+          ]
+        : [];
+    void handleImageFiles(files, blockId, keep);
   };
 
   /**
@@ -7615,10 +7636,13 @@ export function CmsApp() {
             <div
               className="cms-save-status"
               role="status"
-              data-state={saveState.phase}
+              data-state={uploadingImages ? 'saving' : saveState.phase}
+              data-uploading={uploadingImages ? '' : undefined}
               title={saveState.text}
             >
-              {saveState.text}
+              {uploadingImages
+                ? `上傳照片 ${Math.min(uploadedImages + 1, uploadingImages)}/${uploadingImages}…`
+                : saveState.text}
             </div>
             <PagePresence
               pageId={
@@ -10003,11 +10027,6 @@ export function CmsApp() {
               >
                 {draggingImage && (
                   <div className="cms-drop-overlay">放開以上傳圖片</div>
-                )}
-                {uploadingImages > 0 && (
-                  <p className="cms-image-upload-status" role="status">
-                    圖片上傳中…
-                  </p>
                 )}
                 <div className="cms-mobile-edit-actions">
                   <MobileEditHistory

@@ -426,11 +426,45 @@ try {
     );
     assert(!/\[[^\]]*IMG_0002/i.test(markdown), 'not a file attachment');
 
+    // 加圖片 on a single photo: it stays first and the new ones join it as a carousel.
+    const single = (
+      await api('page', {
+        frontmatter: { title: `單張 ${name}`, workspaceId: 'blog' },
+        markdown: `前\n\n![first](data:image/png;base64,${pngs[0].toString('base64')})\n\n後\n`,
+      })
+    ).post;
+    await page.goto(
+      `${origin}/app?workspace=blog&path=${encodeURIComponent(single.path)}`
+    );
+    await page.getByLabel('加圖片檔案').setInputFiles(
+      pngs.slice(1).map((buffer, index) => ({
+        name: `more-${index + 1}.png`,
+        mimeType: 'image/png',
+        buffer,
+      }))
+    );
+    await page
+      .locator('.cms-save-status', { hasText: /上傳照片 \d\/2…/ })
+      .waitFor()
+      .catch(() => {}); // fast local uploads may finish before the text is read
+    for (let i = 0; ; i++) {
+      const text = (await api(`page?id=${single.id}`)).post.markdown;
+      if (/<ImageCarousel/.test(text)) {
+        assert.match(
+          text,
+          /<ImageCarousel[^>]*>\s*!\[first\]\(data:image\/png[\s\S]*more-1[\s\S]*more-2[\s\S]*<\/ImageCarousel>/
+        );
+        break;
+      }
+      if (i > 150) throw new Error(text);
+      await delay(100);
+    }
+
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: several uploaded images become one carousel; preview arrows, dots, keys and 390px work; one image can be removed; 「/輪播」 inserts one from the picker; several files in a /圖片 block become a carousel; an iPhone .mov becomes a playable mp4 slide, picked or dropped.`
+      `${name}: several uploaded images become one carousel; preview arrows, dots, keys and 390px work; one image can be removed; 「/輪播」 inserts one from the picker; several files in a /圖片 block become a carousel; an iPhone .mov becomes a playable mp4 slide, picked or dropped; 加圖片 on one photo turns it into a carousel.`
     );
   }
 } finally {

@@ -1,6 +1,7 @@
 import { type PluginElementRenderProps, useYooptaEditor } from '@yoopta/editor';
 import {
   ImageIcon,
+  ImagePlus,
   Maximize2,
   RefreshCw,
   Settings2,
@@ -43,6 +44,7 @@ export function ImageBlock({
   const block = useRef<HTMLDivElement>(null);
   const figure = useRef<HTMLElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const addInput = useRef<HTMLInputElement>(null);
   const captionInput = useRef<HTMLInputElement>(null);
   const viewer = useRef<HTMLDialogElement>(null);
   const options = useRef<HTMLDivElement>(null);
@@ -53,6 +55,12 @@ export function ImageBlock({
     Boolean(uploadMany) &&
     advanced &&
     !props.src &&
+    editor.getEditorValue()[blockId]?.type === 'Image';
+  // A standalone photo can take more pictures: together they become a carousel.
+  const canAdd =
+    Boolean(uploadMany) &&
+    advanced &&
+    Boolean(props.src) &&
     editor.getEditorValue()[blockId]?.type === 'Image';
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -324,6 +332,17 @@ export function ImageBlock({
               role="toolbar"
               aria-label="圖片操作"
             >
+              {canAdd && (
+                <button
+                  type="button"
+                  title="加圖片（與這張組成輪播）"
+                  aria-label="加圖片"
+                  disabled={busy}
+                  onClick={() => addInput.current?.click()}
+                >
+                  <ImagePlus size={15} aria-hidden="true" />
+                </button>
+              )}
               <button
                 type="button"
                 title="替換圖片"
@@ -538,6 +557,21 @@ export function ImageBlock({
               else if (files[0]) void replace(files[0]);
             }}
           />
+          {canAdd && (
+            <input
+              ref={addInput}
+              className="cms-file-input"
+              type="file"
+              accept={IMAGE_PICKER_ACCEPT}
+              aria-label="加圖片檔案"
+              multiple
+              onChange={(event) => {
+                const files = [...(event.target.files ?? [])];
+                event.currentTarget.value = '';
+                if (files.length) uploadMany?.(blockId, files);
+              }}
+            />
+          )}
           {error && (
             <p className="cms-error" role="alert">
               {error}
