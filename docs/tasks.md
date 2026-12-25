@@ -3869,3 +3869,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] APP-NAV03 筆記與帳本的連結：`/notes` 原本就列出理財工作區與它的筆記頁，缺的是入口。開啟 finance 功能的工作區首頁多一列「帳本」（`ledgerUrl`，連到 `/finance?workspace=…&view=finance`）。`docs/architecture.md` 寫下「工作區＝存放與隱私、App＝看資料的方式、區塊＝共用元件」與新增 App 的步驟（原規劃第 4 步）。跨 App 的 ⌘K 搜尋（第 3 步）尚未做。驗證：桌面點「帳本」開啟帳本側欄與總覽；Carryseed iPhone 首頁顯示該列；theme token 測試、lint、tsc 通過。Tag 決策：patch（小入口，無行為改變）。
 
 - [x] DIARY09 日記閱讀畫面重做：DIARY07 的唯讀編輯器仍顯示圖片工具列、縮放把手、樣式選單、新增圖示列與 AI。改為有內容的日子以 `DiaryReader` 呈現（`diarySegments` 依原順序拆成文字與照片群組；文字經 diaryText 去掉 MDX，照片單張滿版、多張放大橫滑），編輯器、`.cms-page-affordances` 與 AI 按鈕在閱讀時隱藏，按「編輯」才出現。驗證：diary-app 單元測試（diarySegments）；`verify-notes-diary`（閱讀畫面顯示內文、編輯器與 affordances 不可見、按編輯後閱讀畫面消失）Chromium 通過；Carryseed iPhone 上 12/24 閱讀畫面乾淨、照片放大，按編輯回到編輯器。Tag 決策：minor（使用者可見的畫面改變）。
+
+- [x] DIARY10 日記照片全螢幕：閱讀畫面、那年今日與回顧的照片改為按鈕，點擊以 `<dialog>` 開啟黑底全螢幕檢視（scroll-snap 左右滑、✕／Esc 關閉）。縮圖樣式改以 `> .diary-photo-button` 限定，避免套到檢視器內的大圖。驗證：`verify-notes-diary`（點擊放大、檢視器顯示、✕ 關閉）Chromium 通過；Carryseed iPhone 上 12/24 點照片開啟全螢幕、左滑到下一張、✕ 回到原處；test:fast 1762、lint、tsc 通過。Tag 決策：minor（新的使用者可見功能）。

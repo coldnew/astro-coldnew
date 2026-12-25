@@ -156,7 +156,16 @@ try {
     assert(!(await page.locator('.cms-workspace-home-link').isVisible()));
     await page.getByText('三年前的今天。').waitFor();
     // Its photo shows in a strip, not as MDX text.
-    await page.getByRole('img', { name: `${year - 3} 年的照片 1` }).waitFor();
+    // Tapping it opens the photo full screen; ✕ closes.
+    await page
+      .getByRole('button', { name: `放大${year - 3} 年的照片 1` })
+      .click();
+    const viewer = page.getByRole('dialog', { name: `${year - 3} 年的照片` });
+    await viewer
+      .getByRole('img', { name: `${year - 3} 年的照片 1／1` })
+      .waitFor();
+    await viewer.getByRole('button', { name: '關閉照片' }).click();
+    await viewer.waitFor({ state: 'hidden' });
     assert.equal(await page.getByText('<NoteImage').count(), 0);
     // 回顧 starts on 週; 全部 lists the written years' days by month.
     const scope = page.getByRole('group', { name: '回顧範圍' });
@@ -262,7 +271,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, empty past days cleaned up, 回顧 (週 by default, 全部 by month), written days open as a clean reading view until 編輯, 那年今日 with photos and search by year at 390px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, empty past days cleaned up, 回顧 (週 by default, 全部 by month), written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and search by year at 390px passed.`
     );
   }
 } catch (error) {

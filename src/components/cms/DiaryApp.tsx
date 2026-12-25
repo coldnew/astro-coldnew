@@ -5,8 +5,9 @@ import {
   PenLine,
   Plus,
   Search,
+  X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { dayString, isValidDay } from '../../lib/date-mention';
 import { ChatMarkdown } from './ChatMarkdown';
 import { noteImageUrl } from './page-context';
@@ -118,6 +119,85 @@ export function diarySegments(markdown: string, path: string) {
   return segments;
 }
 
+/** A day's photos full screen: swipe between them, ✕ or Escape closes. */
+function PhotoViewer({
+  urls,
+  start,
+  label,
+  onClose,
+}: {
+  urls: string[];
+  start: number;
+  label: string;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const node = dialog.current;
+    if (!node) return;
+    node.showModal();
+    node.querySelectorAll('img')[start]?.scrollIntoView({ inline: 'start' });
+  }, [start]);
+  return (
+    <dialog
+      ref={dialog}
+      className="diary-viewer"
+      aria-label={label}
+      onClose={onClose}
+    >
+      <button
+        type="button"
+        className="diary-viewer-close"
+        aria-label="關閉照片"
+        onClick={() => dialog.current?.close()}
+      >
+        <X size={22} aria-hidden="true" />
+      </button>
+      <div className="diary-viewer-track">
+        {urls.map((src, n) => (
+          <img key={src} src={src} alt={`${label} ${n + 1}／${urls.length}`} />
+        ))}
+      </div>
+    </dialog>
+  );
+}
+
+/** Photos that open full screen when tapped. */
+function TapPhotos({
+  urls,
+  label,
+  className,
+}: {
+  urls: string[];
+  label: string;
+  className: string;
+}) {
+  const [open, setOpen] = useState<number>();
+  return (
+    <div className={className}>
+      {urls.map((src, n) => (
+        <button
+          key={src}
+          type="button"
+          className="diary-photo-button"
+          aria-label={`放大${label} ${n + 1}`}
+          onClick={() => setOpen(n)}
+        >
+          <img src={src} alt={`${label} ${n + 1}`} loading="lazy" />
+        </button>
+      ))}
+      {open !== undefined && (
+        <PhotoViewer
+          urls={urls}
+          start={open}
+          label={label}
+          onClose={() => setOpen(undefined)}
+        />
+      )}
+    </div>
+  );
+}
+
 /** A written day for reading: no editor, no toolbars; 編輯 opens the editor. */
 export function DiaryReader({
   entry,
@@ -137,22 +217,15 @@ export function DiaryReader({
             onOpenPage={onOpenPage}
           />
         ) : (
-          <div
+          <TapPhotos
             // biome-ignore lint/suspicious/noArrayIndexKey: as above.
             key={index}
+            urls={segment.urls}
+            label={`${diaryDateLine(entry.day).split(' · ')[0]}的照片`}
             className={
               segment.urls.length === 1 ? 'diary-reader-photo' : 'diary-photos'
             }
-          >
-            {segment.urls.map((src, n) => (
-              <img
-                key={src}
-                src={src}
-                alt={`${diaryDateLine(entry.day).split(' · ')[0]}的照片 ${n + 1}`}
-                loading="lazy"
-              />
-            ))}
-          </div>
+          />
         )
       )}
     </div>
@@ -171,18 +244,12 @@ export function searchSnippet(text: string, query: string) {
 function DiaryPhotos({ entry }: { entry: DiaryEntry }) {
   const photos = diaryPhotos(entry.markdown, entry.path);
   if (!photos.length) return null;
-  const year = entry.day.slice(0, 4);
   return (
-    <div className="diary-photos">
-      {photos.map((src, index) => (
-        <img
-          key={src}
-          src={src}
-          alt={`${year} 年的照片 ${index + 1}`}
-          loading="lazy"
-        />
-      ))}
-    </div>
+    <TapPhotos
+      urls={photos}
+      label={`${entry.day.slice(0, 4)} 年的照片`}
+      className="diary-photos"
+    />
   );
 }
 

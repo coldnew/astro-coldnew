@@ -97,7 +97,7 @@
   margin-bottom: 0.5rem;
 }
 
-.diary-photos img {
+.diary-photos > .diary-photo-button img {
   flex: none;
   width: 6rem;
   height: 6rem;
@@ -205,7 +205,18 @@
 .cms-main:has(.diary-reader) :is(.cms-page-affordances, .cms-document-fieldset, .cms-ai-topbar-trigger) { display: none; }
 .diary-reader { font-size: 1.0625rem; line-height: 1.75; }
 .diary-reader > * + * { margin-top: 1rem; }
-.diary-reader-photo img { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px; background: var(--cms-surface-muted); }
+.diary-reader-photo > .diary-photo-button img { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px; background: var(--cms-surface-muted); }
 /* Reading: photos large enough to look at; a group scrolls sideways. */
 .diary-reader .diary-photos { scroll-snap-type: x mandatory; }
-.diary-reader .diary-photos img { width: min(78%, 22rem); height: auto; aspect-ratio: 4 / 3; border-radius: 12px; scroll-snap-align: start; }
+.diary-reader .diary-photos > .diary-photo-button { width: min(78%, 22rem); scroll-snap-align: start; }
+.diary-reader .diary-photos > .diary-photo-button img { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 12px; }
+
+/* Tapping a photo opens it full screen. */
+.diary-photo-button { flex: none; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.diary-photos > .diary-photo-button img, .diary-reader-photo > .diary-photo-button img { display: block; }
+.diary-reader-photo .diary-photo-button { width: 100%; }
+.diary-viewer { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: #000; }
+.diary-viewer::backdrop { background: #000; }
+.diary-viewer-track { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; }
+.diary-viewer .diary-viewer-track img { max-height: none; border-radius: 0; background: none;  flex: none; width: 100%; height: 100%; object-fit: contain; scroll-snap-align: start; }
+.diary-viewer-close { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; color: #fff; background: rgb(0 0 0 / 50%); }
