@@ -6,6 +6,7 @@ import {
   Play,
   Plus,
   Search,
+  Shuffle,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -469,6 +470,12 @@ const SCOPES: [ReviewScope, string][] = [
   ['all', '全部'],
 ];
 
+/** A written day before today to reread. */
+export function randomDay(days: string[], today: string, random = Math.random) {
+  const pool = days.filter((day) => day < today);
+  return pool[Math.floor(random() * pool.length)] ?? today;
+}
+
 /** The days 回顧 covers up to `today`: the last 7 days, this month, this year. */
 export function reviewRange(scope: Exclude<ReviewScope, 'all'>, today: string) {
   if (scope === 'month') return { from: `${today.slice(0, 7)}-01`, to: today };
@@ -515,7 +522,17 @@ function DiaryReview({
   const label = SCOPES.find(([value]) => value === scope)?.[1];
   return (
     <section aria-labelledby="diary-review" className="diary-review">
-      <h2 id="diary-review">回顧</h2>
+      <div className="diary-review-head">
+        <h2 id="diary-review">回顧</h2>
+        {days.some((day) => day < today) && (
+          <button
+            type="button"
+            onClick={() => onOpenDay(randomDay(days, today))}
+          >
+            <Shuffle size={15} aria-hidden="true" /> 隨機一天
+          </button>
+        )}
+      </div>
       <div className="cms-segmented" role="group" aria-label="回顧範圍">
         {SCOPES.map(([value, text]) => (
           <button

@@ -7,6 +7,7 @@ import {
   diarySegments,
   diaryText,
   pastYears,
+  randomDay,
   reviewRange,
   searchSnippet,
 } from './DiaryApp';
@@ -122,4 +123,11 @@ test('a video slide is kept with the photos and recognised as video', () => {
     photos.kind === 'photos' && photos.urls.every((url) => isVideoSrc(url))
   ).toBe(true);
   expect(isVideoSrc('a.jpg')).toBe(false);
+});
+
+test('隨機一天 picks a written day before today', () => {
+  const days = ['2026-12-26', '2026-12-25', '2025-03-01', '2024-07-09'];
+  expect(randomDay(days, '2026-12-25', () => 0)).toBe('2025-03-01');
+  expect(randomDay(days, '2026-12-25', () => 0.99)).toBe('2024-07-09');
+  expect(randomDay(['2026-12-25'], '2026-12-25')).toBe('2026-12-25');
 });
