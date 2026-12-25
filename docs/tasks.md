@@ -3914,3 +3914,11 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] `POST /api/cms/daily` 回傳 `blank`（內容是空的或只有填好日期的每日範本）；日記用 openDaily 開啟時 `blank` 就直接進入編輯。範本比對抽成 `blankDay()`，prune 共用。
 - 驗證：daily-routes 測試（新建 blank、有內容後不是 blank）、verify-notes-diary（Chromium）、Carryseed 暫存工作區加每日範本後重開 12/18 直接可寫。
 - Tag 決策：patch（修正）。
+
+## SEARCH-APPS01 ⌘K 跨 app 搜尋：帳本交易（2026-12-25）
+
+- [x] QuickSwitcher 在有帳本的工作區時，用 `/api/workspace/finance/transactions?text=` 取最多 5 筆，列在「收支」；選了開 `/finance?…&tab=transactions&q=`。
+- [x] `LINKED_QUERY`（notes-history.ts）在主程式載入時讀 `q`：帳本是延遲載入，網址會先被改寫。
+- 筆記與日記本來就都在 ⌘K（勾「所有工作區」）。帳戶名稱未納入。
+- 驗證：verify-notes-finance-app（⌘K 從筆記找到「麵店」→ 交易搜尋框帶入）、verify-notes-quick-search（Chromium）、test:fast 1785。未在 Carryseed 測（暫存工作區沒有帳本）。
+- Tag 決策：minor（新的搜尋結果）。

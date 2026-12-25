@@ -24,6 +24,7 @@ import { ReportsTab } from './finance/ReportsTab';
 import { TransactionsTab } from './finance/TransactionsTab';
 import { financeRequest, message, useFinance } from './finance/use-finance';
 import { type FinanceTab, FINANCE_TAB_LABELS as TABS } from './finance-tabs';
+import { LINKED_QUERY } from './notes-history';
 
 export { frequencyLabel } from './finance/schedules';
 
@@ -33,6 +34,7 @@ export type { FinanceTab } from './finance-tabs';
  * The finance app: a full page like the Library or Tasks, for one
  * workspace's ledger (accounts, transactions, categories).
  */
+
 export function FinanceApp({
   workspaceId,
   workspaceName,
@@ -71,7 +73,13 @@ export function FinanceApp({
   const [version, setVersion] = useState(0);
   const [accountFilter, setAccountFilter] = useState('');
   // 交易 opened from a 問帳本 answer: its filters, and a key to remount.
-  const [txFilter, setTxFilter] = useState<TransactionFilter>();
+  // …or from ⌘K in another app: /finance?…&tab=transactions&q=…
+  const [txFilter, setTxFilter] = useState<TransactionFilter | undefined>(
+    () => {
+      const text = LINKED_QUERY;
+      return text ? { from: '', to: '', text } : undefined;
+    }
+  );
   const [txKey, setTxKey] = useState(0);
   // An investment account opened from 帳戶 (FIN-UX04).
   const [broker, setBroker] = useState('');

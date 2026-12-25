@@ -363,13 +363,33 @@ try {
       ),
       false
     );
+    // ⌘K in 筆記 also finds 帳本's transactions and opens 交易 searched.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${origin}/notes?workspace=${ws}`);
+    await page
+      .getByRole('button', { name: '新增頁面', exact: true })
+      .first()
+      .waitFor();
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+k' : 'Control+k'
+    );
+    await page.getByRole('combobox', { name: '搜尋筆記' }).fill('麵店');
+    await page
+      .getByRole('group', { name: '收支' })
+      .getByRole('option', { name: /麵店/ })
+      .first()
+      .click();
+    await page.waitForURL(/\/finance\?.*tab=transactions.*q=/);
+    const search = page.getByLabel('搜尋交易');
+    await search.waitFor();
+    assert.equal(await search.inputValue(), '麵店');
     validate(await ledger());
 
     assert.deepEqual(errors, []);
     await browser.close();
     browser = null;
     console.log(
-      `${name}: finance app with accounts by type, credit limit, quick entry remembering payees, ⌘K 記一筆, transfers, filters, running balances, split editing, status, delete/restore, category rename, URL tab and 390px passed.`
+      `${name}: finance app with accounts by type, credit limit, quick entry remembering payees, ⌘K 記一筆, transfers, filters, running balances, split editing, status, delete/restore, category rename, URL tab, 390px and ⌘K finding transactions from 筆記 passed.`
     );
   }
 } catch (error) {

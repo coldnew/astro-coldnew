@@ -43,6 +43,12 @@ export const LINKED_WORKSPACE =
     ? new URLSearchParams(location.search).get('workspace')
     : null;
 
+/** A search the opening URL brought (?q=, from ⌘K in another app), read before any rewrite. */
+export const LINKED_QUERY =
+  typeof location !== 'undefined'
+    ? new URLSearchParams(location.search).get('q')
+    : null;
+
 /** Apps are views of the same workspaces: 筆記 lists all, 帳本 and 日記 those with their feature on. */
 export const ownWorkspace = (workspace: { features?: unknown[] }) =>
   FINANCE_APP

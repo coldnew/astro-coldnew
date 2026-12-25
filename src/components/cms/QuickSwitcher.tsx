@@ -1,5 +1,6 @@
-import { FileText, Search, Star, X, Zap } from 'lucide-react';
+import { FileText, Search, Star, Wallet, X, Zap } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { type Entry, money } from './finance-app-model';
 import {
   breadcrumb,
   type SearchablePage,
@@ -9,7 +10,7 @@ import {
 } from './quick-search';
 import { useSearchRequest } from './use-search-request';
 
-type Workspace = { id: string; name: string };
+type Workspace = { id: string; name: string; features?: unknown[] };
 /** An action ⌘K can run, e.g. 「新增頁面」. */
 export type QuickCommand = {
   id: string;
@@ -20,7 +21,8 @@ export type QuickCommand = {
 };
 type Item =
   | { kind: 'page'; result: SearchResult }
-  | { kind: 'command'; command: QuickCommand };
+  | { kind: 'command'; command: QuickCommand }
+  | { kind: 'entry'; entry: Entry; workspaceId: string };
 type Section = { label: string; items: Item[] };
 type RemoteHit = {
   id: string;
@@ -111,6 +113,18 @@ export function QuickSwitcher({
         })}`
       : undefined
   );
+  // 帳本's transactions, so one search covers every app.
+  // shortcut: only the first workspace with 帳本 on; loop if there are several.
+  const ledger = workspaces.find((item) => item.features?.includes('finance'));
+  const ledgerHits = useSearchRequest<{ entries: Entry[] }>(
+    searching && ledger
+      ? `/api/workspace/finance/transactions?${new URLSearchParams({
+          workspace: ledger.id,
+          text: query.trim(),
+          limit: '5',
+        })}`
+      : undefined
+  );
   const sections = useMemo<Section[]>(() => {
     const asPages = (results: SearchResult[]) =>
       results.map((result) => ({ kind: 'page' as const, result }));
@@ -143,6 +157,14 @@ export function QuickSwitcher({
                 })
           ),
         },
+        {
+          label: '收支',
+          items: (ledgerHits?.entries ?? []).map((entry) => ({
+            kind: 'entry' as const,
+            entry,
+            workspaceId: ledger?.id ?? '',
+          })),
+        },
       ].filter((section) => section.items.length);
     const byId = new Map(scoped.map((page) => [page.id, page]));
     const recent = recentIds.flatMap((id) => {
@@ -159,7 +181,17 @@ export function QuickSwitcher({
       { label: '最近開啟', items: asPages(recent) },
       { label: '收藏', items: asPages(favorites) },
     ].filter((section) => section.items.length);
-  }, [query, scoped, includeCode, recentIds, workspaceId, commands, remote]);
+  }, [
+    query,
+    scoped,
+    includeCode,
+    recentIds,
+    workspaceId,
+    commands,
+    remote,
+    ledgerHits,
+    ledger,
+  ]);
   const flat = sections.flatMap((section) => section.items);
   const current = Math.min(active, Math.max(flat.length - 1, 0));
 
@@ -176,6 +208,18 @@ export function QuickSwitcher({
     if (item.kind === 'command') {
       onClose();
       item.command.run();
+      return;
+    }
+    if (item.kind === 'entry') {
+      // 帳本 is its own app: open its 交易 searched for the same words.
+      location.assign(
+        `/finance?${new URLSearchParams({
+          workspace: item.workspaceId,
+          view: 'finance',
+          tab: 'transactions',
+          q: query.trim(),
+        })}`
+      );
       return;
     }
     const { result } = item;
@@ -289,6 +333,34 @@ export function QuickSwitcher({
                     )}
                   </button>
                 );
+              if (item.kind === 'entry') {
+                const { entry } = item;
+                return (
+                  <button
+                    type="button"
+                    key={`entry:${entry.id}`}
+                    id={`${listId}-${position}`}
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={position === current}
+                    onMouseMove={() => setActive(position)}
+                    onClick={() => open(item)}
+                  >
+                    <Wallet size={16} aria-hidden="true" />
+                    <span className="cms-quick-text">
+                      <strong>
+                        {entry.payee || entry.memo || entry.category}
+                      </strong>
+                      <small>
+                        {[entry.date, entry.category, entry.memo]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </small>
+                    </span>
+                    <kbd>{money(entry.amount, entry.currency)}</kbd>
+                  </button>
+                );
+              }
               const { result } = item;
               const trail = breadcrumb(result.page, pages);
               return (
