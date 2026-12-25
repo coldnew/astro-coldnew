@@ -181,7 +181,10 @@ try {
       .click();
     const edit = page.getByRole('button', { name: '編輯', exact: true });
     await edit.waitFor();
-    await page.getByText('三年前的今天。').first().waitFor();
+    // Read as a clean entry: the editor and its tools are out of sight.
+    await page.locator('.diary-reader').getByText('三年前的今天。').waitFor();
+    assert(!(await page.locator('.cms-document-fieldset').isVisible()));
+    assert(!(await page.locator('.cms-page-affordances').isVisible()));
     assert.equal(
       await page.locator('.yoopta-editor [contenteditable="true"]').count(),
       0
@@ -191,6 +194,7 @@ try {
       .locator('.yoopta-editor [contenteditable="true"]')
       .first()
       .waitFor();
+    assert.equal(await page.locator('.diary-reader').count(), 0);
     await page.evaluate(() =>
       /** @type {HTMLElement | null} */ (document.activeElement)?.blur()
     );
@@ -238,7 +242,7 @@ try {
     await page.waitForURL((url) =>
       url.href.includes(encodeURIComponent(`${year - 3}-${monthDay}`))
     );
-    await page.getByText('三年前的今天。').waitFor();
+    await page.locator('.diary-reader').getByText('三年前的今天。').waitFor();
     await page.locator('.diary-date').tap();
     // 今天 goes back to today's entry.
     await page
@@ -258,7 +262,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, empty past days cleaned up, 回顧 (週 by default, 全部 by month), written days open read-only until 編輯, 那年今日 with photos and search by year at 390px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, empty past days cleaned up, 回顧 (週 by default, 全部 by month), written days open as a clean reading view until 編輯, 那年今日 with photos and search by year at 390px passed.`
     );
   }
 } catch (error) {

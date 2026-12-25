@@ -3,6 +3,7 @@ import {
   diaryDateLine,
   diaryMonths,
   diaryPhotos,
+  diarySegments,
   diaryText,
   pastYears,
   reviewRange,
@@ -92,4 +93,20 @@ test('diary text shows bookmarks as links and drops other component tags', () =>
   ).toBe(
     '去 淞Pinesteak 吃飯\n\n[淞Pinesteak](https://maps.app.goo.gl/x)\n\n[https://a.example/](https://a.example/)'
   );
+});
+
+test('a day reads as words and photo groups in written order', () => {
+  const asset = (name: string) =>
+    `/api/workspace/assets?path=${encodeURIComponent(`d/${name}`)}`;
+  expect(
+    diarySegments(
+      '去吃飯\n\n<ImageCarousel>\n<NoteImage src="a.jpg" />\n<NoteImage src="b.jpg" />\n</ImageCarousel>\n\n很好吃\n\n![](c.jpg)\n',
+      'd/2026-12-24.mdx'
+    )
+  ).toEqual([
+    { kind: 'text', text: '去吃飯' },
+    { kind: 'photos', urls: [asset('a.jpg'), asset('b.jpg')] },
+    { kind: 'text', text: '很好吃' },
+    { kind: 'photos', urls: [asset('c.jpg')] },
+  ]);
 });

@@ -92,6 +92,73 @@ export function diaryText(markdown: string) {
   );
 }
 
+export type DiarySegment =
+  | { kind: 'text'; text: string }
+  | { kind: 'photos'; urls: string[] };
+
+/** An entry as it reads: words and photo groups in written order. */
+export function diarySegments(markdown: string, path: string) {
+  const source = markdown.replace(/<\/?ImageCarousel\b[^>]*>/g, '');
+  const segments: DiarySegment[] = [];
+  const addText = (chunk: string) => {
+    const text = diaryText(chunk);
+    if (text) segments.push({ kind: 'text', text });
+  };
+  let at = 0;
+  for (const match of source.matchAll(PHOTO)) {
+    addText(source.slice(at, match.index));
+    at = (match.index ?? 0) + match[0].length;
+    const url = noteImageUrl(match[1] ?? match[2], path);
+    if (!url) continue;
+    const last = segments.at(-1);
+    if (last?.kind === 'photos') last.urls.push(url);
+    else segments.push({ kind: 'photos', urls: [url] });
+  }
+  addText(source.slice(at));
+  return segments;
+}
+
+/** A written day for reading: no editor, no toolbars; 編輯 opens the editor. */
+export function DiaryReader({
+  entry,
+  onOpenPage,
+}: {
+  entry: DiaryEntry;
+  onOpenPage: (id: string) => void;
+}) {
+  return (
+    <div className="diary-reader">
+      {diarySegments(entry.markdown, entry.path).map((segment, index) =>
+        segment.kind === 'text' ? (
+          <ChatMarkdown
+            // biome-ignore lint/suspicious/noArrayIndexKey: segments have no id and never reorder.
+            key={index}
+            text={segment.text}
+            onOpenPage={onOpenPage}
+          />
+        ) : (
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: as above.
+            key={index}
+            className={
+              segment.urls.length === 1 ? 'diary-reader-photo' : 'diary-photos'
+            }
+          >
+            {segment.urls.map((src, n) => (
+              <img
+                key={src}
+                src={src}
+                alt={`${diaryDateLine(entry.day).split(' · ')[0]}的照片 ${n + 1}`}
+                loading="lazy"
+              />
+            ))}
+          </div>
+        )
+      )}
+    </div>
+  );
+}
+
 /** About 40 characters either side of the first match. */
 export function searchSnippet(text: string, query: string) {
   const flat = text.replace(/\s+/g, ' ');

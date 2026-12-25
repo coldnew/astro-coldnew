@@ -74,6 +74,7 @@ import { handleContainerKeys } from './container-keys';
 import { DatabaseHost, DatabaseView, RowProperties } from './DatabaseView';
 import {
   DiaryHome,
+  DiaryReader,
   DiarySearch,
   DiarySidebar,
   DiaryTabBar,
@@ -8551,6 +8552,18 @@ export function CmsApp() {
                           imageInputRef.current?.click();
                         }
                   }
+                />
+              )}
+            {diaryReading &&
+              typeof selectedPost?.frontmatter?.daily === 'string' && (
+                <DiaryReader
+                  entry={{
+                    day: selectedPost.frontmatter.daily,
+                    path: selectedPath,
+                    id: selectedPost.id,
+                    markdown,
+                  }}
+                  onOpenPage={(id) => void openPageById(id)}
                 />
               )}
             {form.icon && (
