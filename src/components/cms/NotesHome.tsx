@@ -1,4 +1,4 @@
-import { FileText } from 'lucide-react';
+import { ChevronRight, FileText, Wallet } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { homeSections } from './home-sections';
 import type { NoteDraft } from './note-drafts';
@@ -8,6 +8,8 @@ import type { PagePublication } from './publication-status';
 type Props = {
   workspaceName?: string;
   publishingEnabled: boolean;
+  /** Set for a workspace with 帳本 on: the ledger lives in its own app. */
+  ledgerUrl?: string;
   /** Publication state and public date by page id. */
   publications?: Record<string, PagePublication>;
   /** Opens the full 頁面 list, which the home only previews. */
@@ -156,6 +158,7 @@ function PageCard({
 export function NotesHome({
   workspaceName,
   publishingEnabled,
+  ledgerUrl,
   publications = {},
   onPages,
   busy,
@@ -200,6 +203,16 @@ export function NotesHome({
         <button type="button" disabled={busy} onClick={onNew}>
           建立筆記
         </button>
+      )}
+      {ledgerUrl && (
+        <a className="cms-home-app-link" href={ledgerUrl}>
+          <Wallet size={20} aria-hidden="true" />
+          <span>
+            <strong>帳本</strong>
+            <small>交易、預算與帳戶在帳本 app，這裡放這個工作區的筆記。</small>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </a>
       )}
       {unsaved.length > 0 && (
         <section className="cms-unsaved-drafts" aria-label="未儲存的新筆記">

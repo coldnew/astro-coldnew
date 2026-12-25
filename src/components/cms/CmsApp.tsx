@@ -7969,6 +7969,11 @@ export function CmsApp() {
           <NotesHome
             workspaceName={currentWorkspace?.name}
             publishingEnabled={publishingEnabled}
+            ledgerUrl={
+              currentWorkspace?.features?.includes('finance')
+                ? `/finance?${new URLSearchParams({ workspace: workspaceId, view: 'finance' })}`
+                : undefined
+            }
             publications={publicationPages}
             onPages={() => setSidebarOpen(true)}
             busy={saving || uploadingImages > 0}

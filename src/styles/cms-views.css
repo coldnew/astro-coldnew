@@ -292,3 +292,9 @@
 .cms-shortcut-groups dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 13px; }
 .cms-shortcut-groups dd { margin: 0; color: var(--cms-text-soft); text-align: right; }
 .cms-shortcut-groups kbd { padding: 1px 6px; border: 1px solid var(--cms-border-strong); border-radius: 4px; background: var(--cms-surface-muted); font-family: inherit; font-size: 12px; white-space: nowrap; }
+
+/* A workspace home's row into another app (帳本), like a settings row. */
+.cms-home-app-link { display: flex; align-items: center; gap: 12px; margin: 12px 0; padding: 12px 14px; border: 1px solid var(--cms-border); border-radius: 12px; color: var(--cms-text); text-decoration: none; }
+.cms-home-app-link:hover { background: var(--note-hover); }
+.cms-home-app-link > span { display: grid; flex: 1; gap: 2px; }
+.cms-home-app-link small { color: var(--cms-text-muted); }

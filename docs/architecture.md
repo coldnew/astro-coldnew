@@ -49,6 +49,14 @@ save-actions ◄── mdx-adapter（MDX ↔ Yoopta 區塊）◄── Yoopta �
 
 工作區功能（`src/lib/workspace-features.ts`：刷題、理財、日記）決定 `/` 選單顯示哪些區塊、哪些 App 列出這個工作區。`PRIVATE_FEATURES` 中的功能會讓工作區永遠私人，具發布能力的 Blog 不能開啟。
 
+三個概念分開看：
+
+- **工作區＝存放與隱私的邊界**：檔案放在哪個資料夾、能不能發布（只有 Blog 能）。
+- **App＝看資料的方式**：每個 App 依自己的資料設計導覽，不共用筆記的頁面樹。筆記用頁面樹；帳本用分頁與帳戶（`FinanceSidebar`）；日記用回顧、今天、搜尋與日子清單（`DiarySidebar`）。手機上都是同一種分頁列（中間是主要動作），桌面上是各自的側欄，頂端的工作區切換、搜尋、設定與垃圾桶共用。
+- **區塊＝共用元件**：股價、帳戶、圖表等區塊可以放進任何筆記；App 的資料不是頁面時，筆記那邊只放入口（例如理財工作區首頁的「帳本」列）。
+
+新增 App 時：在 `notes-history.ts` 加網址判斷與 `ownWorkspace` 規則、給它自己的側欄與分頁列，資料仍存放在工作區的純文字檔案裡。
+
 ## 新增東西
 
 **區塊（自閉合 MDX 元件）**：在 `src/components/cms/component-registry.ts` 加一筆 `ComponentSpec`（名稱、props、`/` 選單文字、snippet、附件欄位），再加編輯器的渲染元件與 Blog 端元件（`src/mdx-components.tsx`）。adapter、`/` 選單、原始碼補完、Blog 建置與發布快照都讀這份清單。有子內容或特殊插入方式的區塊（Callout、圖片）仍在 `editor-catalog.tsx` 的 `YOOPTA_SLASH_ITEMS` 與 `mdx-adapter.ts`。只屬於某功能的區塊在 `slash-complete.ts` 的 `slashFeature` 對應。
