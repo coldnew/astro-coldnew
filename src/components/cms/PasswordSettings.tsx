@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react';
+import { PreferenceRow } from './PreferencesSettings';
 import { errorText, fetchJson } from './request-utils';
 import { type CaptureToken, ShortcutTokens } from './ShortcutTokens';
 
@@ -253,23 +254,34 @@ export function PasswordSettings() {
       {status.enabled && (
         <section className="notes-passkeys" aria-label="App 鎖定">
           <h2>App 鎖定</h2>
-          <p>
-            iPhone 等其他裝置閒置一段時間後，再打開筆記、帳本或日記要先用 Face
-            ID（或密碼）解鎖；切到背景時畫面會模糊。這台 Mac 不受影響。
-          </p>
-          <label>
-            鎖定時間
-            <select
-              value={status.lockMinutes ?? 0}
+          <PreferenceRow
+            title="需要 Face ID 解鎖"
+            hint="iPhone 等其他裝置閒置後，再打開筆記、帳本或日記要先用 Face ID（或密碼）解鎖；切到背景時畫面會模糊。這台 Mac 不受影響。"
+          >
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="需要 Face ID 解鎖"
+              checked={Boolean(status.lockMinutes)}
+              aria-checked={Boolean(status.lockMinutes)}
               disabled={busy}
-              onChange={(event) => void setLock(Number(event.target.value))}
-            >
-              <option value={0}>關閉</option>
-              <option value={1}>閒置 1 分鐘</option>
-              <option value={5}>閒置 5 分鐘</option>
-              <option value={15}>閒置 15 分鐘</option>
-            </select>
-          </label>
+              onChange={(event) => void setLock(event.target.checked ? 5 : 0)}
+            />
+          </PreferenceRow>
+          {Boolean(status.lockMinutes) && (
+            <PreferenceRow title="鎖定時間">
+              <select
+                aria-label="鎖定時間"
+                value={status.lockMinutes}
+                disabled={busy}
+                onChange={(event) => void setLock(Number(event.target.value))}
+              >
+                <option value={1}>閒置 1 分鐘</option>
+                <option value={5}>閒置 5 分鐘</option>
+                <option value={15}>閒置 15 分鐘</option>
+              </select>
+            </PreferenceRow>
+          )}
         </section>
       )}
       {status.enabled && (

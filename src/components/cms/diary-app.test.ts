@@ -274,6 +274,12 @@ test('回顧 groups written days by month or year, newest first', () => {
     ['2026', '11 月', 1],
     ['2025', '12 月', 1],
   ]);
+  expect(diaryPeriods(days, 'day').map((item) => item.title)).toEqual([
+    '12/20 週日',
+    '12/1 週二',
+    '11/3 週二',
+    '12/24 週三',
+  ]);
   expect(diaryPeriods(days, 'year').map((item) => item.title)).toEqual([
     '2026 年',
     '2025 年',

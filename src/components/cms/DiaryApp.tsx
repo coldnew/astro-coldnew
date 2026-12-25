@@ -635,7 +635,7 @@ function DiaryRings({
 }
 
 /** A Retro-style week: its dates, days written and photos; tap to play it. */
-export type DiaryPeriodKind = 'week' | 'month' | 'year';
+export type DiaryPeriodKind = 'day' | 'week' | 'month' | 'year';
 export type DiaryPeriod = {
   key: string;
   year: string;
@@ -657,7 +657,7 @@ export function diaryPeriods(
     }));
   const groups = new Map<string, DiaryEntry[]>();
   for (const entry of entries) {
-    const key = entry.day.slice(0, by === 'month' ? 7 : 4);
+    const key = entry.day.slice(0, { day: 10, month: 7, year: 4 }[by]);
     groups.set(key, [...(groups.get(key) ?? []), entry]);
   }
   return [...groups]
@@ -665,7 +665,12 @@ export function diaryPeriods(
     .map(([key, days]) => ({
       key,
       year: key.slice(0, 4),
-      title: by === 'month' ? `${Number(key.slice(5))} 月` : `${key} 年`,
+      title:
+        by === 'day'
+          ? `${shortDay(key)} ${new Date(`${key}T00:00`).toLocaleDateString('zh-TW', { weekday: 'short' })}`
+          : by === 'month'
+            ? `${Number(key.slice(5))} 月`
+            : `${key} 年`,
       entries: [...days].sort((a, b) => a.day.localeCompare(b.day)),
     }));
 }
@@ -677,6 +682,7 @@ const statsTail = (entries: DiaryEntry[]) =>
 /** A week, month or year as a Retro-style card of its photos. */
 function DiaryPeriodCard({
   period,
+  single,
   open,
   onToggle,
   onPlay,
@@ -684,6 +690,8 @@ function DiaryPeriodCard({
   onOpenPage,
 }: {
   period: DiaryPeriod;
+  /** One day: no "寫了 1 天". */
+  single?: boolean;
   open: boolean;
   onToggle: () => void;
   onPlay: () => void;
@@ -700,7 +708,9 @@ function DiaryPeriodCard({
       <button type="button" aria-expanded={open} onClick={onToggle}>
         <header>
           <strong>{period.title}</strong>
-          <span>{reviewStats(period.entries)}</span>
+          <span>
+            {single ? statsTail(period.entries) : reviewStats(period.entries)}
+          </span>
         </header>
         {shown.length > 0 ? (
           <span className="diary-week-grid">
@@ -717,6 +727,9 @@ function DiaryPeriodCard({
           <span className="diary-week-text">
             {diaryText(period.entries[0]?.markdown ?? '')
               .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+              // Headings and MDX escapes (`https\://`) read as plain text.
+              .replace(/(^|\n)#{1,6}\s+/g, '$1')
+              .replace(/\\([^\s\w])/g, '$1')
               .replace(/\*\*|__/g, '')
               .slice(0, 120)}
           </span>
@@ -767,7 +780,7 @@ export function DiaryHome({
     (entry) => entry.day !== today
   );
   const [entries, setEntries] = useState<DiaryEntry[]>();
-  const [by, setBy] = useState<DiaryPeriodKind>('week');
+  const [by, setBy] = useState<DiaryPeriodKind>('day');
   const [shown, setShown] = useState(8);
   const [open, setOpen] = useState<string>();
   const [seen, setSeen] = useState(readSeen);
@@ -847,6 +860,7 @@ export function DiaryHome({
         <div className="diary-kinds" role="radiogroup" aria-label="回顧單位">
           {(
             [
+              ['day', '日'],
               ['week', '週'],
               ['month', '月'],
               ['year', '年'],
@@ -881,22 +895,28 @@ export function DiaryHome({
                     <DiaryPeriodCard
                       key={period.key}
                       period={period}
+                      single={by === 'day'}
                       open={open === period.key}
                       onToggle={() =>
-                        setOpen(open === period.key ? undefined : period.key)
+                        // A day has nothing more to unfold: open it.
+                        by === 'day'
+                          ? onOpenDay(period.key)
+                          : setOpen(
+                              open === period.key ? undefined : period.key
+                            )
                       }
                       onOpenDay={onOpenDay}
                       onOpenPage={onOpenPage}
                       onPlay={() =>
                         setStory({
                           label:
-                            by === 'week'
+                            by === 'week' || by === 'day'
                               ? `${period.year} 年 ${period.title}`
                               : by === 'month'
                                 ? `${period.year} 年 ${period.title}回顧`
                                 : `${period.title}回顧`,
                           recap:
-                            by === 'week'
+                            by === 'week' || by === 'day'
                               ? undefined
                               : by === 'month'
                                 ? `${period.year} 年 ${period.title}`
