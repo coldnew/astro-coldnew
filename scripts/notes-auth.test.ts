@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createNotesAuth } from './notes-auth.mjs';
 
 let dir: string;
@@ -118,6 +118,72 @@ test('a password locks other devices out until they sign in; this machine stays 
     (await call(createNotesAuth(file), '/api/x', { cookie: login.cookie }))
       .passed
   ).toBe(true);
+});
+
+test('App 鎖定 signs a device out after idle time or a restart; use keeps it open', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    const auth = createNotesAuth(file);
+    const set = await call(auth, '/api/auth/password', {
+      method: 'POST',
+      body: { next: 'correct horse' },
+    });
+    const pages = () =>
+      call(auth, '/api/workspace/pages', { cookie: set.cookie });
+    // Off without Face ID; turning it on needs a signed-in device.
+    expect((await call(auth, '/api/auth/status')).text).toContain(
+      '"lockMinutes":0'
+    );
+    expect(
+      (
+        await call(auth, '/api/auth/lock', {
+          method: 'POST',
+          body: { minutes: 1 },
+        })
+      ).status
+    ).toBe(401);
+    const bad = await call(auth, '/api/auth/lock', {
+      method: 'POST',
+      body: { minutes: 3 },
+      cookie: set.cookie,
+    });
+    expect(bad.status).toBe(400);
+    const on = await call(auth, '/api/auth/lock', {
+      method: 'POST',
+      body: { minutes: 1 },
+      cookie: set.cookie,
+    });
+    expect(on.status).toBe(200);
+    // Each use (the app's status check included) restarts the clock.
+    vi.advanceTimersByTime(50_000);
+    expect((await pages()).passed).toBe(true);
+    vi.advanceTimersByTime(50_000);
+    expect(
+      (await call(auth, '/api/auth/status', { cookie: set.cookie })).text
+    ).toContain('"signedIn":true');
+    vi.advanceTimersByTime(61_000);
+    const locked = await pages();
+    expect([locked.passed, locked.status]).toEqual([false, 401]);
+    // The session is gone for good, and this machine is never locked.
+    expect((await pages()).passed).toBe(false);
+    expect((await call(auth, '/api/x', { address: '127.0.0.1' })).passed).toBe(
+      true
+    );
+    // A restart forgets when sessions were used, so they lock too.
+    const login = await call(auth, '/api/auth/login', {
+      method: 'POST',
+      body: { password: 'correct horse' },
+    });
+    expect((await call(auth, '/api/x', { cookie: login.cookie })).passed).toBe(
+      true
+    );
+    expect(
+      (await call(createNotesAuth(file), '/api/x', { cookie: login.cookie }))
+        .passed
+    ).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('five wrong passwords lock that address for a while, even with the right one', async () => {

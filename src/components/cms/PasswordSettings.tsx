@@ -7,6 +7,7 @@ type Status = {
   signedIn: boolean;
   thisMachine: boolean;
   passkeys: number;
+  lockMinutes?: number;
   tokens: CaptureToken[];
 };
 
@@ -150,6 +151,24 @@ export function PasswordSettings() {
       setBusy(false);
     }
   };
+  const setLock = async (minutes: number) => {
+    setBusy(true);
+    try {
+      const result = await post<{ lockMinutes: number }>('/api/auth/lock', {
+        minutes,
+      });
+      setStatus({ ...status, lockMinutes: result.lockMinutes });
+      setMessage(
+        result.lockMinutes
+          ? `其他裝置閒置 ${result.lockMinutes} 分鐘後，需要 Face ID 或密碼才能再打開`
+          : '已關閉 App 鎖定'
+      );
+    } catch (error) {
+      setMessage(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
   const signOut = async () => {
     await fetchJson('/api/auth/logout', { method: 'POST' }).catch(() => {});
     window.location.assign('/login');
@@ -229,6 +248,28 @@ export function PasswordSettings() {
               移除所有 Face ID 登入
             </button>
           )}
+        </section>
+      )}
+      {status.enabled && (
+        <section className="notes-passkeys" aria-label="App 鎖定">
+          <h2>App 鎖定</h2>
+          <p>
+            iPhone 等其他裝置閒置一段時間後，再打開筆記、帳本或日記要先用 Face
+            ID（或密碼）解鎖；切到背景時畫面會模糊。這台 Mac 不受影響。
+          </p>
+          <label>
+            鎖定時間
+            <select
+              value={status.lockMinutes ?? 0}
+              disabled={busy}
+              onChange={(event) => void setLock(Number(event.target.value))}
+            >
+              <option value={0}>關閉</option>
+              <option value={1}>閒置 1 分鐘</option>
+              <option value={5}>閒置 5 分鐘</option>
+              <option value={15}>閒置 15 分鐘</option>
+            </select>
+          </label>
         </section>
       )}
       {status.enabled && (

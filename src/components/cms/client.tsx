@@ -21,6 +21,7 @@ import '../../styles/cms-sidebar.css';
 import '../../styles/reading.css';
 import '../../styles/x-post.css';
 import { AppLauncher } from './AppLauncher';
+import { startAppLock } from './app-lock';
 import { CmsApp } from './CmsApp';
 import { initializeDraftSession } from './draft-session';
 import { reportError } from './error-report';
@@ -31,6 +32,7 @@ import { LAUNCHER } from './notes-history';
 startKeyTrace();
 
 const root = document.getElementById('cms-root');
+startAppLock();
 
 window.addEventListener('error', (event) => {
   if (root?.classList.contains('cms-boot')) {

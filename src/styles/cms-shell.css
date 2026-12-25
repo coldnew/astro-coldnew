@@ -380,3 +380,8 @@
   margin: 0;
   color: var(--cms-text-strong);
 }
+
+/* App 鎖定: the app switcher's snapshot shows nothing readable. */
+html.app-hidden body {
+  filter: blur(28px);
+}

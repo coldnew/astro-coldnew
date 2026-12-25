@@ -21,6 +21,11 @@ const MAX_SESSIONS = 20;
 const MIN_LENGTH = 8;
 const LOCK_AFTER = 5;
 const LOCK_MS = 15 * 60 * 1000;
+/** App 鎖定 choices, in minutes (0 = off). */
+const APP_LOCK_MINUTES = [0, 1, 5, 15];
+/** Unset: 5 minutes once Face ID is set up, else off. */
+const appLockMinutes = (/** @type {AuthState} */ state) =>
+  state.lockMinutes ?? (state.passkeys?.length ? 5 : 0);
 
 /**
  * A passkey (Face ID / Touch ID) a signed-in device added.
@@ -30,7 +35,7 @@ const LOCK_MS = 15 * 60 * 1000;
  * A token for an iOS Shortcut: it may only add to 快速記錄 (the inbox).
  * @typedef {{ id: string, digest: string, name: string, createdAt: string }} CaptureToken
  */
-/** @typedef {{ password?: string, sessions: string[], passkeys?: Passkey[], userId?: string, tokens?: CaptureToken[] }} AuthState */
+/** @typedef {{ password?: string, sessions: string[], passkeys?: Passkey[], userId?: string, tokens?: CaptureToken[], lockMinutes?: number }} AuthState */
 /** @typedef {import('node:http').IncomingMessage} Request */
 /** @typedef {import('node:http').ServerResponse} Response */
 
@@ -176,6 +181,9 @@ export function createNotesAuth(file) {
           passkeys: Array.isArray(value.passkeys) ? value.passkeys : [],
           userId: typeof value.userId === 'string' ? value.userId : undefined,
           tokens: Array.isArray(value.tokens) ? value.tokens : [],
+          lockMinutes: APP_LOCK_MINUTES.includes(value.lockMinutes)
+            ? value.lockMinutes
+            : undefined,
         };
       },
       (error) => {
@@ -196,9 +204,17 @@ export function createNotesAuth(file) {
   const startSession = async (/** @type {AuthState} */ state) => {
     const token = randomBytes(32).toString('base64url');
     state.sessions = [...state.sessions, digest(token)].slice(-MAX_SESSIONS);
+    seen.set(digest(token), Date.now());
     await save(state);
     return token;
   };
+  /**
+   * App 鎖定: when each session was last used. A session idle longer than
+   * the lock time (or unknown after a restart) is ended, so the device signs
+   * in again with Face ID or the password.
+   * @type {Map<string, number>}
+   */
+  const seen = new Map();
   /** @type {Map<string, { count: number, at: number }>} */
   const failures = new Map();
   // shortcut: lockout counters live in memory and reset on restart; enough for a VPN-only server.
@@ -259,7 +275,19 @@ export function createNotesAuth(file) {
   const signedIn = async (req) => {
     const state = await load();
     const token = sessionToken(req);
-    return Boolean(token) && state.sessions.includes(digest(token));
+    if (!token || !state.sessions.includes(digest(token))) return false;
+    const key = digest(token);
+    const minutes = appLockMinutes(state);
+    const last = seen.get(key);
+    const now = Date.now();
+    if (minutes && (last === undefined || now - last > minutes * 60_000)) {
+      seen.delete(key);
+      state.sessions = state.sessions.filter((item) => item !== key);
+      await save(state);
+      return false;
+    }
+    seen.set(key, now);
+    return true;
   };
 
   /**
@@ -341,6 +369,7 @@ export function createNotesAuth(file) {
         signedIn: Boolean(state.password) && (await signedIn(req)),
         thisMachine: isLoopback(address),
         passkeys: state.passkeys?.length ?? 0,
+        lockMinutes: appLockMinutes(state),
         // Names only, and only for a signed-in device.
         tokens: allowed
           ? (state.tokens ?? []).map(({ id, name, createdAt }) => ({
@@ -366,6 +395,14 @@ export function createNotesAuth(file) {
       failures.delete(address);
       const token = await startSession(state);
       return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, token) });
+    }
+    if (pathname === '/api/auth/lock') {
+      if (!allowed) return send(res, 401, { error: '需要登入', code: 'AUTH' });
+      if (!APP_LOCK_MINUTES.includes(body.minutes))
+        return send(res, 400, { error: '不支援的鎖定時間' });
+      state.lockMinutes = body.minutes;
+      await save(state);
+      return send(res, 200, { lockMinutes: body.minutes });
     }
     if (pathname === '/api/auth/logout') {
       const token = sessionToken(req);
@@ -635,6 +672,8 @@ const LOGIN_PAGE = `<!doctype html>
   if (window.PublicKeyCredential && isSecureContext)
     fetch('/api/auth/status').then((r) => r.json()).then((status) => {
       passkey.hidden = !status.passkeys;
+      // Face ID first: keep the keyboard from covering its button.
+      if (status.passkeys) form.password.blur();
     }).catch(() => {});
   passkey.addEventListener('click', async () => {
     passkey.disabled = true;
