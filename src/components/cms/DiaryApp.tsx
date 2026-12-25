@@ -1,4 +1,11 @@
-import { BookOpen, CalendarPlus, ImagePlus, Plus, Search } from 'lucide-react';
+import {
+  BookOpen,
+  CalendarPlus,
+  ImagePlus,
+  PenLine,
+  Plus,
+  Search,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { dayString, isValidDay } from '../../lib/date-mention';
 import { ChatMarkdown } from './ChatMarkdown';
@@ -147,10 +154,15 @@ export function DiaryYears({
   onOpenDay,
   onOpenPage,
   onAddPhoto,
+  editing,
+  onEdit,
 }: {
   workspaceId: string;
   day: string;
   refresh?: unknown;
+  /** false while the day is open for reading: shows 編輯. */
+  editing?: boolean;
+  onEdit?: () => void;
   onOpenDay: (day: string) => void;
   onOpenPage: (id: string) => void;
   /** Pick photos for this day's entry; left out for a read-only page. */
@@ -170,6 +182,12 @@ export function DiaryYears({
     <section className="diary-years" aria-label="往年的這一天">
       <div className="diary-date-row">
         <p className="diary-date">{diaryDateLine(day)}</p>
+        {editing === false && onEdit && (
+          <button type="button" className="diary-add-photo" onClick={onEdit}>
+            <PenLine size={18} aria-hidden="true" />
+            <span>編輯</span>
+          </button>
+        )}
         {onAddPhoto && (
           <button
             type="button"

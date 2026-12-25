@@ -164,6 +164,32 @@ try {
       .getByRole('list', { name: `${year - 3} 年 ${now.getMonth() + 1} 月` })
       .waitFor();
     assert.equal(await page.getByText('年輪').count(), 0);
+    // A written day opens for reading; 編輯 makes it editable.
+    await page
+      .locator('.diary-home')
+      .getByRole('list', { name: `${year - 3} 年 ${now.getMonth() + 1} 月` })
+      .getByRole('button')
+      .first()
+      .click();
+    const edit = page.getByRole('button', { name: '編輯', exact: true });
+    await edit.waitFor();
+    await page.getByText('三年前的今天。').first().waitFor();
+    assert.equal(
+      await page.locator('.yoopta-editor [contenteditable="true"]').count(),
+      0
+    );
+    await edit.click();
+    await page
+      .locator('.yoopta-editor [contenteditable="true"]')
+      .first()
+      .waitFor();
+    await page.evaluate(() =>
+      /** @type {HTMLElement | null} */ (document.activeElement)?.blur()
+    );
+    await page
+      .getByRole('navigation', { name: '日記' })
+      .getByRole('button', { name: '全部' })
+      .click();
     // 補寫: picking any past date opens that day, creating the entry.
     const backfill = `${year - 5}-03-14`;
     await page
@@ -224,7 +250,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, empty past days cleaned up, 全部 by month, 那年今日 with photos and search by year at 390px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, empty past days cleaned up, 全部 by month, written days open read-only until 編輯, 那年今日 with photos and search by year at 390px passed.`
     );
   }
 } catch (error) {

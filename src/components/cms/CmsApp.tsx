@@ -1543,7 +1543,16 @@ export function CmsApp() {
   };
   const [quickOpen, setQuickOpen] = useState(false);
   // Fieldsets do not disable contenteditable; Yoopta also needs readOnly.
-  const pageLocked = Boolean(form.locked || selectedPost?.deletedAt);
+  // 日記 is read more than written: a day with text opens for reading until
+  // 編輯; an empty day (today, 補寫) opens ready to type.
+  const [diaryEditing, setDiaryEditing] = useState<string>();
+  const diaryReading =
+    DIARY_APP &&
+    typeof selectedPost?.frontmatter?.daily === 'string' &&
+    diaryEditing !== selectedPath;
+  const pageLocked = Boolean(
+    form.locked || selectedPost?.deletedAt || diaryReading
+  );
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: changing pages closes transient tag editing.
   useEffect(() => setTagPickerOpen(false), [selectedPath]);
@@ -1978,7 +1987,10 @@ export function CmsApp() {
       visualInvalid.current = false;
       setSyntaxError('');
       setMarkdown(post.markdown);
-
+      // shortcut: a day holding only the daily template counts as written and
+      // opens for reading; compare with the template if that gets in the way.
+      if (!options.refresh)
+        setDiaryEditing(post.markdown.trim() === '' ? post.path : undefined);
       setPreviewUrl(post.previewUrl);
       setRecentUploads([]);
       setDirty(false);
@@ -8513,8 +8525,10 @@ export function CmsApp() {
                   refresh={selectedPost?.revision}
                   onOpenDay={(day) => void openDaily(day)}
                   onOpenPage={(id) => void openPageById(id)}
+                  editing={diaryReading ? false : !selectedPost?.deletedAt}
+                  onEdit={() => setDiaryEditing(selectedPath)}
                   onAddPhoto={
-                    selectedPost?.deletedAt
+                    selectedPost?.deletedAt || diaryReading
                       ? undefined
                       : () => {
                           // At the end: under what was written that day.
