@@ -25,10 +25,7 @@ const dailyTemplate = (pages) =>
 function blankDay(template, day) {
   if (!template) return '';
   const [y, m, d] = day.split('-').map(Number);
-  return instantiateTemplate(
-    template.markdown,
-    new Date(y, m - 1, d, 12)
-  ).trim();
+  return instantiateTemplate(template.markdown, new Date(y, m - 1, d, 12));
 }
 
 /**
@@ -72,7 +69,9 @@ export function createDailyNotes({ store, save }) {
       return {
         page: existing,
         created: false,
-        blank: ['', blankDay(template, day)].includes(existing.markdown.trim()),
+        blank: ['', blankDay(template, day).trim()].includes(
+          existing.markdown.trim()
+        ),
       };
     /** @type {StoredPage | undefined} */
     let root = pages.find((page) => page.frontmatter.dailyRoot === true);
@@ -259,7 +258,7 @@ export function createDailyNotes({ store, save }) {
       if (typeof day !== 'string' || day >= today || day === keep) continue;
       if (parents.has(page.id)) continue;
       const body = page.markdown.trim();
-      if (body !== '' && body !== blankDay(template, day)) continue;
+      if (body !== '' && body !== blankDay(template, day).trim()) continue;
       try {
         const trashed = await store.trash({
           path: page.path,
