@@ -177,3 +177,25 @@ test('a day’s representative photo is the chosen one, else its first picture',
   expect(diaryCover({ ...day, diaryCover: './gone.jpg' })).toMatch(/a\.jpg/);
   expect(diaryCover({ ...day, markdown: '沒有照片' })).toBeUndefined();
 });
+
+test('a story plays each photo, then each passage, day by day', async () => {
+  const { storySlides, slideDuration } = await import('./DiaryStory');
+  const slides = storySlides([
+    {
+      ...entry('2024-12-25'),
+      markdown:
+        '早上\n\n![](./a.jpg)\n\n<NoteImage src="./b.mp4" />\n\n晚上 [連結](https://x.y)',
+    },
+    { ...entry('2025-12-25'), markdown: '只有字' },
+  ]);
+  expect(slides.map((s) => [s.day.slice(0, 4), s.kind])).toEqual([
+    ['2024', 'text'],
+    ['2024', 'photo'],
+    ['2024', 'video'],
+    ['2024', 'text'],
+    ['2025', 'text'],
+  ]);
+  expect(slides[3]).toMatchObject({ text: '晚上 連結' });
+  expect(slideDuration({ day: 'x', kind: 'photo', src: 'a' })).toBe(5000);
+  expect(slideDuration({ day: 'x', kind: 'text', text: '短' })).toBe(4000);
+});

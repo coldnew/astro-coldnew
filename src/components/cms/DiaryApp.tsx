@@ -15,6 +15,7 @@ import { dayString, isValidDay } from '../../lib/date-mention';
 import { linkDiaryTags } from '../../lib/diary-tags';
 import { isVideoSrc } from '../../lib/image-files';
 import { ChatMarkdown } from './ChatMarkdown';
+import { DiaryStory } from './DiaryStory';
 import { noteImageUrl } from './page-context';
 import { fetchJson } from './request-utils';
 import '../../styles/diary.css';
@@ -564,11 +565,27 @@ export function DiaryHome({
   const past = useSameDay(workspaceId, today.slice(5), undefined).filter(
     (entry) => entry.day !== today
   );
+  const [story, setStory] = useState<DiaryEntry[]>();
   return (
     <div className="diary-home">
       <DiaryPickDay onOpenDay={onOpenDay} />
       <section aria-labelledby="diary-on-this-day">
-        <h2 id="diary-on-this-day">那年今日</h2>
+        <div className="diary-review-head">
+          <h2 id="diary-on-this-day">那年今日</h2>
+          {past.length > 0 && (
+            <button type="button" onClick={() => setStory([...past].reverse())}>
+              <Play size={15} aria-hidden="true" /> 播放
+            </button>
+          )}
+        </div>
+        {story && (
+          <DiaryStory
+            entries={story}
+            label="那年今日"
+            onOpenDay={onOpenDay}
+            onClose={() => setStory(undefined)}
+          />
+        )}
         {past.length === 0 ? (
           <p className="diary-muted">
             往年的今天還沒有日記，明年就會在這裡看到今天寫的。
@@ -685,6 +702,7 @@ function DiaryReview({
   }, [workspaceId, scope, today, key]);
   const entries = loaded?.key === key ? loaded.entries : undefined;
   const label = SCOPES.find(([value]) => value === scope)?.[1];
+  const [story, setStory] = useState<DiaryEntry[]>();
   return (
     <section aria-labelledby="diary-review" className="diary-review">
       <div className="diary-review-head">
@@ -733,7 +751,23 @@ function DiaryReview({
       ) : (
         <>
           {entries && (
-            <p className="diary-review-stats">{reviewStats(entries)}</p>
+            <p className="diary-review-stats">
+              {reviewStats(entries)}
+              <button
+                type="button"
+                onClick={() => setStory([...entries].reverse())}
+              >
+                <Play size={14} aria-hidden="true" /> 播放{label}回顧
+              </button>
+            </p>
+          )}
+          {story && (
+            <DiaryStory
+              entries={story}
+              label={`${label}回顧`}
+              onOpenDay={onOpenDay}
+              onClose={() => setStory(undefined)}
+            />
           )}
           {entries?.map((entry) => (
             <article key={entry.day} className="diary-past">

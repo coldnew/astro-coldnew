@@ -1,0 +1,236 @@
+import { Volume2, VolumeX, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { isVideoSrc } from '../../lib/image-files';
+import { type DiaryEntry, diaryDateLine, diarySegments } from './DiaryApp';
+
+export type StorySlide =
+  | { day: string; kind: 'photo' | 'video'; src: string }
+  | { day: string; kind: 'text'; text: string };
+
+/** Plain words for a text card: links keep their label, marks are dropped. */
+const plain = (text: string) =>
+  text
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/^#{1,6}\s+/gm, '');
+
+/** Entries as story slides, in the order given: every photo, then each passage. */
+export function storySlides(entries: DiaryEntry[]): StorySlide[] {
+  return entries.flatMap((entry) =>
+    diarySegments(entry.markdown, entry.path).flatMap(
+      (segment): StorySlide[] =>
+        segment.kind === 'photos'
+          ? segment.urls.map((src) => ({
+              day: entry.day,
+              kind: isVideoSrc(src) ? 'video' : 'photo',
+              src,
+            }))
+          : [{ day: entry.day, kind: 'text', text: plain(segment.text) }]
+    )
+  );
+}
+
+/** How long a slide stays: 5 s for a photo, longer for more words (4–10 s). */
+export function slideDuration(slide: StorySlide) {
+  if (slide.kind !== 'text') return 5000;
+  return Math.min(10000, Math.max(4000, slide.text.length * 60));
+}
+
+/**
+ * Instagram-style story player: tap right / left for the next / previous
+ * slide, hold to pause, swipe down or ✕ to close. Videos play to their end.
+ */
+export function DiaryStory({
+  entries,
+  label,
+  onOpenDay,
+  onClose,
+}: {
+  entries: DiaryEntry[];
+  label: string;
+  onOpenDay: (day: string) => void;
+  onClose: () => void;
+}) {
+  const [slides] = useState(() => storySlides(entries));
+  const [index, setIndex] = useState(0);
+  const [progress, setProgress] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const press = useRef<{ x: number; y: number; at: number }>(undefined);
+  const slide = slides[index];
+
+  useEffect(() => {
+    dialog.current?.showModal();
+    // Focus the story, not its ✕, so no focus ring shows on open.
+    dialog.current?.focus();
+  }, []);
+
+  const go = (step: number) => {
+    const next = index + step;
+    if (next >= slides.length) dialog.current?.close();
+    else {
+      setIndex(Math.max(0, next));
+      setProgress(0);
+    }
+  };
+  const goRef = useRef(go);
+  goRef.current = go;
+
+  // A photo or text card advances on a timer that pausing holds.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: progress is read once when the timer (re)starts.
+  useEffect(() => {
+    if (!slide || slide.kind === 'video' || paused) return;
+    const total = slideDuration(slide);
+    const start = performance.now() - progress * total;
+    let frame = 0;
+    const tick = (now: number) => {
+      const done = (now - start) / total;
+      if (done >= 1) return goRef.current(1);
+      setProgress(done);
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [slide, paused]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new slide mounts a new video to start.
+  useEffect(() => {
+    const node = video.current;
+    if (!node) return;
+    if (paused) node.pause();
+    else void node.play().catch(() => {});
+  }, [paused, index]);
+
+  // Load the next photo early so the change is instant.
+  useEffect(() => {
+    const next = slides[index + 1];
+    if (next?.kind === 'photo') new Image().src = next.src;
+  }, [slides, index]);
+
+  if (!slide) return null;
+  const group = slides
+    .map((item, at) => ({ item, at }))
+    .filter(({ item }) => item.day === slide.day);
+  return (
+    <dialog
+      ref={dialog}
+      className="diary-story"
+      aria-label={label}
+      tabIndex={-1}
+      onClose={onClose}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowRight') go(1);
+        else if (event.key === 'ArrowLeft') go(-1);
+        else if (event.key === ' ') setPaused((value) => !value);
+        else return;
+        event.preventDefault();
+      }}
+    >
+      <div className="diary-story-bars" aria-hidden="true">
+        {group.map(({ at }) => (
+          <span key={at}>
+            <i
+              style={{
+                width: `${at < index ? 100 : at > index ? 0 : progress * 100}%`,
+              }}
+            />
+          </span>
+        ))}
+      </div>
+      <header className="diary-story-head">
+        <strong>
+          {slide.day.slice(0, 4)} 年 {diaryDateLine(slide.day).split(' · ')[0]}
+        </strong>
+        {slide.kind === 'video' && (
+          <button
+            type="button"
+            aria-label={muted ? '開啟聲音' : '關閉聲音'}
+            onClick={() => setMuted((value) => !value)}
+          >
+            {muted ? (
+              <VolumeX size={20} aria-hidden="true" />
+            ) : (
+              <Volume2 size={20} aria-hidden="true" />
+            )}
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label="關閉"
+          onClick={() => dialog.current?.close()}
+        >
+          <X size={22} aria-hidden="true" />
+        </button>
+      </header>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: taps mirror the keyboard arrows and the buttons. */}
+      <div
+        className="diary-story-stage"
+        aria-live="polite"
+        onPointerDown={(event) => {
+          press.current = {
+            x: event.clientX,
+            y: event.clientY,
+            at: performance.now(),
+          };
+          setPaused(true);
+        }}
+        onPointerCancel={() => setPaused(false)}
+        onPointerUp={(event) => {
+          const start = press.current;
+          press.current = undefined;
+          setPaused(false);
+          if (!start) return;
+          if (event.clientY - start.y > 80) return dialog.current?.close();
+          // A long press only pauses.
+          if (performance.now() - start.at > 300) return;
+          const width = event.currentTarget.clientWidth;
+          go(event.clientX < width / 3 ? -1 : 1);
+        }}
+      >
+        {slide.kind === 'text' ? (
+          <p key={index} className="diary-story-text">
+            {slide.text}
+          </p>
+        ) : slide.kind === 'photo' ? (
+          <img
+            key={index}
+            src={slide.src}
+            alt={`${slide.day} 的照片`}
+            draggable={false}
+          />
+        ) : (
+          // biome-ignore lint/a11y/useMediaCaption: personal videos have no captions
+          <video
+            key={index}
+            ref={video}
+            src={slide.src}
+            aria-label={`${slide.day} 的影片`}
+            autoPlay
+            playsInline
+            muted={muted}
+            onTimeUpdate={(event) =>
+              setProgress(
+                event.currentTarget.currentTime /
+                  (event.currentTarget.duration || 1)
+              )
+            }
+            onEnded={() => go(1)}
+          />
+        )}
+      </div>
+      <footer className="diary-story-foot">
+        <button
+          type="button"
+          onClick={() => {
+            onOpenDay(slide.day);
+            dialog.current?.close();
+          }}
+        >
+          開啟這天
+        </button>
+      </footer>
+    </dialog>
+  );
+}

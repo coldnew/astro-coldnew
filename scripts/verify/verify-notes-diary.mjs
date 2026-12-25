@@ -167,6 +167,20 @@ try {
     await viewer.getByRole('button', { name: '關閉照片' }).click();
     await viewer.waitFor({ state: 'hidden' });
     assert.equal(await page.getByText('<NoteImage').count(), 0);
+    // 播放 plays 那年今日 as a story: the words, then the photo; tapping the
+    // right side moves on, and ✕ closes.
+    await page
+      .getByRole('region', { name: '那年今日' })
+      .getByRole('button', { name: '播放' })
+      .click();
+    const story = page.getByRole('dialog', { name: '那年今日' });
+    await story.getByText('三年前的今天。').waitFor();
+    await story
+      .locator('.diary-story-stage')
+      .click({ position: { x: 300, y: 300 } });
+    await story.getByRole('img', { name: /的照片$/ }).waitFor();
+    await story.getByRole('button', { name: '關閉' }).click();
+    await story.waitFor({ state: 'hidden' });
     // 回顧 starts on 週; 全部 lists the written years' days by month.
     const scope = page.getByRole('group', { name: '回顧範圍' });
     assert.equal(
@@ -271,7 +285,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, empty past days cleaned up, 回顧 (週 by default, 全部 by month), written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and search by year at 390px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, empty past days cleaned up, 回顧 (週 by default, 全部 by month), written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px passed.`
     );
   }
 } catch (error) {

@@ -324,3 +324,20 @@
   font: inherit;
   font-size: 0.9375rem;
 }
+
+/* Story player: full screen, Instagram-style bars, tap zones. */
+.diary-story { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; color: #fff; background: #000; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.diary-story::backdrop { background: #000; }
+.diary-story-bars { position: absolute; inset: max(8px, env(safe-area-inset-top)) 8px auto; z-index: 2; display: flex; gap: 4px; }
+.diary-story-bars span { flex: 1; height: 3px; border-radius: 2px; background: rgb(255 255 255 / 35%); overflow: hidden; }
+.diary-story-bars i { display: block; height: 100%; background: #fff; }
+.diary-story-head { position: absolute; inset: calc(max(8px, env(safe-area-inset-top)) + 10px) 4px auto 14px; z-index: 2; display: flex; align-items: center; gap: 4px; text-shadow: 0 1px 3px rgb(0 0 0 / 60%); }
+.diary-story-head strong { flex: 1; font-size: 0.9375rem; }
+.diary-story-head button, .diary-story-foot button { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 0; color: #fff; background: none; font: inherit; }
+.diary-story-stage { display: grid; place-items: center; height: 100%; touch-action: none; }
+.diary-story-stage :is(img, video) { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.diary-story-text { max-width: 32rem; max-height: 70dvh; margin: 0; padding: 0 1.5rem; overflow: auto; font-size: 1.25rem; line-height: 1.7; white-space: pre-wrap; }
+.diary-story-foot { position: absolute; inset: auto 0 max(16px, env(safe-area-inset-bottom)); z-index: 2; display: flex; justify-content: center; }
+.diary-story-foot button { padding: 0 18px; border-radius: 22px; background: rgb(255 255 255 / 18%); }
+.diary-review-stats button { margin-left: 0.5rem; padding: 0; border: 0; color: var(--cms-accent, #0a84ff); background: none; font: inherit; }
+.diary-story:focus { outline: none; }
