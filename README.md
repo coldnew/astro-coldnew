@@ -8,6 +8,15 @@
 
 ## 特色
 
+**App**
+
+同一個工作區資料夾，用不同的 App 打開；每個都能各自加到 iPhone 主畫面：
+
+- `/app`：所有 App 的入口。
+- `/notes`（也可用 `/note`）：筆記。
+- `/diary`（也可用 `/journal`）：日記，一天一個 MDX 檔。預設閱讀模式，按「編輯」才寫；有回顧（日／週／月／年照片卡片、那年今日、隨機一天）、日曆、精選 #標籤、IG 式限時動態播放、月／年回顧、依年份分組的搜尋。照片依拍攝日期歸到那一天，iPhone 影片上傳時轉成 mp4。
+- `/finance`：帳本。私人工作區，永遠不會發布到 Blog。
+
 **筆記工作區**
 
 - 檔案即來源：MDX／Markdown 與附件存在 `workspace/pages/`，可交給 Git 管理；未知的 frontmatter 與無法視覺化的 MDX 片段原樣保留，儲存時記錄 `createdAt`／`updatedAt`。
@@ -17,8 +26,12 @@
 - 自動儲存與 revision 衝突保護、多分頁同步、版本紀錄、本機草稿復原、Git 提交／還原；頁面可匯出為 MDX 或 ZIP。
 - 可選的 ✦ AI：設定任一相容 Chat Completions 的端點後，可用行內提示（⌘J、`/ai`）或側欄對話整理、續寫、翻譯、改寫與畫架構圖；修改先以差異預覽，確認後才套用，並可檢視實際執行的工具紀錄。
 - 批注與私人想法、標籤建議、外部連結預覽、註腳、目錄、emoji 與文字顏色。
-- 理財記帳工作區（帳戶、預算、帳單、報表），資料同樣存成可版本控制的檔案。
+- 理財記帳工作區（帳戶、預算、帳單、報表、投資），資料同樣存成可版本控制的純文字檔；⌘K 也能搜尋收支。
+- 圖片輪播與日記都支援影片；拖放或貼上的影片也一樣，iPhone 影片會轉成 mp4。
 - iPhone／iPad 有 iOS 風格介面；PWA 提供介面快取、選擇性離線閱讀與離線編輯。
+- App 鎖定：其他裝置閒置一段時間（1 分鐘到 1 小時，可關閉）後要用 Face ID 或密碼解鎖，切到背景時畫面模糊。
+- 設定 → 錯誤紀錄：伺服器與 App 的失敗紀錄，存在 `workspace/logs/`，不進版本控制。
+- 檔案是唯一來源；SQLite 只是可重建的索引快取，刪掉會自動重建。
 
 **靜態 Blog**
 
@@ -167,7 +180,7 @@ CI（`.github/workflows/ci.yml`）在 master、PR 與 tag 上執行：
 - [工作區目錄](docs/workspace-layout.md)、[工作區 Git](docs/workspace-git.md)、[備份與還原](docs/workspace-backup.md)
 - [離線閱讀](docs/notes-offline.md)、[離線編輯](docs/notes-offline-editing.md)、[離線附件](docs/notes-offline-attachments.md)
 - [發布與交付](docs/publication-delivery.md)、[發版計畫](docs/release-plan.md)、[發版 CI](docs/release-ci.md)、[giscus 留言](docs/giscus-comments.md)
-- [理財設計](docs/finance-design.md)、[AI 助手設計](docs/ai-assistant-design.md)
+- [理財設計](docs/finance-design.md)、[日記 App](docs/diary-app-plan.md)、[AI 助手設計](docs/ai-assistant-design.md)
 - [工作清單與驗收紀錄](docs/tasks.md)、[更新紀錄](CHANGELOG.md)
 
 ## 授權
