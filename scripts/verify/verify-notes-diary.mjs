@@ -163,6 +163,30 @@ try {
         name: `${now.getMonth() + 1} 月 ${now.getDate()} 日：寫過 3 年`,
       })
       .waitFor();
+    // 補寫: picking any past date opens that day, creating the entry.
+    const backfill = `${year - 5}-03-14`;
+    await page
+      .locator('.diary-home')
+      .getByLabel('補寫哪一天的日記')
+      .fill(backfill);
+    await page
+      .locator('.diary-home')
+      .getByRole('button', { name: '寫這天' })
+      .click();
+    await page.waitForURL((url) =>
+      url.href.includes(encodeURIComponent(backfill))
+    );
+    assert(
+      (await api('pages?markdown=0')).posts.some(
+        (p) => p.frontmatter?.daily === backfill
+      ),
+      '補寫 creates the picked day'
+    );
+    await page.locator('.diary-date').tap();
+    await page
+      .getByRole('navigation', { name: '日記' })
+      .getByRole('button', { name: '年輪' })
+      .click();
     // 搜尋: every year's entries with the words, grouped by year.
     await page
       .getByRole('navigation', { name: '日記' })
@@ -192,7 +216,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, year rings, 那年今日 with photos and search by year at 390px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, year rings, 那年今日 with photos and search by year at 390px passed.`
     );
   }
 } catch (error) {

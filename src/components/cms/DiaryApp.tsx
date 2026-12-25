@@ -1,4 +1,10 @@
-import { CalendarDays, ImagePlus, Plus, Search } from 'lucide-react';
+import {
+  CalendarDays,
+  CalendarPlus,
+  ImagePlus,
+  Plus,
+  Search,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { dayString, isValidDay } from '../../lib/date-mention';
 import { ChatMarkdown } from './ChatMarkdown';
@@ -253,6 +259,7 @@ export function DiaryHome({
   const year = today.slice(0, 4);
   return (
     <div className="diary-home">
+      <DiaryPickDay onOpenDay={onOpenDay} />
       <section aria-labelledby="diary-on-this-day">
         <h2 id="diary-on-this-day">那年今日</h2>
         {past.length === 0 ? (
@@ -476,6 +483,7 @@ export function DiarySidebar({
             <Icon size={16} aria-hidden="true" /> {label}
           </button>
         ))}
+        <DiaryPickDay onOpenDay={onOpenDay} />
       </nav>
       {diaryMonths(days).map(({ year, months }) => (
         <details key={year} className="cms-side-section" open>
@@ -504,5 +512,40 @@ export function DiarySidebar({
         </details>
       ))}
     </>
+  );
+}
+
+/** 「補寫」: pick a date, then 寫這天 opens it (creating the entry). A button,
+ * not onChange: iOS fills a date as soon as its wheel opens. */
+export function DiaryPickDay({
+  onOpenDay,
+  className = '',
+}: {
+  onOpenDay: (day: string) => void;
+  className?: string;
+}) {
+  const [day, setDay] = useState('');
+  return (
+    <form
+      className={`diary-pick-day ${className}`}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (isValidDay(day)) onOpenDay(day);
+        setDay('');
+      }}
+    >
+      <CalendarPlus size={16} aria-hidden="true" />
+      <span>補寫</span>
+      <input
+        type="date"
+        aria-label="補寫哪一天的日記"
+        max={dayString(new Date())}
+        value={day}
+        onChange={(event) => setDay(event.currentTarget.value)}
+      />
+      <button type="submit" disabled={!isValidDay(day)}>
+        寫這天
+      </button>
+    </form>
   );
 }
