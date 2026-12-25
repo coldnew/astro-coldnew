@@ -12,7 +12,7 @@ import path from 'node:path';
 import { chromium, firefox } from 'playwright';
 import sharp from 'sharp';
 import { withoutServiceWorker } from '../lib/firefox-no-service-worker.mjs';
-import { createNotesHarness } from '../lib/notes-harness.mjs';
+import { createNotesHarness, until } from '../lib/notes-harness.mjs';
 
 // 日記 at /diary: no diary workspace writes nothing; with one it opens today,
 // shows the same date in earlier years, and every day by month.
@@ -171,11 +171,13 @@ try {
       .getByRole('region', { name: '往年的這一天' })
       .getByText(String(year - 3))
       .waitFor();
-    assert(
-      (await api('pages?markdown=0')).posts.some(
-        (p) => p.frontmatter?.daily === `${year - 2}-${monthDay}`
-      ),
-      'filling in a missing year opens that day'
+    await until(
+      async () =>
+        (await api('pages?markdown=0')).posts.some(
+          (p) => p.frontmatter?.daily === `${year - 2}-${monthDay}`
+        ),
+      Boolean,
+      { timeoutMs: 10000, label: 'filling in a missing year opens that day' }
     );
 
     // 回顧: 那年今日, then the week/month/year review or every day by month. The tab bar

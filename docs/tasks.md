@@ -3963,3 +3963,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] PHONE-TOPBAR02 iPhone 上方列重新設計：背景改頁面色、去掉灰底與底線；save-status 已儲存、只有人檢視的 presence（data-quiet）在手機隱藏，有人編輯或 AI 修改時仍顯示；日記頁隱藏檔名標題（日期已是內容第一行），只留「‹ 日記」；完成按鈕按完不再留灰底。Carryseed（暫存工作區）看過閱讀／編輯兩種狀態。verify-notes-mobile-topbar 改為預期檢視者隱藏；diary、ios-selection、pwa-settings 檢查通過。Release decision: patch。
 
 - [x] OFF-DIARY1 日記離線閱讀（2026-12-25）：回顧／日曆／搜尋／標籤／那年今日的查詢移到 `src/lib/diary-queries.ts`，伺服器與手機共用；`offline-api.ts` 在連不到伺服器時用離線副本回答 `/api/workspace/daily/*` 讀取。Service worker 保留看過的照片（`notes-photos-v1`，最多 200 張、單張 < 8 MB），離線時顯示。驗證：offline-api 單元測試、test:fast 1,791、Chromium 經 fixture proxy 斷線後日曆與搜尋有結果、照片 4/4 顯示。Release decision: minor（新功能）。
+
+- [x] OFF-DIARY2 日記離線寫作（2026-12-25）：`openDaily` 連不到伺服器時改用離線副本——已有的日子直接開啟（修改沿用離線同步），新的一天用範本建立本機新草稿（表單帶 `daily`、父頁為「每日筆記」），連線後由既有的儲存重送建立；再點同一天會接回未送出的草稿，不會開第二份。已知限制：離線新日子要先同步才能加照片；其他裝置同時建立同一天會變成兩頁（程式內 shortcut 註記）。驗證：Chromium 經 fixture proxy 斷線→日曆點 12/10→輸入→回日曆再開仍是同一份→恢復連線後只產生一個 `daily: 2026-12-10` 檔案；verify-notes-diary（補寫往年改成等待建立）、offline-editing、offline-reading、test:fast 1,791 通過。Release decision: minor（新功能）。

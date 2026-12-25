@@ -34,6 +34,8 @@ export type FormState = {
   cover?: string;
   /** 日記: the day's representative photo, as written in the entry. */
   diaryCover?: string;
+  /** 日記: the day (`2026-12-25`) of a daily note, kept for one started offline. */
+  daily?: string;
   /** Private page layout (frontmatter `fullWidth`, `smallText`, `font`, `locked`). */
   fullWidth?: boolean;
   smallText?: boolean;
@@ -80,6 +82,7 @@ export function getFormState(
     slug: post.path.replace(/\.(md|mdx)$/i, ''),
     icon: typeof data.icon === 'string' ? data.icon : '',
     cover: typeof data.cover === 'string' ? data.cover : '',
+    ...(typeof data.daily === 'string' ? { daily: data.daily } : {}),
     ...(typeof data.diaryCover === 'string'
       ? { diaryCover: data.diaryCover }
       : {}),
@@ -128,6 +131,7 @@ export function buildFrontmatter(form: FormState) {
   if (form.icon !== undefined) data.icon = form.icon || null;
   if (form.cover !== undefined) data.cover = form.cover || null;
   if (form.diaryCover !== undefined) data.diaryCover = form.diaryCover || null;
+  if (form.daily) data.daily = form.daily;
   // Layout flags are written only when on; turning one off removes the key.
   if (form.fullWidth !== undefined) data.fullWidth = form.fullWidth || null;
   if (form.smallText !== undefined) data.smallText = form.smallText || null;

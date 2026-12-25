@@ -9,6 +9,7 @@ import { comparePages } from '../../../scripts/content/page-position.mjs';
 import { createAnnotation } from '../../lib/annotations.mjs';
 import { declaresNotByAi } from '../../lib/authorship';
 import { couldBeDate, dateOptions, dayString } from '../../lib/date-mention';
+import { blankDay, dailyTemplateOf } from '../../lib/diary-queries';
 import { selectionAnchor } from '../../lib/editor-draft.mjs';
 import {
   type EmojiEntry,
@@ -202,6 +203,7 @@ import {
 import { OfflinePageControl } from './OfflinePageControl';
 import { isServingOffline, onOfflineChange } from './offline-api';
 import { queuePhoto } from './offline-photos';
+import { listOfflinePages } from './offline-store';
 import { DRAFTS_SYNCED } from './offline-sync';
 import { PageBacklinks } from './PageBacklinks';
 import { CoverPicker, IconPicker } from './PageDecor';
@@ -2816,7 +2818,11 @@ export function CmsApp() {
     }
   };
 
-  const newPost = (under?: { parentId: string; workspaceId: string }) => {
+  const newPost = (
+    under?: { parentId: string; workspaceId: string },
+    /** A diary day started offline: its date, title and template text. */
+    day?: { daily: string; markdown: string }
+  ) => {
     if (savingRef.current || uploadingRef.current) return;
     if (
       dirty &&
@@ -2863,28 +2869,33 @@ export function CmsApp() {
       ...(layout.font ? { font: layout.font } : {}),
       workspaceId: targetWorkspace,
       parentId: under?.parentId ?? '',
+      ...(day ? { daily: day.daily } : {}),
       // On touch screens iOS won't open the keyboard from code, and a first tap
       // on selected text shows Cut/Copy; an empty title (with the 未命名筆記
       // placeholder) lets that first tap start typing.
-      title: matchMedia('(pointer: coarse)').matches ? '' : title,
-      slug: workspaceDirectories ? title : `note-${uniqueId()}`,
+      title:
+        day?.daily ?? (matchMedia('(pointer: coarse)').matches ? '' : title),
+      slug: workspaceDirectories ? (day?.daily ?? title) : `note-${uniqueId()}`,
     };
     setSelectedPath('');
     setForm(nextForm);
     visualInvalid.current = false;
     setSyntaxError('');
-    setMarkdown('');
+    setMarkdown(day?.markdown ?? '');
 
     setPreviewUrl('');
     setRecentUploads([]);
     setDirty(true);
 
-    setMode(loadIntoEditor('', '', false) ? 'visual' : 'markdown');
+    setMode(
+      loadIntoEditor(day?.markdown ?? '', '', false) ? 'visual' : 'markdown'
+    );
     // Like Notion, a new page starts in its title with the placeholder selected.
-    requestAnimationFrame(() => {
-      titleRef.current?.focus();
-      titleRef.current?.select();
-    });
+    if (!day)
+      requestAnimationFrame(() => {
+        titleRef.current?.focus();
+        titleRef.current?.select();
+      });
     writeEntry({ workspaceId, path: '' });
     restoreScroll(0);
     setSaveError('');
@@ -4571,6 +4582,17 @@ export function CmsApp() {
       )
     )
       return;
+    // A day started offline and not yet sent: continue it, never start a second one.
+    const unsent = (await draftRecovery.drafts.list().catch(() => [])).find(
+      (draft) =>
+        draft.page.startsWith('new:') &&
+        draft.form?.daily === day &&
+        draft.workspaceId === workspaceId
+    );
+    if (unsent) {
+      restoreNewDraft(unsent, true);
+      return;
+    }
     try {
       const { post, blank } = await fetchJson<{
         post: PostSummary;
@@ -4585,8 +4607,46 @@ export function CmsApp() {
       // A day holding only the daily template has nothing to read yet.
       if (blank) setDiaryEditing(post.path);
     } catch (err) {
+      if (DIARY_APP && !(err instanceof HttpError))
+        try {
+          await openDayOffline(day, workspaceId, history);
+          return;
+        } catch {
+          /* Not on this device either: the network error stands. */
+        }
       setError(err instanceof Error ? err.message : String(err));
     }
+  };
+  /**
+   * No connection: a day already on this device opens from its copy (edits
+   * sync later); a new day starts as a local draft from the template, created
+   * on the server when the connection returns.
+   * shortcut: a day another device created meanwhile becomes a second page for
+   * that date; merge by date on sync if that happens in practice.
+   */
+  const openDayOffline = async (
+    day: string,
+    workspaceId: string,
+    history?: 'replace'
+  ) => {
+    const pages = (await listOfflinePages()).filter(
+      (page) => page.format === 1 && page.workspaceId === workspaceId
+    );
+    const existing = pages.find((page) => page.frontmatter.daily === day);
+    const template = dailyTemplateOf(pages);
+    if (existing) {
+      await selectPost(existing.path, { confirmed: true, history });
+      if (
+        ['', blankDay(template, day).trim()].includes(existing.markdown.trim())
+      )
+        setDiaryEditing(existing.path);
+      return;
+    }
+    const root = pages.find((page) => page.frontmatter.dailyRoot === true);
+    newPost(
+      { parentId: root?.id ?? '', workspaceId },
+      { daily: day, markdown: blankDay(template, day) }
+    );
   };
   const pageLinkRef = useRef<
     (id: string, peek: boolean, fragment: string) => void
