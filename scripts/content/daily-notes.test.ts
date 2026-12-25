@@ -80,3 +80,38 @@ test('workspaces are separate and bad input is rejected', async () => {
     status: 400,
   });
 });
+
+test('prune removes past days left empty or as the template, keeping written ones, today and the opened day', async () => {
+  const { store, daily } = await setup();
+  await store.save({
+    path: 'template.mdx',
+    frontmatter: {
+      title: '日記範本',
+      workspaceId: 'personal',
+      template: true,
+      dailyTemplate: true,
+    },
+    markdown: '- [ ] 今天要做\n',
+  });
+  for (const day of ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-25'])
+    await daily.open('personal', day);
+  const written = (await store.list()).find(
+    (page) => page.frontmatter.daily === '2026-12-02'
+  );
+  if (!written) throw new Error('missing day');
+  await store.save({
+    path: written.path,
+    revision: written.revision,
+    frontmatter: written.frontmatter,
+    markdown: '- [x] 今天要做\n\n去散步。\n',
+  });
+  expect(await daily.prune('personal', '2026-12-25', '2026-12-03')).toEqual([
+    '2026-12-01',
+  ]);
+  expect(
+    (await store.list())
+      .map((page) => page.frontmatter.daily)
+      .filter(Boolean)
+      .sort()
+  ).toEqual(['2026-12-02', '2026-12-03', '2026-12-25']);
+});

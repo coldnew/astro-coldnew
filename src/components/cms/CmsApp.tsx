@@ -1585,7 +1585,7 @@ export function CmsApp() {
   const [view, setView] = useState<
     'notes' | 'library' | 'chat' | 'tasks' | 'trash' | 'finance' | 'diary'
   >(DIARY_APP ? 'diary' : 'notes');
-  // 日記's search replaces its home (年輪) until a day or another tab opens.
+  // 日記's search replaces its home (全部) until a day or another tab opens.
   const [diarySearch, setDiarySearch] = useState(false);
   const [financeTab, setFinanceTab] = useState<FinanceTab>('overview');
   const [financeOverview, setFinanceOverview] = useState<Overview>();
@@ -6291,6 +6291,13 @@ export function CmsApp() {
     local: localDraft,
     draftMatches: storedDraftRef.current === draftSignature(markdown, form),
   });
+  const diaryDays = allPosts.flatMap((page) =>
+    page.workspaceId === workspaceId &&
+    !page.deletedAt &&
+    typeof page.frontmatter?.daily === 'string'
+      ? [page.frontmatter.daily]
+      : []
+  );
   // 日記's three places, shared by its phone tab bar and wide-screen sidebar.
   const diaryNav = {
     tab: (view === 'diary' && !selectedPath
@@ -6486,13 +6493,7 @@ export function CmsApp() {
 
         {DIARY_APP ? (
           <DiarySidebar
-            days={allPosts.flatMap((page) =>
-              page.workspaceId === workspaceId &&
-              !page.deletedAt &&
-              typeof page.frontmatter?.daily === 'string'
-                ? [page.frontmatter.daily]
-                : []
-            )}
+            days={diaryDays}
             current={
               typeof selectedPost?.frontmatter?.daily === 'string'
                 ? selectedPost.frontmatter.daily
@@ -7176,7 +7177,7 @@ export function CmsApp() {
                 : view === 'diary'
                   ? diarySearch
                     ? '搜尋'
-                    : '年輪'
+                    : '全部'
                   : view === 'library'
                     ? '頁面庫'
                     : view === 'tasks'
@@ -7816,6 +7817,7 @@ export function CmsApp() {
           ) : (
             <DiaryHome
               workspaceId={workspaceId}
+              days={diaryDays}
               onOpenDay={(day) => void openDaily(day)}
               onOpenPage={(id) => void openPageById(id)}
             />

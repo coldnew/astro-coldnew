@@ -12,7 +12,7 @@ const ROOT_TITLE = '每日筆記';
  * `dailyRoot: true`). A template page with `dailyTemplate: true` fills new
  * days. Requests for the same day are serialized so it is created once.
  *
- * @param {{ store: Pick<ContentStore, 'list'>, save: (payload: NotePayload) => Promise<StoredPage> }} options
+ * @param {{ store: Pick<ContentStore, 'list' | 'trash' | 'purge'>, save: (payload: NotePayload) => Promise<StoredPage> }} options
  */
 export function createDailyNotes({ store, save }) {
   /** @type {Map<string, ReturnType<typeof create>>} */
@@ -164,18 +164,53 @@ export function createDailyNotes({ store, save }) {
     );
   }
   /**
-   * How many years each date (`12-24`) has an entry: the diary's year rings.
+   * Removes past days left empty (opened but never written, or only the daily
+   * template), so the diary lists days that hold something. `keep` is the day
+   * being opened. Pages under a day and its attachment folder are left alone.
+   * shortcut: an empty day open unsaved in another window is removed too; its
+   * next save fails and keeps the local draft. Add an edit time if that bites.
    *
    * @param {unknown} workspaceId
+   * @param {string} today
+   * @param {string} [keep]
    */
-  async function rings(workspaceId) {
-    /** @type {Record<string, number>} */
-    const counts = {};
-    for (const { day } of await written(workspaceId)) {
-      const key = day.slice(5);
-      counts[key] = (counts[key] ?? 0) + 1;
+  async function prune(workspaceId, today, keep) {
+    const pages = (await store.list()).filter(
+      (page) => !page.deletedAt && page.workspaceId === workspaceId
+    );
+    const template = pages.find(
+      (page) =>
+        page.frontmatter.template === true &&
+        page.frontmatter.dailyTemplate === true
+    );
+    const parents = new Set(pages.map((page) => page.frontmatter.parentId));
+    /** @type {string[]} */
+    const removed = [];
+    for (const page of pages) {
+      const day = page.frontmatter.daily;
+      if (typeof day !== 'string' || day >= today || day === keep) continue;
+      if (parents.has(page.id)) continue;
+      const body = page.markdown.trim();
+      const [y, m, d] = day.split('-').map(Number);
+      const blank = template
+        ? instantiateTemplate(
+            template.markdown,
+            new Date(y, m - 1, d, 12)
+          ).trim()
+        : '';
+      if (body !== '' && body !== blank) continue;
+      try {
+        const trashed = await store.trash({
+          path: page.path,
+          revision: page.revision,
+        });
+        await store.purge({ path: page.path, revision: trashed.revision });
+        removed.push(day);
+      } catch {
+        // Changed meanwhile: written to after all, keep it.
+      }
     }
-    return counts;
+    return removed;
   }
-  return { open, month, sameDay, rings, search };
+  return { open, month, sameDay, search, prune };
 }

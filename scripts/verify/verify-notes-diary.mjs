@@ -14,7 +14,7 @@ import { withoutServiceWorker } from '../lib/firefox-no-service-worker.mjs';
 import { createNotesHarness } from '../lib/notes-harness.mjs';
 
 // 日記 at /diary: no diary workspace writes nothing; with one it opens today,
-// shows the same date in earlier years, and the year of rings.
+// shows the same date in earlier years, and every day by month.
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-diary-'))
 );
@@ -143,26 +143,27 @@ try {
       'filling in a missing year opens that day'
     );
 
-    // 年輪: 那年今日 and today's date shaded by the years written. The tab bar
+    // 全部: 那年今日 and every day by month. The tab bar
     // hides while typing, as with the keyboard up, so leave the editor first.
     await page.locator('.diary-date').tap();
     await page
       .getByRole('navigation', { name: '日記' })
-      .getByRole('button', { name: '年輪' })
+      .getByRole('button', { name: '全部' })
       .click();
     await page.getByRole('heading', { name: '那年今日' }).waitFor();
     // Its own home: the bar names the tab, with no "‹ 日記" back to itself.
-    assert.match(await page.locator('.cms-topbar > span').innerText(), /年輪/);
+    assert.match(await page.locator('.cms-topbar > span').innerText(), /全部/);
     assert(!(await page.locator('.cms-workspace-home-link').isVisible()));
     await page.getByText('三年前的今天。').waitFor();
     // Its photo shows in a strip, not as MDX text.
     await page.getByRole('img', { name: `${year - 3} 年的照片 1` }).waitFor();
     assert.equal(await page.getByText('<NoteImage').count(), 0);
+    // 全部日記 lists the written years' days; no grid of rings.
     await page
-      .getByRole('button', {
-        name: `${now.getMonth() + 1} 月 ${now.getDate()} 日：寫過 3 年`,
-      })
+      .locator('.diary-home')
+      .getByRole('list', { name: `${year - 3} 年 ${now.getMonth() + 1} 月` })
       .waitFor();
+    assert.equal(await page.getByText('年輪').count(), 0);
     // 補寫: picking any past date opens that day, creating the entry.
     const backfill = `${year - 5}-03-14`;
     await page
@@ -185,7 +186,7 @@ try {
     await page.locator('.diary-date').tap();
     await page
       .getByRole('navigation', { name: '日記' })
-      .getByRole('button', { name: '年輪' })
+      .getByRole('button', { name: '全部' })
       .click();
     // 搜尋: every year's entries with the words, grouped by year.
     await page
@@ -211,12 +212,19 @@ try {
       .getByRole('button', { name: '今天' })
       .click();
     await years.waitFor();
+    // Opening days tidied the 補寫 day left empty: past empty entries go.
+    for (let i = 0; i < 20; i++) {
+      const pages = (await api('pages?markdown=0')).posts;
+      if (!pages.some((p) => p.frontmatter?.daily === backfill)) break;
+      assert(i < 19, 'the empty past day is cleaned up');
+      await page.waitForTimeout(250);
+    }
     assert.deepEqual(errors, []);
     await api('workspaces/settings', { id: ws, features: [] });
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, year rings, 那年今日 with photos and search by year at 390px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, empty past days cleaned up, 全部 by month, 那年今日 with photos and search by year at 390px passed.`
     );
   }
 } catch (error) {

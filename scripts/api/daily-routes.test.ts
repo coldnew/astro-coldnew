@@ -234,7 +234,7 @@ test('POST daily answers 201 when it creates the day and 200 when it exists', as
   `);
 });
 
-test('daily same-day and rings list written days across years for the diary', async () => {
+test('daily same-day lists written days across years for the diary', async () => {
   const f = await setup();
   const write = (day: string, markdown: string) =>
     f.raw('POST', '/api/workspace/page', {
@@ -262,9 +262,6 @@ test('daily same-day and rings list written days across years for the diary', as
     ['2025-12-24', '去年的平安夜。\n'],
     ['2024-12-24', '那年的平安夜。\n'],
   ]);
-  expect(
-    (await f.raw('GET', '/api/workspace/daily/rings?workspace=personal')).rings
-  ).toEqual({ '12-24': 2, '12-25': 1 });
   const found = await f.raw(
     'GET',
     `/api/workspace/daily/search?workspace=personal&q=${encodeURIComponent('平安')}`
@@ -291,7 +288,8 @@ test('daily same-day and rings list written days across years for the diary', as
   );
   expect(bad.status).toBe(400);
   expect(
-    (await f.call('GET', '/api/cms/daily/rings?workspace=nope')).status
+    (await f.call('GET', '/api/cms/daily/same-day?workspace=nope&date=12-24'))
+      .status
   ).toBe(404);
 });
 

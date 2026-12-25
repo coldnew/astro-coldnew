@@ -2,6 +2,7 @@
 /** @import { RouteServices } from './route-services' */
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { dayString } from '../../src/lib/date-mention.ts';
 import { safeMdx } from '../ai/chat-agent.mjs';
 import {
   ATTACHMENT_EXTENSIONS,
@@ -147,6 +148,14 @@ export function createDailyRoutes({
           String(payload.day ?? '')
         );
         sendJson(res, created ? 201 : 200, { post: detail(page), created });
+        // After the reply: tidy past days left empty, never the one opened.
+        void daily
+          .prune(
+            payload.workspaceId,
+            dayString(new Date()),
+            page.frontmatter.daily
+          )
+          .catch(() => {});
         return;
       },
     },
@@ -174,16 +183,6 @@ export function createDailyRoutes({
         sendJson(res, 200, {
           entries: await daily.search(workspaceId, url.searchParams.get('q')),
         });
-        return;
-      },
-    },
-    {
-      method: 'GET',
-      path: '/api/cms/daily/rings',
-      handler: async ({ res, url }) => {
-        const workspaceId = url.searchParams.get('workspace') ?? '';
-        await workspaces.require(workspaceId);
-        sendJson(res, 200, { rings: await daily.rings(workspaceId) });
         return;
       },
     },

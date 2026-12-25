@@ -3857,3 +3857,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] APP-NAV02 日記專屬側欄（2026-12-25）：`/diary` 的側欄改為 `DiarySidebar`（今天／年輪／搜尋，與手機分頁列共用 `diaryNav`；下方依年、月列出有日記的日子，最新在上，垃圾桶中的不列）。日記頁隱藏頁面標題與編輯狀態列，日期列放大成標題（手機 1.125rem）。`diaryMonths` 有單元測試。驗證：verify-notes-diary、mobile-topbar、tree 在 Chromium 通過；test:fast 1758、lint、tsc 通過；桌面與 Carryseed 看過。已知：手機上日期加農曆仍會折成兩行。Tag 決策：minor（新的導覽介面）。
 
 - [x] DIARY05 補寫以前的日記（2026-12-25）：`DiaryPickDay`（日期欄＋「寫這天」按鈕，最晚到今天）放在年輪頁頂端與電腦側欄，送出呼叫既有的 `openDaily(day)`，沒有就建立。用按鈕而非 onChange：iOS 一打開日期轉盤就會填入日期並觸發 change（Carryseed 上曾直接跳到 12/24，未建立檔案）。驗證：verify-notes-diary 新增補寫步驟並在 Chromium 通過；test:fast、lint、tsc 通過；Carryseed 上日曆開啟後停在原頁，桌面側欄看過。Tag 決策：minor（新功能）。
+
+- [x] DIARY06 日記改回單純的日記：移除年輪格子、`/api/cms/daily/rings` 與「年輪」名稱，首頁為補寫、那年今日、依年月的全部日記，分頁列「全部 · 今天 · 搜尋」。開啟任一天時，伺服器在回應後清掉今天以前、內文為空或只有日記範本、沒有子頁的日記（移到垃圾桶後立即永久刪除；有附件資料夾的不受影響，附件只在子頁或內文引用時保留）。驗證：daily-notes／daily-routes 單元測試（新增 prune）、`verify-notes-diary`（全部依年月、空白補寫日被清掉）、`verify-notes-mobile-topbar` 在 Chromium 通過；test:fast 1759、lint、tsc 通過；Carryseed iPhone 上確認首頁並看到空白的 2026-09-27 被清掉。`verify-notes-daily` 在第 135 行失敗，舊程式同樣失敗（日期問題，既有）。Tag 決策：minor（移除一個使用者可見的檢視、新增自動清理）。

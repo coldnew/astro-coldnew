@@ -1,10 +1,4 @@
-import {
-  CalendarDays,
-  CalendarPlus,
-  ImagePlus,
-  Plus,
-  Search,
-} from 'lucide-react';
+import { BookOpen, CalendarPlus, ImagePlus, Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { dayString, isValidDay } from '../../lib/date-mention';
 import { ChatMarkdown } from './ChatMarkdown';
@@ -221,42 +215,22 @@ export function DiaryYears({
   );
 }
 
-const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
-const pad = (n: number) => String(n).padStart(2, '0');
-/** Days in a month, counting 29 for February so 02-29 has a cell. */
-const daysIn = (month: number) => new Date(2024, month, 0).getDate();
-
-/**
- * 日記's home: a year of rings (darker = more years written on that date)
- * and 那年今日, today's date in earlier years.
- */
+/** 日記's home: 補寫, 那年今日 (today's date in earlier years), then every day by month. */
 export function DiaryHome({
   workspaceId,
+  days,
   onOpenDay,
   onOpenPage,
 }: {
   workspaceId: string;
+  days: string[];
   onOpenDay: (day: string) => void;
   onOpenPage: (id: string) => void;
 }) {
   const today = dayString(new Date());
-  const [rings, setRings] = useState<Record<string, number>>({});
-  useEffect(() => {
-    let live = true;
-    fetchJson<{ rings: Record<string, number> }>(
-      `/api/workspace/daily/rings?workspace=${encodeURIComponent(workspaceId)}`
-    )
-      .then((data) => live && setRings(data.rings))
-      .catch(() => live && setRings({}));
-    return () => {
-      live = false;
-    };
-  }, [workspaceId]);
   const past = useSameDay(workspaceId, today.slice(5), undefined).filter(
     (entry) => entry.day !== today
   );
-  const most = Math.max(1, ...Object.values(rings));
-  const year = today.slice(0, 4);
   return (
     <div className="diary-home">
       <DiaryPickDay onOpenDay={onOpenDay} />
@@ -279,35 +253,13 @@ export function DiaryHome({
           ))
         )}
       </section>
-      <section aria-labelledby="diary-rings">
-        <h2 id="diary-rings">年輪</h2>
-        <p className="diary-muted">
-          每格是一年中的一天，寫過的年份越多顏色越深。
-        </p>
-        <div className="diary-months">
-          {MONTHS.map((month) => (
-            <div key={month} className="diary-month">
-              <h3>{month} 月</h3>
-              <div className="diary-days">
-                {Array.from({ length: daysIn(month) }, (_, i) => {
-                  const key = `${pad(month)}-${pad(i + 1)}`;
-                  const count = rings[key] ?? 0;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      className={key === today.slice(5) ? 'today' : undefined}
-                      style={{ '--ring': count / most } as React.CSSProperties}
-                      aria-label={`${month} 月 ${i + 1} 日：${count ? `寫過 ${count} 年` : '還沒寫'}`}
-                      disabled={!isValidDay(`${year}-${key}`)}
-                      onClick={() => onOpenDay(`${year}-${key}`)}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
+      <section aria-labelledby="diary-all">
+        <h2 id="diary-all">全部日記</h2>
+        {days.length === 0 ? (
+          <p className="diary-muted">還沒有日記，按「今天」開始寫。</p>
+        ) : (
+          <DiaryDays days={days} onOpenDay={onOpenDay} />
+        )}
       </section>
     </div>
   );
@@ -387,7 +339,7 @@ export function DiarySearch({
   );
 }
 
-/** 日記's tab bar: today's entry, the year of rings, and search. */
+/** 日記's tab bar: every entry, today's entry, and search. */
 export function DiaryTabBar({
   onToday,
   onHome,
@@ -402,8 +354,8 @@ export function DiaryTabBar({
   return (
     <nav className="cms-tabbar" aria-label="日記">
       <button type="button" aria-pressed={tab === 'home'} onClick={onHome}>
-        <CalendarDays size={22} aria-hidden="true" />
-        <span>年輪</span>
+        <BookOpen size={22} aria-hidden="true" />
+        <span>全部</span>
       </button>
       {/* Writing today is the main action, raised in the middle as in 帳本. */}
       <button
@@ -466,7 +418,7 @@ export function DiarySidebar({
       onToday,
       tab === 'today' && current === dayString(new Date()),
     ],
-    ['年輪', CalendarDays, onHome, tab === 'home'],
+    ['全部', BookOpen, onHome, tab === 'home'],
     ['搜尋', Search, onSearch, tab === 'search'],
   ];
   return (
@@ -485,32 +437,7 @@ export function DiarySidebar({
         ))}
         <DiaryPickDay onOpenDay={onOpenDay} />
       </nav>
-      {diaryMonths(days).map(({ year, months }) => (
-        <details key={year} className="cms-side-section" open>
-          <summary>{year} 年</summary>
-          {months.map(({ month, days }) => (
-            <ul
-              key={month}
-              className="diary-side-days"
-              aria-label={`${year} 年 ${Number(month)} 月`}
-            >
-              <li className="diary-side-month">{Number(month)} 月</li>
-              {days.map((day) => (
-                <li key={day}>
-                  <button
-                    type="button"
-                    aria-current={day === current ? 'page' : undefined}
-                    onClick={() => onOpenDay(day)}
-                  >
-                    <b>{Number(day.slice(8))}</b>
-                    <span>星期{WEEKDAY[noon(day).getDay()]}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ))}
-        </details>
-      ))}
+      <DiaryDays days={days} current={current} onOpenDay={onOpenDay} />
     </>
   );
 }
@@ -547,5 +474,47 @@ export function DiaryPickDay({
         寫這天
       </button>
     </form>
+  );
+}
+
+/** Every day with an entry, by year then month, newest first. */
+function DiaryDays({
+  days,
+  current,
+  onOpenDay,
+}: {
+  days: string[];
+  current?: string;
+  onOpenDay: (day: string) => void;
+}) {
+  return (
+    <>
+      {diaryMonths(days).map(({ year, months }) => (
+        <details key={year} className="cms-side-section" open>
+          <summary>{year} 年</summary>
+          {months.map(({ month, days }) => (
+            <ul
+              key={month}
+              className="diary-side-days"
+              aria-label={`${year} 年 ${Number(month)} 月`}
+            >
+              <li className="diary-side-month">{Number(month)} 月</li>
+              {days.map((day) => (
+                <li key={day}>
+                  <button
+                    type="button"
+                    aria-current={day === current ? 'page' : undefined}
+                    onClick={() => onOpenDay(day)}
+                  >
+                    <b>{Number(day.slice(8))}</b>
+                    <span>星期{WEEKDAY[noon(day).getDay()]}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ))}
+        </details>
+      ))}
+    </>
   );
 }
