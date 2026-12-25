@@ -5,10 +5,11 @@ import { createNotesHarness } from '../lib/notes-harness.mjs';
 
 const fixture = await createNotesHarness({ prefix: 'notes-pwa-settings-' });
 async function openSettings(page) {
-  const settings = page.getByRole('button', {
-    name: '設定',
-    exact: true,
-  });
+  // Phones have a ⚙︎ on the home besides the sidebar's 設定: take the one in view.
+  const settings = page
+    .getByRole('button', { name: '設定', exact: true })
+    .filter({ visible: true })
+    .first();
   if (!(await settings.isVisible()))
     // Phones hide the sidebar toggle; the tab bar's 頁面 opens the sidebar.
     await page
