@@ -242,7 +242,7 @@ try {
     'Search stays in workspace'
   );
   await page.locator('#notes-workspace').selectOption('personal');
-  await page.locator('.cms-note-row').first().click();
+  await page.locator('.cms-note-row, .cms-home-card').first().click();
   await page.waitForFunction(
     () =>
       document.querySelector('.cms-note-title')?.value === 'Private note title'

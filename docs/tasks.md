@@ -3825,3 +3825,12 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] ⋯ 選單：沒有標題時不顯示目錄。
 - 驗證：每步在 Carryseed iPhone 目視確認；Chromium 跑過 mobile-topbar、tree、series、library、inbox、tasks、diary、finance-entry-sheet、workspace-features、catalog、publication、ios-selection、source、conflicts；`src/components/cms` 單元測試 571 個通過。mobile-topbar 改為只量測可見的選單按鈕。
 - Tag 決策：minor（使用者可見的介面變更）。
+
+## HOME01 Blog 首頁改成寫作工作台（2026-12-25）
+
+- [x] 首頁與頁面清單太像（都列全部文章）。參考 Notion、AppFlowy：首頁是「接下來寫什麼」，完整結構留給頁面清單。
+- [x] `home-sections.ts`：草稿（未發布、依編輯時間，最多 10）、等待上線（pending/deploying/failed）、系列（依最新章節公開日期）、最近發表（依公開日期，5 篇）、已發布數與今年篇數；單元測試 `home-sections.test.ts`。
+- [x] `NotesHome`：繼續寫（橫向卡片）、最近發表＋全部 N 篇 ›（開頁面清單）、系列前 5 個＋全部 N 個系列 ›；非發布工作區為最近編輯 6 張卡片加 20 筆清單。
+- [x] 修正：桌面版清單列的日期改為 `<time>` 後失去小字樣式。
+- 驗證：Carryseed iPhone 與 1440px 桌面目視；Chromium 跑 mobile-topbar、series、workspace-features、catalog、publication、library；catalog 與 publication 改為也接受 `.cms-home-card`。test:fast 1755 通過。
+- Tag 決策：minor（使用者可見的首頁改版）。

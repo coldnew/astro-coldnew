@@ -206,6 +206,11 @@
   /* Notes home in 帳本's look: white page, slim top bar, bold section heads, plain rows with dividers. */
   .cms-workspace-home { padding: 8px 16px 32px; }
   .cms-note-group .cms-recent-grid { border: 0; border-radius: 0; background: none; }
+  /* 繼續寫 cards: the white rounded boxes of 帳本's 淨資產 card. */
+  .cms-workspace-home .cms-home-cards { margin: 0 -16px; padding: 2px 16px 6px; scroll-padding: 0 16px; }
+  .cms-workspace-home .cms-home-card { flex-basis: 150px; border-color: var(--ios-separator); border-radius: 12px; background: var(--ios-cell); }
+  .cms-workspace-home .cms-home-card:active { background: var(--ios-fill); }
+  .cms-workspace-home .cms-home-all { min-height: 44px; font-size: 16px; color: var(--ios-tint); }
   .cms-note-row {
     display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px;
     padding: 8px 4px; border: 0; background: none; color: var(--ios-label); font: inherit; text-align: left;

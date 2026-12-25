@@ -308,6 +308,16 @@
 .cms-note-row:hover { background: var(--cms-hover); }
 .cms-note-row strong { min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
 .cms-note-row strong { flex: 1 1 auto; }
-.cms-note-row small { flex: 0 1 auto; max-width: 45%; min-width: 0; overflow: hidden; color: var(--cms-text-faint); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.cms-note-row :is(small, time) { flex: 0 1 auto; max-width: 45%; min-width: 0; overflow: hidden; color: var(--cms-text-faint); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
 .cms-note-group h2 { margin: 28px 0 8px; }
+.cms-note-group h2 small { margin-left: 8px; color: var(--cms-text-faint); font-size: 12px; font-weight: 400; }
+/* 繼續寫: a sideways row of cards, as Notion's 最近造訪. */
+.cms-home-cards { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.cms-home-card { display: flex; flex: 0 0 168px; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 96px; padding: 12px; border: 1px solid var(--cms-border); border-radius: 10px; background: var(--cms-bg, transparent); color: var(--cms-text); font: inherit; text-align: left; cursor: pointer; scroll-snap-align: start; }
+.cms-home-card:hover { background: var(--cms-hover); }
+.cms-home-card strong { display: -webkit-box; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.cms-home-card small { display: flex; flex-wrap: wrap; gap: 6px; color: var(--cms-text-faint); font-size: 12px; }
+.cms-home-card small span { color: var(--cms-accent); }
+.cms-home-card small span[data-state='draft'] { color: var(--cms-text-faint); font-weight: 600; }
+.cms-home-all { display: block; margin: 8px 0 0 auto; padding: 6px 0; border: 0; background: none; color: var(--cms-accent); font: inherit; font-size: 14px; cursor: pointer; }
 .cms-workspace-home > p + button { margin-top: -8px; }

@@ -7866,12 +7866,8 @@ export function CmsApp() {
           <NotesHome
             workspaceName={currentWorkspace?.name}
             publishingEnabled={publishingEnabled}
-            publicDates={Object.fromEntries(
-              Object.entries(publicationPages).map(([id, entry]) => [
-                id,
-                entry.date,
-              ])
-            )}
+            publications={publicationPages}
+            onPages={() => setSidebarOpen(true)}
             busy={saving || uploadingImages > 0}
             onNew={() => newPost()}
             unsaved={unsavedNew.filter(

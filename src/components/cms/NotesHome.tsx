@@ -1,13 +1,17 @@
 import { FileText } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
+import { homeSections } from './home-sections';
 import type { NoteDraft } from './note-drafts';
 import type { PostSummary } from './post-values';
+import type { PagePublication } from './publication-status';
 
 type Props = {
   workspaceName?: string;
   publishingEnabled: boolean;
-  /** Public post date by page id (the date on coldnew.github.io). */
-  publicDates?: Record<string, string | undefined>;
+  /** Publication state and public date by page id. */
+  publications?: Record<string, PagePublication>;
+  /** Opens the full 頁面 list, which the home only previews. */
+  onPages?: () => void;
   busy: boolean;
   onNew: () => void;
   /** This workspace's new notes whose save was never confirmed. */
@@ -152,7 +156,8 @@ function PageCard({
 export function NotesHome({
   workspaceName,
   publishingEnabled,
-  publicDates = {},
+  publications = {},
+  onPages,
   busy,
   onNew,
   unsaved,
@@ -166,19 +171,20 @@ export function NotesHome({
 }: Props) {
   const phone = usePhone();
   const live = posts.filter((page) => !page.deletedAt);
-  // Published posts go by the date the public site shows, never the note's
-  // draft date; drafts by their last edit; a series by its newest chapter.
-  const dated = (page: PostSummary) => publicDates[page.id] ?? '';
-  const when = (page: PostSummary) =>
-    !publishingEnabled
-      ? page.modifiedAt
-      : dated(page) ||
-        live
-          .filter((child) => child.parentId === page.id)
-          .map(dated)
-          .sort()
-          .at(-1) ||
-        page.modifiedAt;
+  // A writing desk, not an archive: what to write next and a few recent posts;
+  // every page lives in the 頁面 list.
+  const desk = homeSections(live, publications);
+  const edited = [...live].sort((a, b) =>
+    b.modifiedAt.localeCompare(a.modifiedAt)
+  );
+  const cards = publishingEnabled
+    ? [...desk.drafts, ...desk.waiting]
+    : edited.slice(0, 6);
+  const all = (
+    <button type="button" className="cms-home-all" onClick={onPages}>
+      全部 {publishingEnabled ? `${desk.published} 篇` : `${live.length} 頁`} ›
+    </button>
+  );
   return (
     <section className="cms-workspace-home">
       {/* On a phone the top bar shows the name and switch, as in 帳本. */}
@@ -253,27 +259,94 @@ export function NotesHome({
       {catalog.status === 'ready' && live.length === 0 && (
         <p>這個工作區還沒有筆記。可建立新筆記，或從其他工作區移入頁面。</p>
       )}
-      {groupByDate(live, new Date(), when).map(([label, pages]) => (
-        <section key={label} className="cms-note-group" aria-label={label}>
-          <h2>{label}</h2>
+      {cards.length > 0 && (
+        <section className="cms-note-group" aria-label="繼續寫">
+          <h2>繼續寫</h2>
+          <div className="cms-home-cards">
+            {cards.map((page) => {
+              const state = publications[page.id]?.state;
+              return (
+                <button
+                  key={page.id}
+                  type="button"
+                  className="cms-home-card"
+                  onClick={() => onOpen(page.path)}
+                >
+                  <strong>{page.title || '未命名筆記'}</strong>
+                  <small>
+                    {publishingEnabled && (
+                      <span data-state={state ?? 'draft'}>
+                        {state ? '有更新未上線' : '草稿'}
+                      </span>
+                    )}
+                    {new Date(page.modifiedAt).toLocaleDateString('zh-TW')}
+                  </small>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      {publishingEnabled && desk.recent.length > 0 && (
+        <section className="cms-note-group" aria-label="最近發表">
+          <h2>
+            最近發表
+            {desk.thisYear > 0 && <small>今年 {desk.thisYear} 篇</small>}
+          </h2>
           <div className="cms-recent-grid">
-            {pages.map((page) => (
+            {desk.recent.map((page) => (
               <NoteRow
                 key={page.id}
                 page={page}
-                at={when(page)}
-                today={label === '今天'}
+                at={publications[page.id]?.date || page.modifiedAt}
+                today={false}
                 onOpen={onOpen}
-                chapters={
-                  page.frontmatter?.seriesSlug
-                    ? live.filter((child) => child.parentId === page.id).length
-                    : undefined
-                }
               />
             ))}
           </div>
+          {all}
         </section>
-      ))}
+      )}
+      {publishingEnabled && desk.series.length > 0 && (
+        <section className="cms-note-group" aria-label="系列">
+          <h2>系列</h2>
+          <div className="cms-recent-grid">
+            {desk.series.slice(0, 5).map(({ page, chapters, latest }) => (
+              <NoteRow
+                key={page.id}
+                page={page}
+                at={latest || page.modifiedAt}
+                today={false}
+                onOpen={onOpen}
+                chapters={chapters}
+              />
+            ))}
+          </div>
+          {desk.series.length > 5 && (
+            <button type="button" className="cms-home-all" onClick={onPages}>
+              全部 {desk.series.length} 個系列 ›
+            </button>
+          )}
+        </section>
+      )}
+      {!publishingEnabled &&
+        groupByDate(edited.slice(6, 26)).map(([label, pages]) => (
+          <section key={label} className="cms-note-group" aria-label={label}>
+            <h2>{label}</h2>
+            <div className="cms-recent-grid">
+              {pages.map((page) => (
+                <NoteRow
+                  key={page.id}
+                  page={page}
+                  at={page.modifiedAt}
+                  today={label === '今天'}
+                  onOpen={onOpen}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
+      {!publishingEnabled && live.length > 26 && all}
     </section>
   );
 }
