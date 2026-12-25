@@ -385,3 +385,33 @@
 html.app-hidden body {
   filter: blur(28px);
 }
+/* Offline App 鎖定 covers everything until Face ID on this device. */
+.app-lock-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  background: var(--cms-bg);
+  color: var(--cms-text);
+  text-align: center;
+}
+.app-lock-screen p:first-child {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+.app-lock-screen button {
+  min-height: 50px;
+  margin-top: 12px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--cms-accent);
+  color: var(--cms-bg);
+  font: 600 17px/1 system-ui, sans-serif;
+}
