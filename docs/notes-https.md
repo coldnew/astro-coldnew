@@ -1,10 +1,10 @@
-# iPad 與 ZeroTier 的 HTTPS（SEC02）
+# iPad 與 Tailscale 的 HTTPS（SEC02）
 
-筆記伺服器可直接使用 Node TLS，不需另裝反向代理。設定憑證後，`NOTES_PORT` 改為 HTTPS；可另開一個只轉址的 HTTP port。未設定 TLS 時維持原有 HTTP 行為。TLS 不取代 `NOTES_ALLOW_FROM`，兩個 listener 都沿用本機／指定 ZeroTier 來源限制。
+筆記伺服器可直接使用 Node TLS，不需另裝反向代理。設定憑證後，`NOTES_PORT` 改為 HTTPS；可另開一個只轉址的 HTTP port。未設定 TLS 時維持原有 HTTP 行為。TLS 不取代 `NOTES_ALLOW_FROM`，兩個 listener 都沿用本機／指定 Tailscale 來源限制。
 
 ## 準備憑證
 
-以下以 Mac、ZeroTier 位址 `10.147.20.143`、HTTPS `8443`、原 HTTP `4321` 為例。請換成自己的實際位址與 port；憑證必須包含 iPad 連線時使用的 IP／名稱。若地址改變，需要重新簽發相符憑證。
+以下以 Mac、Tailscale 位址 `100.126.116.103`、HTTPS `8443`、原 HTTP `4321` 為例。請換成自己的實際位址與 port；憑證必須包含 iPad 連線時使用的 IP／名稱。若地址改變，需要重新簽發相符憑證。
 
 安裝 [mkcert](https://github.com/FiloSottile/mkcert)，建立本機 CA 與憑證。以下指令會安裝本機信任；程式本身不會自動執行它們。
 
@@ -14,7 +14,7 @@ rtk proxy mkcert -install
 NOTES_TLS_DIR="$HOME/Library/Application Support/blog-notes/tls"
 rtk proxy mkdir -p "$NOTES_TLS_DIR"
 rtk proxy chmod 700 "$NOTES_TLS_DIR"
-rtk proxy mkcert -cert-file "$NOTES_TLS_DIR/cert.pem" -key-file "$NOTES_TLS_DIR/key.pem" localhost 127.0.0.1 ::1 10.147.20.143
+rtk proxy mkcert -cert-file "$NOTES_TLS_DIR/cert.pem" -key-file "$NOTES_TLS_DIR/key.pem" localhost 127.0.0.1 ::1 100.126.116.103
 rtk proxy chmod 600 "$NOTES_TLS_DIR/key.pem"
 rtk proxy mkcert -CAROOT
 ```
@@ -25,7 +25,7 @@ rtk proxy mkcert -CAROOT
 
 ## 免安裝憑證：DuckDNS + Let's Encrypt（目前使用）
 
-`coldnew.duckdns.org` 指向 ZeroTier 位址 `10.147.20.143`，只有 ZeroTier 內的裝置連得到；Let's Encrypt 憑證 Safari 原生信任，iPhone／iPad 不需安裝任何描述檔。憑證以 DNS-01 驗證取得，不需對外開放 port。
+`coldnew.duckdns.org` 指向 Tailscale 位址 `100.126.116.103`，只有 Tailscale 內的裝置連得到；Let's Encrypt 憑證 Safari 原生信任，iPhone／iPad 不需安裝任何描述檔。憑證以 DNS-01 驗證取得，不需對外開放 port。
 
 1. 在 `.env`（不進 Git）放 `DUCKDNS_TOKEN=…`。
 2. `rtk proxy brew install lego`，再執行 `scripts/notes-cert.sh` 取得憑證，存放於 `~/Library/Application Support/blog-notes/lego/certificates/`（repo 外）。
@@ -33,7 +33,7 @@ rtk proxy mkcert -CAROOT
 
 ```sh
 C="$HOME/Library/Application Support/blog-notes/lego/certificates"
-rtk proxy env NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22,192.168.64.0/24 NOTES_TLS_CERT="$C/coldnew.duckdns.org.crt" NOTES_TLS_KEY="$C/coldnew.duckdns.org.key" NOTES_ALSO_HTTP_PORT=4321 node --max-old-space-size=384 --max-semi-space-size=4 --import tsx scripts/notes-server.ts --host 0.0.0.0 --port 443
+rtk proxy env NOTES_ALLOW_FROM=100.64.0.0/10,192.168.100.0/22,192.168.64.0/24 NOTES_TLS_CERT="$C/coldnew.duckdns.org.crt" NOTES_TLS_KEY="$C/coldnew.duckdns.org.key" NOTES_ALSO_HTTP_PORT=4321 node --max-old-space-size=384 --max-semi-space-size=4 --import tsx scripts/notes-server.ts --host 0.0.0.0 --port 443
 ```
 
 `--max-old-space-size=384` 讓 Node 及早回收記憶體，`--max-semi-space-size=4` 讓 V8 不替新物件預留上百 MB 用不到的空間（實測使用後 RSS 約 205→180 MB）：實際使用的資料約 80–200 MB，不設上限時暫時的垃圾會讓 RSS 衝到 800 MB 以上。開啟 `https://coldnew.duckdns.org/app`。macOS 允許一般使用者監聽 443。`~/Library/LaunchAgents/org.coldnew.notes-cert.plist` 每天 04:17 執行 `notes-cert.sh`，到期前 30 天內才會續期（紀錄在 `~/Library/Logs/notes-cert.log`）；伺服器每 12 小時重新讀取憑證，續期後不必重啟，讀取失敗則沿用目前憑證。HTTP 與 HTTPS 是不同 origin，裝置上的草稿不會自動搬移，切換前先確認舊網址已儲存。
@@ -47,10 +47,10 @@ rtk proxy env NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22,192.168.64.0/24 N
 ```sh
 rtk npm run notes:build
 NOTES_TLS_DIR="$HOME/Library/Application Support/blog-notes/tls"
-rtk proxy env NOTES_HOST=0.0.0.0 NOTES_PORT=8443 NOTES_ALLOW_FROM=10.147.20.0/24 NOTES_TLS_CERT="$NOTES_TLS_DIR/cert.pem" NOTES_TLS_KEY="$NOTES_TLS_DIR/key.pem" NOTES_HTTP_PORT=4321 NOTES_HTTPS_ORIGIN=https://10.147.20.143:8443 npm run notes:start
+rtk proxy env NOTES_HOST=0.0.0.0 NOTES_PORT=8443 NOTES_ALLOW_FROM=100.64.0.0/10 NOTES_TLS_CERT="$NOTES_TLS_DIR/cert.pem" NOTES_TLS_KEY="$NOTES_TLS_DIR/key.pem" NOTES_HTTP_PORT=4321 NOTES_HTTPS_ORIGIN=https://100.126.116.103:8443 npm run notes:start
 ```
 
-直接開啟 `https://10.147.20.143:8443/app`。原 `http://10.147.20.143:4321/app` 只回 308 轉址，不提供筆記／API 回應；HTTP 的 POST 等寫入方法回 426，要求直接使用 HTTPS。轉址目的地固定使用設定值，不信任來訪 Host header，保留路徑與 query。
+直接開啟 `https://100.126.116.103:8443/app`。原 `http://100.126.116.103:4321/app` 只回 308 轉址，不提供筆記／API 回應；HTTP 的 POST 等寫入方法回 426，要求直接使用 HTTPS。轉址目的地固定使用設定值，不信任來訪 Host header，保留路徑與 query。
 
 | 環境變數 | 用途 |
 | --- | --- |
@@ -82,3 +82,5 @@ rtk npx astro check
 本步只交付可選 TLS 與驗證流程，**尚未切換使用中的服務、安裝 iPad 憑證或啟用 service worker**。SEC02 實機驗收與 PWA01b 另行完成。
 
 2026-11-15：PWA01b 的軟體已支援安全環境下自動註冊介面 worker，詳見 [PWA 範圍與更新](./notes-pwa.md)。目前使用中的 ZeroTier HTTP 4321 仍未切換 HTTPS；完成可信憑證與新 origin 的實機驗收後，才可在該入口使用離線提示，不能把 localhost 測試成功當作 iPad 已可離線。
+
+2026-12-25：VPN 從 ZeroTier 換成 Tailscale。Mac 的位址改為 `100.126.116.103`，`NOTES_ALLOW_FROM` 改允許 Tailscale 的 `100.64.0.0/10`；`coldnew.duckdns.org` 必須改指向新位址，Face ID 登入才會正常。

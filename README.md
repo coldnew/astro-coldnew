@@ -71,10 +71,10 @@ BLOG_IMPORT_ROOT=/path/to/old/blog npm run notes:import
 
 ### 從其他裝置連線
 
-伺服器預設只監聽本機。要從 VPN（例如 ZeroTier）或區網中的其他裝置使用 HTTP，請明確列出允許的網段；遠端使用者需登入：
+伺服器預設只監聽本機。要從 VPN（例如 Tailscale）或區網中的其他裝置使用 HTTP，請明確列出允許的網段；遠端使用者需登入：
 
 ```sh
-NOTES_ALLOW_FROM=10.147.20.0/24 npm run notes:start -- --host 0.0.0.0 --port 4321
+NOTES_ALLOW_FROM=100.64.0.0/10 npm run notes:start -- --host 0.0.0.0 --port 4321
 ```
 
 使用 `https://coldnew.duckdns.org/app` 時，需依 [notes-https](docs/notes-https.md) 設定憑證並在 443 port 啟動 HTTPS；上方的 4321 指令只提供 HTTP。PWA 與離線功能見 [notes-pwa](docs/notes-pwa.md) 與 [notes-offline](docs/notes-offline.md)。

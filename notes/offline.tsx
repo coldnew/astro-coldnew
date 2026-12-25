@@ -141,7 +141,7 @@ function OfflineReader() {
         <p className="offline-connection" role="status">
           {reconnect === 'online'
             ? '已恢復連線。'
-            : '正在連線到筆記伺服器…（行動網路下 ZeroTier 可能需要幾秒喚醒）連上後會自動回到工作區。'}
+            : '正在連線到筆記伺服器…（行動網路下 VPN 可能需要幾秒喚醒）連上後會自動回到工作區。'}
         </p>
       )}
       <nav>
@@ -243,7 +243,7 @@ function OfflineReader() {
     </>
   );
 }
-/** Polls the server while this fallback is shown (iOS wakes ZeroTier slowly). */
+/** Polls the server while this fallback is shown (iOS wakes the VPN slowly). */
 function useReconnect() {
   // The reader opened on purpose (not as the /app fallback) does not poll.
   const [state, setState] = useState<'offline' | 'online' | 'idle'>(() =>

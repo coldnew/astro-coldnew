@@ -41,7 +41,7 @@ Blog prose is Traditional Chinese (zh-TW), technical and approachable. Use MDX f
 
 - After each task, record a release decision (none, patch, minor or major) with its reason in `docs/tasks.md`, and add user-facing changes to `CHANGELOG.md` under `Unreleased`. Rules are in `docs/release-plan.md`. Never create or push tags, or deploy, unless asked.
 - Before handing back, restart the notes server as in `docs/notes-https.md` (HTTPS 443 plus `NOTES_ALSO_HTTP_PORT=4321`, `--max-old-space-size=384 --max-semi-space-size=4`, same workspace, keep `NOTES_ALLOW_FROM`; never loopback-only or 4321 alone). Rebuild notes with Node 24 first if runtime or UI inputs changed. Stop only the verified notes-server process, never during a deploy, and leave the new one running.
-- Check `/app` and `/api/workspace/pages` on loopback and on the ZeroTier URL (a 401 there is the login page and counts as reachable). Report any blocker instead of claiming success.
+- Check `/app` and `/api/workspace/pages` on loopback and on the Tailscale URL (`100.126.116.103`) (a 401 there is the login page and counts as reachable). Report any blocker instead of claiming success.
 
 ## Browser checks
 

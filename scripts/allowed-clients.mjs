@@ -2,7 +2,7 @@
 /**
  * Which machines may talk to the notes server. This machine (loopback) is
  * always allowed; `NOTES_ALLOW_FROM` adds IPv4 addresses or CIDR ranges,
- * comma separated (for example a private VPN: `10.147.20.0/24`). Everyone
+ * comma separated (for example a private VPN: `100.64.0.0/10`, the Tailscale range). Everyone
  * else is cut off before any request is read, whatever interface the
  * server listens on.
  *

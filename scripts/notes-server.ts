@@ -123,7 +123,7 @@ const mime: Record<string, string> = {
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
 };
-// Over ZeroTier the iPad pays for every byte: compress text responses. Build
+// Over the VPN the iPad pays for every byte: compress text responses. Build
 // assets under /assets/ are content-hashed, so their compressed form is kept.
 const compressResponse = createCompression();
 const handler: RequestListener = (req, res) => {

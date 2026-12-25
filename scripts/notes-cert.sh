@@ -1,5 +1,5 @@
 #!/bin/sh
-# Get or renew the Let's Encrypt certificate for the ZeroTier-only notes host via DuckDNS DNS-01.
+# Get or renew the Let's Encrypt certificate for the Tailscale-only notes host via DuckDNS DNS-01.
 # Needs DUCKDNS_TOKEN in .env (git-ignored). Safe to run daily: lego only renews within 30 days of expiry.
 set -eu
 cd "$(dirname "$0")/.."
