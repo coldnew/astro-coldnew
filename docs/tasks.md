@@ -3888,3 +3888,15 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - 驗證：diary-app / diary-tags / daily-routes 單元測試、verify-notes-diary（Chromium）、Carryseed iPhone 用暫存工作區實測（未動到使用者日記）。
 - 未做：編輯時的標籤自動完成、標籤管理（改名／合併）、有點點的月曆、每晚提醒推播。
 - Tag 決策：minor（新增使用者可見的日記功能）。
+
+## RETRO01 日記：Retro 與 IG 限動式回顧（2026-12-25）
+
+- [x] 限動播放器（3f0e8b4d）：照片、影片、文字一張張播，點左右換張、按住暫停、往下滑關閉，最後可「開啟這天」。
+- [x] 回顧首頁（64681c8d）：上方一排圓圈（本週、N 年前、精選，看過變灰）＋ Retro 式週卡片。
+- [x] 日曆分頁（46a9b610）：一月一頁、代表照片或小點、滑動換月、點過去沒寫的日子直接補寫；手機首頁的補寫欄位拿掉。
+- [x] 精選（efce8ea6）：#標籤釘成精選卡片與圓圈，清單存在 `workspaces.json` 的 `diaryHighlights`。
+- [x] 月／年回顧（01e79fd1）：總結卡（天數、照片數、常用標籤）＋每天一張代表照片。
+- [x] 照片依拍攝日期歸位（3409d8c5）：讀 EXIF DateTimeOriginal（JPEG／HEIC），問一次後放到拍攝那天；`POST /api/cms/daily/photos`。
+- 驗證：diary-app、photo-date、daily-routes、workspace-routes 單元測試；verify-notes-diary（Chromium）每步都更新；Carryseed iPhone 用暫存工作區實測 1–5（模擬器相簿沒有照片，第 6 步只在瀏覽器檢查測）。
+- 未做：精選卡片自訂封面、限動的「已看到哪裡」續播、電腦版另外的版面。
+- Tag 決策：minor（新增使用者可見的日記功能）。
