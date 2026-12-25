@@ -393,6 +393,10 @@
   .notes-settings-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
   .notes-settings-layout { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
   .notes-settings-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  /* Like iOS Settings: press-and-drag scrolls instead of selecting labels; fields and error details stay copyable. */
+  .notes-settings-dialog { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+  .notes-settings-dialog :is(input, textarea, pre, code, .notes-error-log details) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+  .notes-settings-layout nav.notes-settings-groups { overscroll-behavior-x: contain; }
   .notes-settings-close-x { display: none; }
   .notes-settings-close-done { display: inline; }
   /* The close button stays in reach however far the page scrolls. */
