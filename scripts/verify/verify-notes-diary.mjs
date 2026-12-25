@@ -79,7 +79,7 @@ try {
     // A workspace with 日記 on, and entries in earlier years.
     await api('workspaces/settings', { id: ws, features: ['diary'] });
     for (const [day, text] of [
-      [`${year - 1}-${monthDay}`, '去年的今天。'],
+      [`${year - 1}-${monthDay}`, '去年的今天。 #旅行'],
       [
         `${year - 3}-${monthDay}`,
         '三年前的今天。\n\n<NoteImage src="sea.png" alt="海" />',
@@ -247,6 +247,24 @@ try {
     );
     await page.locator('.diary-reader').getByText('三年前的今天。').waitFor();
     await page.locator('.diary-date').tap();
+    // 精選: pinning a #tag makes a tile and a circle on 回顧.
+    await page
+      .getByRole('navigation', { name: '日記' })
+      .getByRole('button', { name: '精選' })
+      .click();
+    await page.getByRole('button', { name: '釘選 #旅行' }).click();
+    await page
+      .locator('.diary-highlight-grid')
+      .getByRole('button', { name: /#旅行\s*1 天/ })
+      .waitFor();
+    await page
+      .getByRole('navigation', { name: '日記' })
+      .getByRole('button', { name: '回顧' })
+      .click();
+    await page
+      .getByRole('region', { name: '限動' })
+      .getByRole('button', { name: '#旅行' })
+      .waitFor();
     // 今天 goes back to today's entry.
     await page
       .getByRole('navigation', { name: '日記' })

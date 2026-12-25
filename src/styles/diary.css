@@ -377,3 +377,16 @@
 .diary-calendar-grid button.today { box-shadow: inset 0 0 0 2px var(--cms-accent); }
 .diary-calendar-grid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .diary-calendar-grid img + b { position: relative; color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / 70%); }
+
+/* 精選: pinned #tags as tiles, the other tags as chips to pin. */
+.diary-highlight-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.75rem; margin: 0 0 1.5rem; padding: 0; list-style: none; }
+.diary-highlight-grid li { position: relative; }
+.diary-highlight { position: relative; display: flex; flex-direction: column; justify-content: flex-end; width: 100%; aspect-ratio: 1; padding: 0.75rem; overflow: hidden; border: 0; border-radius: 14px; color: #fff; background: var(--cms-accent); font: inherit; text-align: left; }
+.diary-highlight > span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 3rem; opacity: 0.3; }
+.diary-highlight img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.diary-highlight :is(b, small) { position: relative; text-shadow: 0 1px 3px rgb(0 0 0 / 70%); }
+.diary-highlight:disabled { opacity: 0.5; }
+.diary-highlight-unpin { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; color: #fff; background: rgb(0 0 0 / 45%); }
+.diary-tag-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.diary-tag-list button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border: 1px solid var(--cms-border); border-radius: 18px; color: var(--cms-text); background: none; font: inherit; }
+.diary-tag-list small { color: var(--cms-text-muted); }

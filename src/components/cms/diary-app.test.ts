@@ -8,6 +8,7 @@ import {
   diarySegments,
   diaryText,
   diaryWeeks,
+  highlightEntries,
   monthGrid,
   pastYears,
   randomDay,
@@ -212,4 +213,20 @@ test('a month grid starts on Monday and pads to whole weeks', () => {
   expect(cells.filter(Boolean)).toHaveLength(31);
   expect(cells.length % 7).toBe(0);
   expect(monthGrid('2027-02').filter(Boolean).at(-1)).toBe('2027-02-28');
+});
+
+test('a highlight plays the days carrying its #tag, oldest first', () => {
+  const day = (d: string, markdown: string) =>
+    ({ day: d, markdown, path: `${d}.mdx` }) as Parameters<
+      typeof highlightEntries
+    >[0][number];
+  const list = highlightEntries(
+    [
+      day('2026-03-02', '去 #京都'),
+      day('2025-01-01', '#京都 初詣'),
+      day('2026-03-03', '在家'),
+    ],
+    '京都'
+  );
+  expect(list.map((entry) => entry.day)).toEqual(['2025-01-01', '2026-03-02']);
 });

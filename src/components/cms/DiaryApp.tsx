@@ -11,11 +11,12 @@ import {
   Plus,
   Search,
   Shuffle,
+  Star,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { dayString, isValidDay } from '../../lib/date-mention';
-import { linkDiaryTags } from '../../lib/diary-tags';
+import { diaryTags, linkDiaryTags } from '../../lib/diary-tags';
 import { isVideoSrc } from '../../lib/image-files';
 import { ChatMarkdown } from './ChatMarkdown';
 import { DiaryStory } from './DiaryStory';
@@ -688,10 +689,12 @@ const plainSnippet = (text: string) =>
 export function DiaryHome({
   workspaceId,
   days,
+  highlights,
   onOpenDay,
 }: {
   workspaceId: string;
   days: string[];
+  highlights: string[];
   onOpenDay: (day: string) => void;
   onOpenPage: (id: string) => void;
 }) {
@@ -735,6 +738,18 @@ export function DiaryHome({
       label: `${Number(today.slice(0, 4)) - Number(entry.day.slice(0, 4))} 年前`,
       entries: [entry],
     })),
+    ...highlights.flatMap((tag) => {
+      const list = highlightEntries(entries ?? [], tag);
+      return list.length
+        ? [
+            {
+              key: `tag:${tag}:${list.at(-1)?.day}`,
+              label: `#${tag}`,
+              entries: list,
+            },
+          ]
+        : [];
+    }),
   ];
   const play = (label: string, list: Ring[]) =>
     setStory({
@@ -964,18 +979,20 @@ export function DiarySearch({
 }
 
 /** 日記's tab bar: 回顧, today's entry, and search. */
-export type DiaryTab = 'today' | 'home' | 'calendar' | 'search';
+export type DiaryTab = 'today' | 'home' | 'calendar' | 'highlights' | 'search';
 
 export function DiaryTabBar({
   onToday,
   onHome,
   onCalendar,
+  onHighlights,
   onSearch,
   tab,
 }: {
   onToday: () => void;
   onHome: () => void;
   onCalendar: () => void;
+  onHighlights: () => void;
   onSearch: () => void;
   tab: DiaryTab;
 }) {
@@ -1002,6 +1019,14 @@ export function DiaryTabBar({
       >
         <Plus size={26} aria-hidden="true" />
         <span>今天</span>
+      </button>
+      <button
+        type="button"
+        aria-pressed={tab === 'highlights'}
+        onClick={onHighlights}
+      >
+        <Star size={22} aria-hidden="true" />
+        <span>精選</span>
       </button>
       <button type="button" aria-pressed={tab === 'search'} onClick={onSearch}>
         <Search size={22} aria-hidden="true" />
@@ -1037,6 +1062,7 @@ export function DiarySidebar({
   onToday,
   onHome,
   onCalendar,
+  onHighlights,
   onSearch,
   onOpenDay,
 }: {
@@ -1046,6 +1072,7 @@ export function DiarySidebar({
   onToday: () => void;
   onHome: () => void;
   onCalendar: () => void;
+  onHighlights: () => void;
   onSearch: () => void;
   onOpenDay: (day: string) => void;
 }) {
@@ -1058,6 +1085,7 @@ export function DiarySidebar({
     ],
     ['回顧', BookOpen, onHome, tab === 'home'],
     ['日曆', CalendarDays, onCalendar, tab === 'calendar'],
+    ['精選', Star, onHighlights, tab === 'highlights'],
     ['搜尋', Search, onSearch, tab === 'search'],
   ];
   return (
@@ -1320,6 +1348,124 @@ export function DiaryCalendar({
         <DiaryStory
           entries={story}
           label={`${month.slice(0, 4)} 年 ${Number(month.slice(5))} 月`}
+          onOpenDay={onOpenDay}
+          onClose={() => setStory(undefined)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The days, oldest first, that carry `#tag` in their text. */
+export function highlightEntries(entries: DiaryEntry[], tag: string) {
+  const wanted = tag.toLowerCase();
+  return entries
+    .filter((entry) => diaryTags(entry.markdown).includes(wanted))
+    .sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/**
+ * 精選: #tags pinned as highlights. Each tile plays its days as a story and
+ * shows as a circle on 回顧; the tags below can be pinned with one tap.
+ */
+export function DiaryHighlights({
+  workspaceId,
+  highlights,
+  onChange,
+  onOpenDay,
+}: {
+  workspaceId: string;
+  highlights: string[];
+  onChange: (next: string[]) => void;
+  onOpenDay: (day: string) => void;
+}) {
+  const today = dayString(new Date());
+  const [entries, setEntries] = useState<DiaryEntry[]>([]);
+  const [tags, setTags] = useState<{ tag: string; days: number }[]>();
+  const [story, setStory] = useState<{ tag: string; entries: DiaryEntry[] }>();
+  useEffect(() => {
+    let live = true;
+    const workspace = encodeURIComponent(workspaceId);
+    fetchJson<{ entries: DiaryEntry[] }>(
+      `/api/workspace/daily/range?workspace=${workspace}&from=1000-01-01&to=${today}`
+    )
+      .then((data) => live && setEntries(data.entries))
+      .catch(() => {});
+    fetchJson<{ tags: { tag: string; days: number }[] }>(
+      `/api/workspace/daily/tags?workspace=${workspace}`
+    )
+      .then((data) => live && setTags(data.tags))
+      .catch(() => live && setTags([]));
+    return () => {
+      live = false;
+    };
+  }, [workspaceId, today]);
+  const others = (tags ?? []).filter((item) => !highlights.includes(item.tag));
+  return (
+    <div className="diary-home diary-highlights">
+      <h2>精選</h2>
+      {highlights.length === 0 && (
+        <p className="diary-muted">
+          把常用的標籤釘成精選，例如 #旅行，就能一次播放那些日子。
+        </p>
+      )}
+      <ul className="diary-highlight-grid">
+        {highlights.map((tag) => {
+          const list = highlightEntries(entries, tag);
+          const newest = list.at(-1);
+          const cover = newest && diaryCover(newest);
+          return (
+            <li key={tag}>
+              <button
+                type="button"
+                className="diary-highlight"
+                disabled={!list.length}
+                onClick={() => setStory({ tag, entries: list })}
+              >
+                {cover ? (
+                  <img src={cover} alt="" loading="lazy" />
+                ) : (
+                  <span aria-hidden="true">#</span>
+                )}
+                <b>#{tag}</b>
+                <small>{list.length} 天</small>
+              </button>
+              <button
+                type="button"
+                className="diary-highlight-unpin"
+                aria-label={`取消釘選 #${tag}`}
+                onClick={() =>
+                  onChange(highlights.filter((item) => item !== tag))
+                }
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {others.length > 0 && (
+        <>
+          <h2>標籤</h2>
+          <div className="diary-tag-list">
+            {others.map((item) => (
+              <button
+                key={item.tag}
+                type="button"
+                aria-label={`釘選 #${item.tag}`}
+                onClick={() => onChange([...highlights, item.tag])}
+              >
+                <Plus size={13} aria-hidden="true" />#{item.tag}
+                <small>{item.days}</small>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {story && (
+        <DiaryStory
+          entries={story.entries}
+          label={`#${story.tag}`}
           onOpenDay={onOpenDay}
           onClose={() => setStory(undefined)}
         />

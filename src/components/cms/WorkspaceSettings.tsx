@@ -27,6 +27,7 @@ export type WorkspaceRecord = {
   private?: boolean;
   pageDefaults?: Partial<PageDefaults>;
   sidebarHidden?: SidebarSection[];
+  diaryHighlights?: string[];
   /** This workspace's AI model and instructions (after the server's). */
   ai?: { model?: string; instructions?: string };
 };

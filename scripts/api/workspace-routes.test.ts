@@ -714,6 +714,7 @@ test('preferences and workspace overrides are kept in workspaces.json', async ()
       name: ' 研究專案 ',
       pageDefaults: { smallText: true },
       sidebarHidden: ['chats'],
+      diaryHighlights: ['京都2024', '京都2024', '貓'],
     })
   ).toMatchObject({
     status: 200,
@@ -723,9 +724,18 @@ test('preferences and workspace overrides are kept in workspaces.json', async ()
         name: '研究專案',
         pageDefaults: { smallText: true },
         sidebarHidden: ['chats'],
+        diaryHighlights: ['京都2024', '貓'],
       },
     },
   });
+  expect(
+    (
+      await f.post('/api/cms/workspaces/settings', {
+        id,
+        diaryHighlights: ['有 空白'],
+      })
+    ).status
+  ).toBe(400);
   expect((await f.get('/api/cms/preferences')).json.preferences.weekStart).toBe(
     1
   );
@@ -734,6 +744,7 @@ test('preferences and workspace overrides are kept in workspaces.json', async ()
     id,
     pageDefaults: null,
     sidebarHidden: null,
+    diaryHighlights: null,
   });
   expect(cleared.json.workspace).toEqual({
     id: '<uuid>',

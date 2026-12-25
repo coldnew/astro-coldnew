@@ -151,6 +151,21 @@ export function createWorkspaceRoutes({
             throw new ContentError('Unknown sidebar section');
           patch.sidebarHidden = given === null ? undefined : sections;
         }
+        if ('diaryHighlights' in payload) {
+          // 日記's 精選: pinned #tags, each a circle on 回顧; null clears them.
+          const given = payload.diaryHighlights;
+          const valid =
+            given === null ||
+            (Array.isArray(given) &&
+              given.length <= 30 &&
+              given.every(
+                (tag) => typeof tag === 'string' && /^[^\s#]{1,40}$/u.test(tag)
+              ));
+          if (!valid) throw new ContentError('Invalid diary highlights');
+          patch.diaryHighlights = given?.length
+            ? [...new Set(given)]
+            : undefined;
+        }
         if ('ai' in payload) {
           // The workspace's model and instructions; null goes back to the server's.
           try {

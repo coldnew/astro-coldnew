@@ -76,6 +76,7 @@ import { DatabaseHost, DatabaseView, RowProperties } from './DatabaseView';
 import {
   DIARY_TAG_EVENT,
   DiaryCalendar,
+  DiaryHighlights,
   DiaryHome,
   DiaryReader,
   DiarySearch,
@@ -427,6 +428,8 @@ type Workspace = {
   /** New-page layout and sidebar items, when they differ from preferences. */
   pageDefaults?: WorkspaceRecord['pageDefaults'];
   sidebarHidden?: WorkspaceRecord['sidebarHidden'];
+  /** 日記's 精選: pinned #tags. */
+  diaryHighlights?: string[];
 };
 
 type UploadedImage = {
@@ -1608,9 +1611,9 @@ export function CmsApp() {
     'notes' | 'library' | 'chat' | 'tasks' | 'trash' | 'finance' | 'diary'
   >(DIARY_APP ? 'diary' : 'notes');
   // 日記's search replaces its home (回顧) until a day or another tab opens.
-  const [diaryPane, setDiaryPane] = useState<'home' | 'calendar' | 'search'>(
-    'home'
-  );
+  const [diaryPane, setDiaryPane] = useState<
+    'home' | 'calendar' | 'highlights' | 'search'
+  >('home');
   const [diarySearchQuery, setDiarySearchQuery] = useState('');
   const [financeTab, setFinanceTab] = useState<FinanceTab>('overview');
   const [financeOverview, setFinanceOverview] = useState<Overview>();
@@ -6387,6 +6390,21 @@ export function CmsApp() {
     return () => window.removeEventListener(DIARY_TAG_EVENT, listener);
   }, []);
   // 日記's three places, shared by its phone tab bar and wide-screen sidebar.
+  /** Pins or unpins 精選 at once, then saves them to the workspace. */
+  const saveDiaryHighlights = (next: string[]) => {
+    if (!currentWorkspace) return;
+    const before = currentWorkspace;
+    replaceWorkspace({ ...before, diaryHighlights: next });
+    aiRequest<{ workspace: Workspace }>('workspaces/settings', {
+      id: before.id,
+      diaryHighlights: next.length ? next : null,
+    })
+      .then(({ workspace }) => replaceWorkspace(workspace))
+      .catch((reason) => {
+        replaceWorkspace(before);
+        setError(reason instanceof Error ? reason.message : String(reason));
+      });
+  };
   const diaryNav = {
     tab: (view === 'diary' && !selectedPath ? diaryPane : 'today') as DiaryTab,
     onToday: () => {
@@ -6399,6 +6417,10 @@ export function CmsApp() {
     },
     onCalendar: () => {
       setDiaryPane('calendar');
+      if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
+    },
+    onHighlights: () => {
+      setDiaryPane('highlights');
       if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
     },
     onSearch: () => {
@@ -7264,9 +7286,12 @@ export function CmsApp() {
                   ? '日記'
                   : '帳本'
                 : view === 'diary'
-                  ? { search: '搜尋', calendar: '日曆', home: '回顧' }[
-                      diaryPane
-                    ]
+                  ? {
+                      search: '搜尋',
+                      calendar: '日曆',
+                      highlights: '精選',
+                      home: '回顧',
+                    }[diaryPane]
                   : view === 'library'
                     ? '頁面庫'
                     : view === 'tasks'
@@ -7905,6 +7930,13 @@ export function CmsApp() {
                 void openDaily(day);
               }}
             />
+          ) : diaryPane === 'highlights' ? (
+            <DiaryHighlights
+              workspaceId={workspaceId}
+              highlights={currentWorkspace?.diaryHighlights ?? []}
+              onChange={saveDiaryHighlights}
+              onOpenDay={(day) => void openDaily(day)}
+            />
           ) : diaryPane === 'calendar' ? (
             <DiaryCalendar
               workspaceId={workspaceId}
@@ -7914,6 +7946,7 @@ export function CmsApp() {
             <DiaryHome
               workspaceId={workspaceId}
               days={diaryDays}
+              highlights={currentWorkspace?.diaryHighlights ?? []}
               onOpenDay={(day) => void openDaily(day)}
               onOpenPage={(id) => void openPageById(id)}
             />
