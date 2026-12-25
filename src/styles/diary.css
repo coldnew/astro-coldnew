@@ -189,3 +189,17 @@
 .diary-search input:focus {
   outline: none;
 }
+
+/* The date line is the entry's heading: the page title is hidden in 日記. */
+.diary-years .diary-date {
+  margin: 0;
+  color: var(--cms-text);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .diary-years .diary-date {
+    font-size: 1.125rem;
+  }
+}

@@ -72,7 +72,13 @@ import {
 import { createConflictActions } from './conflict-actions';
 import { handleContainerKeys } from './container-keys';
 import { DatabaseHost, DatabaseView, RowProperties } from './DatabaseView';
-import { DiaryHome, DiarySearch, DiaryTabBar, DiaryYears } from './DiaryApp';
+import {
+  DiaryHome,
+  DiarySearch,
+  DiarySidebar,
+  DiaryTabBar,
+  DiaryYears,
+} from './DiaryApp';
 import { DocumentOutline } from './DocumentOutline';
 import { type DocumentTool, DocumentTools } from './DocumentTools';
 import { DraftCompareDialog } from './DraftCompareDialog';
@@ -6285,6 +6291,26 @@ export function CmsApp() {
     local: localDraft,
     draftMatches: storedDraftRef.current === draftSignature(markdown, form),
   });
+  // 日記's three places, shared by its phone tab bar and wide-screen sidebar.
+  const diaryNav = {
+    tab: (view === 'diary' && !selectedPath
+      ? diarySearch
+        ? 'search'
+        : 'home'
+      : 'today') as 'today' | 'home' | 'search',
+    onToday: () => {
+      setDiarySearch(false);
+      void openDaily();
+    },
+    onHome: () => {
+      setDiarySearch(false);
+      switchWorkspace(workspaceId);
+    },
+    onSearch: () => {
+      setDiarySearch(true);
+      if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
+    },
+  };
   return (
     <div
       className={`cms-shell${sidebarOpen ? ' sidebar-open' : ''}`}
@@ -6311,27 +6337,7 @@ export function CmsApp() {
         pageActions={pageActions}
       />
       {DIARY_APP ? (
-        <DiaryTabBar
-          tab={
-            view === 'diary' && !selectedPath
-              ? diarySearch
-                ? 'search'
-                : 'home'
-              : 'today'
-          }
-          onToday={() => {
-            setDiarySearch(false);
-            void openDaily();
-          }}
-          onHome={() => {
-            setDiarySearch(false);
-            switchWorkspace(workspaceId);
-          }}
-          onSearch={() => {
-            setDiarySearch(true);
-            if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
-          }}
-        />
+        <DiaryTabBar {...diaryNav} />
       ) : FINANCE_APP ? (
         <FinanceTabBar
           tab={view === 'finance' && !selectedPath ? financeTab : undefined}
@@ -6478,7 +6484,28 @@ export function CmsApp() {
           </button>
         </div>
 
-        {FINANCE_APP && view === 'finance' ? (
+        {DIARY_APP ? (
+          <DiarySidebar
+            days={allPosts.flatMap((page) =>
+              page.workspaceId === workspaceId &&
+              !page.deletedAt &&
+              typeof page.frontmatter?.daily === 'string'
+                ? [page.frontmatter.daily]
+                : []
+            )}
+            current={
+              typeof selectedPost?.frontmatter?.daily === 'string'
+                ? selectedPost.frontmatter.daily
+                : undefined
+            }
+            {...diaryNav}
+            onOpenDay={(day) => {
+              setSidebarOpen(false);
+              setDiarySearch(false);
+              void openDaily(day);
+            }}
+          />
+        ) : FINANCE_APP && view === 'finance' ? (
           <Suspense fallback={null}>
             <FinanceSidebar
               tab={financeTab}

@@ -3853,3 +3853,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - Tag 決策：patch。
 
 - [x] APP-NAV01 帳本專屬側欄（2026-12-25）：`/finance` 的側欄改為 `FinanceSidebar`，列出九個分頁與依群組排列的帳戶餘額（沿用 `accountGroups`），點帳戶等同總覽的帳戶列（投資帳戶開帳戶頁，其他開交易篩選）；選分頁會關閉開著的帳戶或個股頁。≥1024px 隱藏上方 `.fin-tabs`，手機維持分頁列。只在 `/finance` 生效，`/notes` 與 `/app` 不變。驗證：verify-notes-finance-{app,bills,budget,currency,invest,reconcile,rules,entry-sheet,import,notes,reports} 與 finance 在 Chromium 通過（桌面步驟改點側欄）；test:fast 1757、lint、tsc 通過；Carryseed 手機帳本外觀不變。Tag 決策：minor（新的導覽介面）。
+
+- [x] APP-NAV02 日記專屬側欄（2026-12-25）：`/diary` 的側欄改為 `DiarySidebar`（今天／年輪／搜尋，與手機分頁列共用 `diaryNav`；下方依年、月列出有日記的日子，最新在上，垃圾桶中的不列）。日記頁隱藏頁面標題與編輯狀態列，日期列放大成標題（手機 1.125rem）。`diaryMonths` 有單元測試。驗證：verify-notes-diary、mobile-topbar、tree 在 Chromium 通過；test:fast 1758、lint、tsc 通過；桌面與 Carryseed 看過。已知：手機上日期加農曆仍會折成兩行。Tag 決策：minor（新的導覽介面）。

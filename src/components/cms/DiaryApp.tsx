@@ -415,3 +415,94 @@ export function DiaryTabBar({
     </nav>
   );
 }
+
+/** Days with an entry, newest first, grouped by year and month for 日記's sidebar. */
+export function diaryMonths(days: string[]) {
+  const groups: {
+    year: string;
+    months: { month: string; days: string[] }[];
+  }[] = [];
+  for (const day of [...new Set(days)].sort().reverse()) {
+    const [year, month] = day.split('-');
+    if (groups.at(-1)?.year !== year) groups.push({ year, months: [] });
+    const { months } = groups.at(-1) as (typeof groups)[number];
+    if (months.at(-1)?.month !== month) months.push({ month, days: [] });
+    months.at(-1)?.days.push(day);
+  }
+  return groups;
+}
+
+const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
+
+/** 日記's own sidebar on wide screens: the tab bar's three places, then every day by month. */
+export function DiarySidebar({
+  days,
+  current,
+  tab,
+  onToday,
+  onHome,
+  onSearch,
+  onOpenDay,
+}: {
+  days: string[];
+  current?: string;
+  tab: 'today' | 'home' | 'search';
+  onToday: () => void;
+  onHome: () => void;
+  onSearch: () => void;
+  onOpenDay: (day: string) => void;
+}) {
+  const nav: [string, typeof Plus, () => void, boolean][] = [
+    [
+      '今天',
+      Plus,
+      onToday,
+      tab === 'today' && current === dayString(new Date()),
+    ],
+    ['年輪', CalendarDays, onHome, tab === 'home'],
+    ['搜尋', Search, onSearch, tab === 'search'],
+  ];
+  return (
+    <>
+      <nav className="cms-side-nav" aria-label="日記分頁">
+        {nav.map(([label, Icon, run, on]) => (
+          <button
+            key={label}
+            type="button"
+            className="cms-home-nav"
+            aria-current={on ? 'page' : undefined}
+            onClick={run}
+          >
+            <Icon size={16} aria-hidden="true" /> {label}
+          </button>
+        ))}
+      </nav>
+      {diaryMonths(days).map(({ year, months }) => (
+        <details key={year} className="cms-side-section" open>
+          <summary>{year} 年</summary>
+          {months.map(({ month, days }) => (
+            <ul
+              key={month}
+              className="diary-side-days"
+              aria-label={`${year} 年 ${Number(month)} 月`}
+            >
+              <li className="diary-side-month">{Number(month)} 月</li>
+              {days.map((day) => (
+                <li key={day}>
+                  <button
+                    type="button"
+                    aria-current={day === current ? 'page' : undefined}
+                    onClick={() => onOpenDay(day)}
+                  >
+                    <b>{Number(day.slice(8))}</b>
+                    <span>星期{WEEKDAY[noon(day).getDay()]}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ))}
+        </details>
+      ))}
+    </>
+  );
+}

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import {
   diaryDateLine,
+  diaryMonths,
   diaryPhotos,
   diaryText,
   pastYears,
@@ -50,4 +51,19 @@ test('search snippets centre on the first match', () => {
   expect(snippet.endsWith('…')).toBe(true);
   expect(snippet).toContain('平安夜');
   expect(searchSnippet('短短一句', '找不到')).toBe('短短一句');
+});
+
+test('diaryMonths groups days by year and month, newest first', () => {
+  expect(
+    diaryMonths(['2025-12-24', '2026-12-25', '2026-09-27', '2026-12-24'])
+  ).toEqual([
+    {
+      year: '2026',
+      months: [
+        { month: '12', days: ['2026-12-25', '2026-12-24'] },
+        { month: '09', days: ['2026-09-27'] },
+      ],
+    },
+    { year: '2025', months: [{ month: '12', days: ['2025-12-24'] }] },
+  ]);
 });
