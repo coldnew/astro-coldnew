@@ -43,7 +43,9 @@ try {
     await panel.waitFor();
     const bounds = await panel.boundingBox();
     assert(bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
-    for (const button of await panel.locator('button,a').all()) {
+    for (const button of await panel
+      .locator('button:visible,a:visible')
+      .all()) {
       const box = await button.boundingBox();
       assert(
         box.width >= 43.5 && box.height >= 43.5,

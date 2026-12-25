@@ -3816,3 +3816,12 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] `publication-states` 多回傳每篇公開快照的 `date`（公開網站顯示的發表日期，快照不可變所以依 digest 快取）；Blog 首頁已發布文章用它分組與顯示，草稿用最後編輯時間，系列頁用最新一篇。筆記 frontmatter 的 `date` 是開始寫草稿的日期，例如 Switch 那篇筆記是 11/04、公開是 12/22。
 - 驗證：路由測試新增 `date` 斷言；150 篇都有公開日期；首頁與 coldnew.github.io 的 datePublished 對照一致。
 - Tag 決策：patch（修正排序依據）。
+
+## UI-REDESIGN02 iPhone 筆記與日記改用帳本的設計（2026-12-25）
+
+- [x] 分頁列：共用 `.cms-tabbar-add` 凸起按鈕，筆記為 首頁·頁面·＋新筆記·搜尋·待辦（f04cf50f），日記為 年輪·＋今天·搜尋；分頁列改成自動欄數。
+- [x] 筆記首頁：拿掉大標題，頂列顯示工作區切換，白底、粗體區塊標題、無框清單列、日期在右（4e877984）。
+- [x] 頁面清單：白底無框、隱藏檔案圖示與已上線標記、系列粗體、章節用 `chapterName` 去掉系列前綴、側欄隱藏分頁列已有的首頁與待辦（8a4d3ffa）。
+- [x] ⋯ 選單：沒有標題時不顯示目錄。
+- 驗證：每步在 Carryseed iPhone 目視確認；Chromium 跑過 mobile-topbar、tree、series、library、inbox、tasks、diary、finance-entry-sheet、workspace-features、catalog、publication、ios-selection、source、conflicts；`src/components/cms` 單元測試 571 個通過。mobile-topbar 改為只量測可見的選單按鈕。
+- Tag 決策：minor（使用者可見的介面變更）。

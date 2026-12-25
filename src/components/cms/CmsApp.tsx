@@ -7335,7 +7335,7 @@ export function CmsApp() {
               )}
               <button
                 type="button"
-                className="cms-phone-menu-only cms-menu-break"
+                className="cms-phone-menu-only cms-menu-break cms-outline-menu"
                 onClick={() =>
                   document
                     .querySelector<HTMLButtonElement>('.cms-outline-toggle')
