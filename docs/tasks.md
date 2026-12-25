@@ -3863,3 +3863,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] DIARY07 日記預設閱讀：有內容的日子開啟時編輯器唯讀，日期旁顯示「編輯」，按下後才可修改與加照片；內文空白的日子（今天、補寫、補往年）直接進入編輯。切換靠既有的 pageLocked（編輯器 readOnly），同一頁重新整理不會跳回閱讀。驗證：`verify-notes-diary` 新增「寫過的日子唯讀、按編輯後可輸入」，Chromium 通過；Carryseed iPhone 上開 12/24 為閱讀、按編輯出現加照片（未輸入）。Tag 決策：minor（使用者可見的行為改變）。
 
 - [x] SORT01 頁面清單的「日期（新到舊）」排序改用公開發表日期（publications 的 date），沒有發布的頁面用自己的 `date`。Blog 頁面清單前 9 篇與 coldnew.github.io/blog 相同（第 10 位是未發布草稿〈Connecting C++ Tools to AI Agents…〉，依自身日期排入）。手動排序仍可在檢視選項選「頁面排列順序」；系列內維持章節順序。驗證：use-page-tree 單元測試新增公開日期案例；`verify-notes-series`、`verify-notes-tree` Chromium 通過；Carryseed iPhone 上比對頁面清單。Tag 決策：patch（排序修正）。
+
+- [x] DIARY08 日記「回顧」（參考 Nenrin 的回顧分頁）：首頁的回顧區塊可切換 週（近 7 天）· 月（本月）· 年（今年）· 全部（依年月的日子清單），預設週；新增 `GET /api/cms/daily/range?workspace&from&to`，回傳期間內有寫的日記（新到舊）。分頁列與頂列的「全部」改為「回顧」。順便修正 diaryText：`<Bookmark>` 轉成 Markdown 連結、其他元件標籤（Mark 等）只留文字，那年今日、回顧與搜尋片段都不再出現 MDX 原文。驗證：daily-routes（range 與錯誤日期 400）、diary-app（reviewRange 跨年、diaryText）單元測試；`verify-notes-diary`、`verify-notes-mobile-topbar` Chromium 通過；test:fast、lint、tsc 通過；Carryseed iPhone 上週顯示 12/24（照片、文字、地圖連結），年顯示 12/24 與 9/28。Tag 決策：minor（新增使用者可見功能）。

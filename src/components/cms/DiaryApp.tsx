@@ -76,6 +76,15 @@ export function diaryText(markdown: string) {
     markdown
       .replace(PHOTO, '')
       .replace(/<\/?ImageCarousel\b[^>]*>/g, '')
+      // A bookmark card reads as a link to its page.
+      .replace(/<Bookmark\b[^>]*\/>/g, (tag) => {
+        const attr = (name: string) =>
+          new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
+        const url = attr('url');
+        return url ? `[${attr('title') || url}](${url})` : '';
+      })
+      // Other components (Mark, cards…): keep their words, drop the tags.
+      .replace(/<\/?[A-Z]\w*\b[^>]*>/g, '')
       // An empty line the editor kept as a break.
       .replace(/^<br\s*\/?>$/gm, '')
       .replace(/\n{3,}/g, '\n\n')
@@ -233,7 +242,7 @@ export function DiaryYears({
   );
 }
 
-/** 日記's home: 補寫, 那年今日 (today's date in earlier years), then every day by month. */
+/** 日記's home: 補寫, 那年今日 (today's date in earlier years), then 回顧. */
 export function DiaryHome({
   workspaceId,
   days,
@@ -271,15 +280,107 @@ export function DiaryHome({
           ))
         )}
       </section>
-      <section aria-labelledby="diary-all">
-        <h2 id="diary-all">全部日記</h2>
-        {days.length === 0 ? (
+      <DiaryReview
+        workspaceId={workspaceId}
+        days={days}
+        onOpenDay={onOpenDay}
+        onOpenPage={onOpenPage}
+      />
+    </div>
+  );
+}
+
+export type ReviewScope = 'week' | 'month' | 'year' | 'all';
+const SCOPES: [ReviewScope, string][] = [
+  ['week', '週'],
+  ['month', '月'],
+  ['year', '年'],
+  ['all', '全部'],
+];
+
+/** The days 回顧 covers up to `today`: the last 7 days, this month, this year. */
+export function reviewRange(scope: Exclude<ReviewScope, 'all'>, today: string) {
+  if (scope === 'month') return { from: `${today.slice(0, 7)}-01`, to: today };
+  if (scope === 'year')
+    return { from: `${today.slice(0, 4)}-01-01`, to: today };
+  const start = noon(today);
+  start.setDate(start.getDate() - 6);
+  return { from: dayString(start), to: today };
+}
+
+/** 回顧: read back the last week, month or year; 全部 lists every day. */
+function DiaryReview({
+  workspaceId,
+  days,
+  onOpenDay,
+  onOpenPage,
+}: {
+  workspaceId: string;
+  days: string[];
+  onOpenDay: (day: string) => void;
+  onOpenPage: (id: string) => void;
+}) {
+  const [scope, setScope] = useState<ReviewScope>('week');
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    entries: DiaryEntry[];
+  }>();
+  const today = dayString(new Date());
+  const key = scope === 'all' ? '' : `${workspaceId}:${scope}:${today}`;
+  useEffect(() => {
+    if (scope === 'all') return;
+    let live = true;
+    const { from, to } = reviewRange(scope, today);
+    fetchJson<{ entries: DiaryEntry[] }>(
+      `/api/workspace/daily/range?workspace=${encodeURIComponent(workspaceId)}&from=${from}&to=${to}`
+    )
+      .then((data) => live && setLoaded({ key, entries: data.entries }))
+      .catch(() => live && setLoaded({ key, entries: [] }));
+    return () => {
+      live = false;
+    };
+  }, [workspaceId, scope, today, key]);
+  const entries = loaded?.key === key ? loaded.entries : undefined;
+  const label = SCOPES.find(([value]) => value === scope)?.[1];
+  return (
+    <section aria-labelledby="diary-review" className="diary-review">
+      <h2 id="diary-review">回顧</h2>
+      <div className="cms-segmented" role="group" aria-label="回顧範圍">
+        {SCOPES.map(([value, text]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={scope === value}
+            className={scope === value ? 'active' : undefined}
+            onClick={() => setScope(value)}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+      {scope === 'all' ? (
+        days.length === 0 ? (
           <p className="diary-muted">還沒有日記，按「今天」開始寫。</p>
         ) : (
           <DiaryDays days={days} onOpenDay={onOpenDay} />
-        )}
-      </section>
-    </div>
+        )
+      ) : entries?.length === 0 ? (
+        <p className="diary-muted">
+          這{label === '週' ? '一週' : `個${label}`}還沒有寫日記。
+        </p>
+      ) : (
+        entries?.map((entry) => (
+          <article key={entry.day} className="diary-past">
+            <h3>
+              <button type="button" onClick={() => onOpenDay(entry.day)}>
+                {diaryDateLine(entry.day).split(' · ')[0]}
+              </button>
+            </h3>
+            <DiaryEntryBody entry={entry} onOpenPage={onOpenPage} />
+          </article>
+        ))
+      )}
+    </section>
   );
 }
 
@@ -357,7 +458,7 @@ export function DiarySearch({
   );
 }
 
-/** 日記's tab bar: every entry, today's entry, and search. */
+/** 日記's tab bar: 回顧, today's entry, and search. */
 export function DiaryTabBar({
   onToday,
   onHome,
@@ -373,7 +474,7 @@ export function DiaryTabBar({
     <nav className="cms-tabbar" aria-label="日記">
       <button type="button" aria-pressed={tab === 'home'} onClick={onHome}>
         <BookOpen size={22} aria-hidden="true" />
-        <span>全部</span>
+        <span>回顧</span>
       </button>
       {/* Writing today is the main action, raised in the middle as in 帳本. */}
       <button
@@ -436,7 +537,7 @@ export function DiarySidebar({
       onToday,
       tab === 'today' && current === dayString(new Date()),
     ],
-    ['全部', BookOpen, onHome, tab === 'home'],
+    ['回顧', BookOpen, onHome, tab === 'home'],
     ['搜尋', Search, onSearch, tab === 'search'],
   ];
   return (

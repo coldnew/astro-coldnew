@@ -5,6 +5,7 @@ import {
   diaryPhotos,
   diaryText,
   pastYears,
+  reviewRange,
   searchSnippet,
 } from './DiaryApp';
 
@@ -66,4 +67,29 @@ test('diaryMonths groups days by year and month, newest first', () => {
     },
     { year: '2025', months: [{ month: '12', days: ['2025-12-24'] }] },
   ]);
+});
+
+test('回顧 covers the last 7 days, this month or this year up to today', () => {
+  expect(reviewRange('week', '2027-01-03')).toEqual({
+    from: '2026-12-28',
+    to: '2027-01-03',
+  });
+  expect(reviewRange('month', '2026-12-25')).toEqual({
+    from: '2026-12-01',
+    to: '2026-12-25',
+  });
+  expect(reviewRange('year', '2026-12-25')).toEqual({
+    from: '2026-01-01',
+    to: '2026-12-25',
+  });
+});
+
+test('diary text shows bookmarks as links and drops other component tags', () => {
+  expect(
+    diaryText(
+      '去 <Mark bg="blue">淞Pinesteak</Mark> 吃飯\n\n<Bookmark url="https://maps.app.goo.gl/x" title="淞Pinesteak" description="" />\n\n<Bookmark url="https://a.example/" />'
+    )
+  ).toBe(
+    '去 淞Pinesteak 吃飯\n\n[淞Pinesteak](https://maps.app.goo.gl/x)\n\n[https://a.example/](https://a.example/)'
+  );
 });

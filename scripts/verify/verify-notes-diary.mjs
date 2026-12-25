@@ -143,22 +143,30 @@ try {
       'filling in a missing year opens that day'
     );
 
-    // 全部: 那年今日 and every day by month. The tab bar
+    // 回顧: 那年今日, then the week/month/year review or every day by month. The tab bar
     // hides while typing, as with the keyboard up, so leave the editor first.
     await page.locator('.diary-date').tap();
     await page
       .getByRole('navigation', { name: '日記' })
-      .getByRole('button', { name: '全部' })
+      .getByRole('button', { name: '回顧' })
       .click();
     await page.getByRole('heading', { name: '那年今日' }).waitFor();
     // Its own home: the bar names the tab, with no "‹ 日記" back to itself.
-    assert.match(await page.locator('.cms-topbar > span').innerText(), /全部/);
+    assert.match(await page.locator('.cms-topbar > span').innerText(), /回顧/);
     assert(!(await page.locator('.cms-workspace-home-link').isVisible()));
     await page.getByText('三年前的今天。').waitFor();
     // Its photo shows in a strip, not as MDX text.
     await page.getByRole('img', { name: `${year - 3} 年的照片 1` }).waitFor();
     assert.equal(await page.getByText('<NoteImage').count(), 0);
-    // 全部日記 lists the written years' days; no grid of rings.
+    // 回顧 starts on 週; 全部 lists the written years' days by month.
+    const scope = page.getByRole('group', { name: '回顧範圍' });
+    assert.equal(
+      await scope
+        .getByRole('button', { name: '週' })
+        .getAttribute('aria-pressed'),
+      'true'
+    );
+    await scope.getByRole('button', { name: '全部' }).click();
     await page
       .locator('.diary-home')
       .getByRole('list', { name: `${year - 3} 年 ${now.getMonth() + 1} 月` })
@@ -188,7 +196,7 @@ try {
     );
     await page
       .getByRole('navigation', { name: '日記' })
-      .getByRole('button', { name: '全部' })
+      .getByRole('button', { name: '回顧' })
       .click();
     // 補寫: picking any past date opens that day, creating the entry.
     const backfill = `${year - 5}-03-14`;
@@ -212,7 +220,7 @@ try {
     await page.locator('.diary-date').tap();
     await page
       .getByRole('navigation', { name: '日記' })
-      .getByRole('button', { name: '全部' })
+      .getByRole('button', { name: '回顧' })
       .click();
     // 搜尋: every year's entries with the words, grouped by year.
     await page
@@ -250,7 +258,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, empty past days cleaned up, 全部 by month, written days open read-only until 編輯, 那年今日 with photos and search by year at 390px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, empty past days cleaned up, 回顧 (週 by default, 全部 by month), written days open read-only until 編輯, 那年今日 with photos and search by year at 390px passed.`
     );
   }
 } catch (error) {

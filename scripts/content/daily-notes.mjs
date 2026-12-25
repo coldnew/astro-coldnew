@@ -128,6 +128,21 @@ export function createDailyNotes({ store, save }) {
       .sort((a, b) => b.day.localeCompare(a.day));
   }
   /**
+   * Written entries from `from` to `to` (both `YYYY-MM-DD`, inclusive), newest
+   * first: the diary's 回顧 by week, month or year.
+   *
+   * @param {unknown} workspaceId
+   * @param {string} from
+   * @param {string} to
+   */
+  async function range(workspaceId, from, to) {
+    if (!isValidDay(from) || !isValidDay(to))
+      throw new ContentError('Invalid day', 400);
+    return (await written(workspaceId)).filter(
+      (entry) => entry.day >= from && entry.day <= to
+    );
+  }
+  /**
    * Written entries containing `query` (case ignored), newest first, at most
    * 200: the diary's search, grouped by year in the app.
    *
@@ -212,5 +227,5 @@ export function createDailyNotes({ store, save }) {
     }
     return removed;
   }
-  return { open, month, sameDay, search, prune };
+  return { open, month, sameDay, search, range, prune };
 }

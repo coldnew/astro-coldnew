@@ -1602,7 +1602,7 @@ export function CmsApp() {
   const [view, setView] = useState<
     'notes' | 'library' | 'chat' | 'tasks' | 'trash' | 'finance' | 'diary'
   >(DIARY_APP ? 'diary' : 'notes');
-  // 日記's search replaces its home (全部) until a day or another tab opens.
+  // 日記's search replaces its home (回顧) until a day or another tab opens.
   const [diarySearch, setDiarySearch] = useState(false);
   const [financeTab, setFinanceTab] = useState<FinanceTab>('overview');
   const [financeOverview, setFinanceOverview] = useState<Overview>();
@@ -7197,7 +7197,7 @@ export function CmsApp() {
                 : view === 'diary'
                   ? diarySearch
                     ? '搜尋'
-                    : '全部'
+                    : '回顧'
                   : view === 'library'
                     ? '頁面庫'
                     : view === 'tasks'

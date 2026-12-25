@@ -188,6 +188,22 @@ export function createDailyRoutes({
     },
     {
       method: 'GET',
+      path: '/api/cms/daily/range',
+      handler: async ({ res, url }) => {
+        const workspaceId = url.searchParams.get('workspace') ?? '';
+        await workspaces.require(workspaceId);
+        sendJson(res, 200, {
+          entries: await daily.range(
+            workspaceId,
+            url.searchParams.get('from') ?? '',
+            url.searchParams.get('to') ?? ''
+          ),
+        });
+        return;
+      },
+    },
+    {
+      method: 'GET',
       path: '/api/cms/daily/month',
       handler: async ({ res, url }) => {
         const workspaceId = url.searchParams.get('workspace') ?? '';

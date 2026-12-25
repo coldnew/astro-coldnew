@@ -282,6 +282,22 @@ test('daily same-day lists written days across years for the diary', async () =>
     (await f.raw('GET', '/api/workspace/daily/search?workspace=personal&q=+'))
       .entries
   ).toEqual([]);
+  expect(
+    (
+      await f.raw(
+        'GET',
+        '/api/workspace/daily/range?workspace=personal&from=2025-12-01&to=2025-12-31'
+      )
+    ).entries.map((entry: { day: string }) => entry.day)
+  ).toEqual(['2025-12-25', '2025-12-24']);
+  expect(
+    (
+      await f.call(
+        'GET',
+        '/api/cms/daily/range?workspace=personal&from=2025-12&to=2025-12-31'
+      )
+    ).status
+  ).toBe(400);
   const bad = await f.call(
     'GET',
     '/api/cms/daily/same-day?workspace=personal&date=1224'
