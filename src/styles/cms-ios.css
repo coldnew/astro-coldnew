@@ -264,6 +264,16 @@
   /* The tools menu rises from the bottom like an action sheet. */
   .cms-compact-note-panel { left: 8px !important; right: 8px; width: auto; max-width: none !important; }
   .cms-compact-note-actions[open] .cms-compact-note-panel { border: 0; border-radius: 14px; animation: ios-sheet-in .25s ease-out; }
+  /* As 帳本's entry sheet: full width on the bottom edge, rows with a grey icon tile like its account rows. */
+  .cms-topbar .cms-compact-note-actions[open] .cms-compact-note-panel {
+    top: auto !important; bottom: 0 !important; left: 0 !important; right: 0;
+    max-height: min(85dvh, 640px) !important; border-radius: 14px 14px 0 0 !important;
+    padding: 8px 16px calc(12px + env(safe-area-inset-bottom)) !important; box-shadow: none !important;
+  }
+  .cms-topbar .cms-compact-note-panel :is(button, a) { gap: 12px; min-height: 52px; padding: 0 4px; border-radius: 0; font-size: 16px; }
+  .cms-topbar .cms-compact-note-panel :is(button, a) + :is(button, a) { box-shadow: 0 -1px 0 var(--ios-separator); }
+  .cms-topbar .cms-compact-note-panel :is(button, a) > svg { flex: 0 0 auto; width: 32px; height: 32px; padding: 7px; border-radius: 8px; background: var(--ios-fill); color: var(--ios-label); }
+  .cms-topbar .cms-compact-note-panel :is(button, a).cms-menu-break { margin-top: 14px; box-shadow: none; }
   /* Dims the page under the sheet; a tap on it closes the sheet (outside pointerdown). Below the z-30 top bar that holds the sheet. */
   /* iOS WebKit leaves a sheet unpainted while a backdrop-filtered bar is on screen (PWA-SHEET01); the scrim covers the bars anyway. */
   .cms-shell:is(.sidebar-open, :has(.cms-compact-note-actions[open], .cms-page-settings:popover-open, dialog[open])) :is(.cms-topbar, .cms-tabbar) { -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -305,7 +315,7 @@
   .cms-topbar .cms-outline-toggle { display: none; }
   /* No headings, no 目錄: an empty sheet only says there is nothing to list. */
   .cms-shell:not(:has(.cms-outline-nav > button[data-level])) .cms-topbar .cms-compact-note-panel .cms-outline-menu { display: none !important; }
-  .cms-shell:not(:has(.cms-outline-nav > button[data-level])) .cms-compact-note-panel .cms-outline-menu + button { margin-top: 8px; }
+  .cms-shell:not(:has(.cms-outline-nav > button[data-level])) .cms-compact-note-panel .cms-outline-menu + button { margin-top: 14px; box-shadow: none; }
   .cms-excerpt-boundary .cms-source-delete { display: none; }
   .cms-compact-note-panel .cms-menu-break { margin-top: 8px; }
   .cms-topbar .cms-compact-note-actions { flex: 0 0 auto; }
