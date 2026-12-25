@@ -124,6 +124,10 @@ export function createDailyNotes({ store, save }) {
         path: page.path,
         id: page.id,
         markdown: page.markdown,
+        updatedAt:
+          typeof page.frontmatter.updatedAt === 'string'
+            ? page.frontmatter.updatedAt
+            : undefined,
       }))
       .sort((a, b) => b.day.localeCompare(a.day));
   }

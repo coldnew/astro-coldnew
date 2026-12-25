@@ -242,3 +242,9 @@
   font-size: 0.9375rem;
   cursor: pointer;
 }
+
+.diary-review-stats {
+  margin: 0.75rem 0 0;
+  color: var(--cms-text-muted);
+  font-size: 0.875rem;
+}

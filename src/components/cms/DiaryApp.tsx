@@ -23,6 +23,7 @@ export type DiaryEntry = {
   path: string;
   id: string;
   markdown: string;
+  updatedAt?: string;
 };
 
 const noon = (day: string) => {
@@ -470,6 +471,34 @@ const SCOPES: [ReviewScope, string][] = [
   ['all', '全部'],
 ];
 
+/**
+ * 回顧's one-line summary: days written, characters, and the hour most
+ * entries were last saved. No streaks or completion rates.
+ */
+export function reviewStats(entries: DiaryEntry[]) {
+  const chars = entries.reduce(
+    (sum, entry) => sum + diaryText(entry.markdown).replace(/\s/g, '').length,
+    0
+  );
+  const hours = new Map<number, number>();
+  for (const entry of entries) {
+    if (!entry.updatedAt) continue;
+    const hour = new Date(entry.updatedAt).getHours();
+    if (!Number.isNaN(hour)) hours.set(hour, (hours.get(hour) ?? 0) + 1);
+  }
+  const usual = [...hours].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0];
+  return [
+    `寫了 ${entries.length} 天`,
+    chars >= 10000 ? `${(chars / 10000).toFixed(1)} 萬字` : `${chars} 字`,
+    usual === undefined ? '' : `多在${hourLabel(usual)}寫`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+const hourLabel = (hour: number) =>
+  `${hour < 5 ? '凌晨' : hour < 12 ? '早上' : hour === 12 ? '中午' : hour < 18 ? '下午' : '晚上'} ${hour % 12 || 12} 點`;
+
 /** A written day before today to reread. */
 export function randomDay(days: string[], today: string, random = Math.random) {
   const pool = days.filter((day) => day < today);
@@ -557,16 +586,21 @@ function DiaryReview({
           這{label === '週' ? '一週' : `個${label}`}還沒有寫日記。
         </p>
       ) : (
-        entries?.map((entry) => (
-          <article key={entry.day} className="diary-past">
-            <h3>
-              <button type="button" onClick={() => onOpenDay(entry.day)}>
-                {diaryDateLine(entry.day).split(' · ')[0]}
-              </button>
-            </h3>
-            <DiaryEntryBody entry={entry} onOpenPage={onOpenPage} />
-          </article>
-        ))
+        <>
+          {entries && (
+            <p className="diary-review-stats">{reviewStats(entries)}</p>
+          )}
+          {entries?.map((entry) => (
+            <article key={entry.day} className="diary-past">
+              <h3>
+                <button type="button" onClick={() => onOpenDay(entry.day)}>
+                  {diaryDateLine(entry.day).split(' · ')[0]}
+                </button>
+              </h3>
+              <DiaryEntryBody entry={entry} onOpenPage={onOpenPage} />
+            </article>
+          ))}
+        </>
       )}
     </section>
   );

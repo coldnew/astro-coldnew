@@ -9,6 +9,7 @@ import {
   pastYears,
   randomDay,
   reviewRange,
+  reviewStats,
   searchSnippet,
 } from './DiaryApp';
 
@@ -130,4 +131,21 @@ test('隨機一天 picks a written day before today', () => {
   expect(randomDay(days, '2026-12-25', () => 0)).toBe('2025-03-01');
   expect(randomDay(days, '2026-12-25', () => 0.99)).toBe('2024-07-09');
   expect(randomDay(['2026-12-25'], '2026-12-25')).toBe('2026-12-25');
+});
+
+test('回顧 stats count days, characters and the usual hour, with no streaks', () => {
+  const at = (h: number) => new Date(2026, 11, 1, h, 5).toISOString();
+  const day = (markdown: string, h?: number) => ({
+    ...entry('2026-12-01'),
+    markdown,
+    updatedAt: h === undefined ? undefined : at(h),
+  });
+  expect(
+    reviewStats([
+      day('今天 很好', 22),
+      day('![](a.jpg)\n晚餐', 22),
+      day('早', 8),
+    ])
+  ).toBe('寫了 3 天 · 7 字 · 多在晚上 10 點寫');
+  expect(reviewStats([day('字'.repeat(12000))])).toBe('寫了 1 天 · 1.2 萬字');
 });
