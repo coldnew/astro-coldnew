@@ -263,5 +263,30 @@ export function createDailyNotes({ store, save }) {
     }
     return removed;
   }
-  return { open, month, sameDay, search, tags, range, prune };
+  /**
+   * Adds photos already in the day's folder to the end of that day, making
+   * the day if it has no entry yet. Retries once if the page changed meanwhile.
+   *
+   * @param {unknown} workspaceId
+   * @param {string} day
+   * @param {string[]} urls relative links into the day's folder
+   * @returns {Promise<StoredPage>}
+   */
+  async function addPhotos(workspaceId, day, urls, retry = true) {
+    const { page } = await open(workspaceId, day);
+    const photos = urls.map((url) => `![](${url})`).join('\n\n');
+    try {
+      return await save({
+        path: page.path,
+        revision: page.revision,
+        frontmatter: {},
+        markdown: `${page.markdown.trimEnd()}${page.markdown.trim() ? '\n\n' : ''}${photos}\n`,
+      });
+    } catch (error) {
+      if (retry && /** @type {{ status?: number }} */ (error)?.status === 409)
+        return addPhotos(workspaceId, day, urls, false);
+      throw error;
+    }
+  }
+  return { open, month, sameDay, search, tags, range, prune, addPhotos };
 }

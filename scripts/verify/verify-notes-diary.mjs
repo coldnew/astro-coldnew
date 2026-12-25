@@ -10,6 +10,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { chromium, firefox } from 'playwright';
+import sharp from 'sharp';
 import { withoutServiceWorker } from '../lib/firefox-no-service-worker.mjs';
 import { createNotesHarness } from '../lib/notes-harness.mjs';
 
@@ -124,6 +125,40 @@ try {
       );
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
+    // A photo taken on another day goes to that day once confirmed.
+    const takenOn = `${year - 2}-01-15`;
+    const dated = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: '#f80' },
+    })
+      .jpeg()
+      .withExif({ IFD2: { DateTimeOriginal: `${year - 2}:01:15 09:00:00` } })
+      .toBuffer();
+    page.once('dialog', (dialog) => {
+      assert.match(dialog.message(), /1\/15（1 張）/);
+      void dialog.accept();
+    });
+    const datedChooser = page.waitForEvent('filechooser');
+    await years.getByRole('button', { name: '加照片' }).click();
+    await (await datedChooser).setFiles({
+      name: 'taken.jpg',
+      mimeType: 'image/jpeg',
+      buffer: dated,
+    });
+    for (let i = 0; ; i++) {
+      const other = await readFile(
+        path.join(pages, ws, `${takenOn}.mdx`),
+        'utf8'
+      ).catch(() => '');
+      if (/!\[\]\([^)]*taken[^)]*\.jpg\)/.test(other)) break;
+      assert(i < 80, `the photo goes to the day it was taken: ${other}`);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    assert(
+      !(await readFile(path.join(pages, ws, `${today}.mdx`), 'utf8')).includes(
+        'taken'
+      ),
+      'a photo from another day stays out of today'
+    );
     await years
       .getByRole('button', { name: `${year - 1} 年`, exact: true })
       .click();
@@ -292,7 +327,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 日曆 opens a past date, empty past days cleaned up, 回顧 (story circles, weeks), written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片 (photos from other days go to that day), earlier years, filling a missing year, 日曆 opens a past date, empty past days cleaned up, 回顧 (story circles, weeks), written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px passed.`
     );
   }
 } catch (error) {

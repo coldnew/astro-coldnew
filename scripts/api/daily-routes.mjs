@@ -160,6 +160,34 @@ export function createDailyRoutes({
       },
     },
     {
+      // 日記: photos taken on another day, already uploaded into that day's folder.
+      method: 'POST',
+      path: '/api/cms/daily/photos',
+      handler: async ({ req, res }) => {
+        const payload = parseJsonObject(await getRequestBody(req));
+        await workspaces.require(payload.workspaceId);
+        const urls = payload.urls;
+        if (
+          !Array.isArray(urls) ||
+          !urls.length ||
+          !urls.every(
+            (url) =>
+              typeof url === 'string' &&
+              /^(?!\/)[^\\()\s<>"]+$/u.test(url) &&
+              !url.split('/').includes('..')
+          )
+        )
+          throw new ContentError('urls must be relative links', 400);
+        const page = await daily.addPhotos(
+          payload.workspaceId,
+          String(payload.day ?? ''),
+          urls
+        );
+        sendJson(res, 200, { post: detail(page) });
+        return;
+      },
+    },
+    {
       method: 'GET',
       path: '/api/cms/daily/same-day',
       handler: async ({ res, url }) => {

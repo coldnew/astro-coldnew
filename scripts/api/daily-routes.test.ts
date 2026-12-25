@@ -433,3 +433,42 @@ test('diary search combines #tags, words and years; tags lists them by use', asy
     { tag: '美食', days: 2 },
   ]);
 });
+
+test('POST daily/photos adds photos to the end of another day, making it', async () => {
+  const f = await setup();
+  const added = await f.post('/api/cms/daily/photos', {
+    workspaceId: 'personal',
+    day: '2026-12-20',
+    urls: ['./a.jpg', './b.jpg'],
+  });
+  expect(added.status).toBe(200);
+  expect(added.json.post.frontmatter.daily).toBe('2026-12-20');
+  expect(added.json.post.markdown).toBe('![](./a.jpg)\n\n![](./b.jpg)\n');
+  const again = await f.post('/api/cms/daily/photos', {
+    workspaceId: 'personal',
+    day: '2026-12-20',
+    urls: ['./c.jpg'],
+  });
+  expect(again.json.post.markdown).toBe(
+    '![](./a.jpg)\n\n![](./b.jpg)\n\n![](./c.jpg)\n'
+  );
+  expect(again.json.post.path).toBe(added.json.post.path);
+  for (const urls of [
+    [],
+    ['../x.jpg'],
+    ['a/../../x.jpg'],
+    ['/etc/x.jpg'],
+    ['./a.jpg) <script>'],
+    'a.jpg',
+  ])
+    expect(
+      (
+        await f.post('/api/cms/daily/photos', {
+          workspaceId: 'personal',
+          day: '2026-12-20',
+          urls,
+        })
+      ).status,
+      JSON.stringify(urls)
+    ).toBe(400);
+});

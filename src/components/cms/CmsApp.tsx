@@ -32,6 +32,7 @@ import {
   sidebarSections,
 } from '../../lib/note-preferences';
 import { summaryFreshness, summaryProvenance } from '../../lib/page-notes.mjs';
+import { photoTakenDay } from '../../lib/photo-date';
 import { templateAvailable, templateFeature } from '../../lib/template-scope';
 import { instantiateTemplate, templateTitle } from '../../lib/templates';
 import { trashedWith as groupedTrashPages } from '../../lib/trash-pages.mjs';
@@ -5742,10 +5743,14 @@ export function CmsApp() {
     }
   };
 
-  const uploadImage = async (file: File): Promise<UploadedImage> => {
+  const uploadImage = async (
+    file: File,
+    /** Another page's folder (a diary photo taken on another day). */
+    postPath = selectedPath
+  ): Promise<UploadedImage> => {
     // A video goes in as a slide too; the server converts it to mp4.
     if (isVideoFile(file)) return uploadFile(file);
-    if (!isServingOffline())
+    if (!isServingOffline() || postPath !== selectedPath)
       try {
         const data = await fileToBase64(file);
         const payload = await fetchJson<{ image: UploadedImage }>(
@@ -5754,7 +5759,7 @@ export function CmsApp() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              postPath: selectedPath,
+              postPath,
               slug: form.slug,
               title: form.title,
               workspaceId: form.workspaceId,
@@ -5767,7 +5772,12 @@ export function CmsApp() {
         return payload.image;
       } catch (error) {
         // The server answered: its error stands. Unreachable: keep it on this device.
-        if (error instanceof HttpError || !selectedPost?.id) throw error;
+        if (
+          error instanceof HttpError ||
+          !selectedPost?.id ||
+          postPath !== selectedPath
+        )
+          throw error;
       }
     // A note created offline gets its id when it first reaches the server.
     if (!selectedPost?.id)
@@ -6130,11 +6140,77 @@ export function CmsApp() {
     void handleImageFiles(files, blockId);
   };
 
+  /**
+   * 日記: photos taken on other days can go to those days instead (asked
+   * once). Returns the files that stay on this day.
+   */
+  const sortDiaryPhotos = async (day: string, files: File[]) => {
+    const today = dayString(new Date());
+    const others = new Map<string, File[]>();
+    for (const file of files) {
+      if (isVideoFile(file)) continue;
+      // shortcut: reads the first 1 MB, where iPhone JPEG/HEIC keep EXIF; read more if a camera puts it later.
+      const taken = photoTakenDay(
+        await file.slice(0, 1024 * 1024).arrayBuffer()
+      );
+      if (taken && taken !== day && taken <= today)
+        others.set(taken, [...(others.get(taken) ?? []), file]);
+    }
+    if (!others.size) return files;
+    const short = (other: string) =>
+      `${Number(other.slice(5, 7))}/${Number(other.slice(8))}`;
+    const list = [...others]
+      .map(([other, group]) => `${short(other)}（${group.length} 張）`)
+      .join('、');
+    if (
+      !window.confirm(
+        `有照片是其他天拍的：${list}。\n要放到拍攝的那天嗎？按「取消」就全部放在 ${short(day)}。`
+      )
+    )
+      return files;
+    const moved = new Set<File>();
+    try {
+      for (const [other, group] of others) {
+        const { post } = await fetchJson<{ post: { path: string } }>(
+          '/api/workspace/daily',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ workspaceId: form.workspaceId, day: other }),
+          }
+        );
+        const urls: string[] = [];
+        for (const file of group)
+          urls.push((await uploadImage(file, post.path)).url);
+        await fetchJson('/api/workspace/daily/photos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            workspaceId: form.workspaceId,
+            day: other,
+            urls,
+          }),
+        });
+        for (const file of group) moved.add(file);
+      }
+      setStatus(`已把照片放到 ${[...others.keys()].map(short).join('、')}`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+    refreshPages();
+    return files.filter((file) => !moved.has(file));
+  };
+
   const handleImageInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     // The picker also takes videos (handleImageFiles keeps both).
     const images = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = '';
-    handleImageFiles(images);
+    const day = selectedPost?.frontmatter?.daily;
+    if (DIARY_APP && typeof day === 'string')
+      void sortDiaryPhotos(day, images).then((rest) => {
+        if (rest.length) handleImageFiles(rest);
+      });
+    else handleImageFiles(images);
   };
 
   useEffect(() => {
