@@ -204,6 +204,9 @@ export function memoryDraftStore(): DraftStore {
   };
 }
 
+/** Below retainDraftBeforeSave's 5 s, so a hung store falls back in time. */
+export const DRAFT_STORE_TIMEOUT_MS = 3000;
+
 /** IndexedDB store; falls back to memory when the browser refuses storage. */
 export function browserDraftStore(): DraftStore {
   if (typeof indexedDB === 'undefined') return memoryDraftStore();
@@ -218,7 +221,7 @@ export function browserDraftStore(): DraftStore {
     });
     return opened;
   };
-  const run = async <T>(
+  const transact = async <T>(
     mode: IDBTransactionMode,
     action: (store: IDBObjectStore) => IDBRequest<T>
   ) => {
@@ -230,6 +233,28 @@ export function browserDraftStore(): DraftStore {
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);
     });
+  };
+  // iOS home-screen apps can wake with a dead IndexedDB connection whose
+  // requests never settle; give up after a while and reopen next time, so the
+  // memory fallback takes over instead of blocking saves.
+  const run = async <T>(
+    mode: IDBTransactionMode,
+    action: (store: IDBObjectStore) => IDBRequest<T>
+  ) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        transact(mode, action),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            opened = undefined;
+            reject(new Error('IndexedDB did not respond'));
+          }, DRAFT_STORE_TIMEOUT_MS);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   };
   const fallback = memoryDraftStore();
   let persistent = true;

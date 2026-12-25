@@ -3951,3 +3951,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] PHONE-SETTINGS03 設定頁按住拖曳會選取文字：iPhone 上在設定頁按住滑動，會選到標題（藍色把手）並跳出放大鏡，像網頁不像 App。手機設定 dialog 改 `user-select: none`、`-webkit-touch-callout: none`、`overscroll-behavior: none`，輸入框、textarea、pre／code 與錯誤紀錄明細仍可選取複製；分頁列 `overscroll-behavior-x: contain`。驗證：Carryseed iPhone 暫存工作區按住拖曳不再選取、無放大鏡。Tag 決定：patch。
 
 - [x] VPN-TS01 改用 Tailscale：`NOTES_ALLOW_FROM` 從 ZeroTier `10.147.20.0/24` 換成 Tailscale `100.64.0.0/10`，文件與 AGENTS.md 改用 `100.126.116.103`，離線提示改說 VPN。驗證：allow list 接受 100.126.116.103、拒絕 10.147.20.5；重啟後 loopback 200/200/200，Tailscale 401/401（登入頁）。待辦：`coldnew.duckdns.org` 仍指向 10.147.20.143，需使用者以 DuckDNS token 更新。Release decision: patch（只改提示文字與設定）。
+
+- [x] SAVE-IDB01 iPhone 儲存卡在「本機草稿保存逾時」：iOS 主畫面 App 回到前景時 IndexedDB 連線可能失效、請求永不回應，草稿寫入卡住超過 5 秒，儲存因 retainDraftBeforeSave 逾時而不送出。browserDraftStore 的交易改為 3 秒逾時，逾時即丟棄連線（下次重開）並改用記憶體暫存，儲存照常送出。測試：note-drafts-hang.test.ts（假的永不回應 indexedDB）。日記瀏覽器檢查通過。注意：createIfAbsent/remove/replace 仍直接用連線，未加逾時。Release decision: patch（修正儲存失敗）。
