@@ -7,6 +7,30 @@ import { ContentError } from './content-errors.mjs';
 
 const ROOT_TITLE = '每日筆記';
 
+/** @param {StoredPage[]} pages */
+const dailyTemplate = (pages) =>
+  pages.find(
+    (page) =>
+      page.frontmatter.template === true &&
+      page.frontmatter.dailyTemplate === true
+  );
+
+/**
+ * A new day's text: the daily template filled in for that date, or nothing.
+ * Noon keeps the weekday right whatever the server's time zone.
+ *
+ * @param {StoredPage | undefined} template
+ * @param {string} day
+ */
+function blankDay(template, day) {
+  if (!template) return '';
+  const [y, m, d] = day.split('-').map(Number);
+  return instantiateTemplate(
+    template.markdown,
+    new Date(y, m - 1, d, 12)
+  ).trim();
+}
+
 /**
  * Daily notes are ordinary pages titled by their day, with frontmatter
  * `daily: YYYY-MM-DD`, under one 「每日筆記」 page per workspace (marked
@@ -36,14 +60,20 @@ export function createDailyNotes({ store, save }) {
   /**
    * @param {unknown} workspaceId
    * @param {string} day
-   * @returns {Promise<{ page: StoredPage, created: boolean }>}
+   * @returns {Promise<{ page: StoredPage, created: boolean, blank: boolean }>}
    */
   async function create(workspaceId, day) {
     const pages = (await store.list()).filter(
       (page) => !page.deletedAt && page.workspaceId === workspaceId
     );
+    const template = dailyTemplate(pages);
     const existing = pages.find((page) => page.frontmatter.daily === day);
-    if (existing) return { page: existing, created: false };
+    if (existing)
+      return {
+        page: existing,
+        created: false,
+        blank: ['', blankDay(template, day)].includes(existing.markdown.trim()),
+      };
     /** @type {StoredPage | undefined} */
     let root = pages.find((page) => page.frontmatter.dailyRoot === true);
     if (!root)
@@ -56,16 +86,7 @@ export function createDailyNotes({ store, save }) {
         },
         markdown: '',
       });
-    const template = pages.find(
-      (page) =>
-        page.frontmatter.template === true &&
-        page.frontmatter.dailyTemplate === true
-    );
-    // Noon keeps the weekday right whatever the server's time zone.
-    const [y, m, d] = day.split('-').map(Number);
-    const markdown = template
-      ? instantiateTemplate(template.markdown, new Date(y, m - 1, d, 12))
-      : '';
+    const markdown = blankDay(template, day);
     const page = await save({
       frontmatter: {
         title: day,
@@ -78,7 +99,7 @@ export function createDailyNotes({ store, save }) {
       },
       markdown,
     });
-    return { page, created: true };
+    return { page, created: true, blank: true };
   }
   /**
    * Days with a daily note in a month (`2026-11`).
@@ -229,11 +250,7 @@ export function createDailyNotes({ store, save }) {
     const pages = (await store.list()).filter(
       (page) => !page.deletedAt && page.workspaceId === workspaceId
     );
-    const template = pages.find(
-      (page) =>
-        page.frontmatter.template === true &&
-        page.frontmatter.dailyTemplate === true
-    );
+    const template = dailyTemplate(pages);
     const parents = new Set(pages.map((page) => page.frontmatter.parentId));
     /** @type {string[]} */
     const removed = [];
@@ -242,14 +259,7 @@ export function createDailyNotes({ store, save }) {
       if (typeof day !== 'string' || day >= today || day === keep) continue;
       if (parents.has(page.id)) continue;
       const body = page.markdown.trim();
-      const [y, m, d] = day.split('-').map(Number);
-      const blank = template
-        ? instantiateTemplate(
-            template.markdown,
-            new Date(y, m - 1, d, 12)
-          ).trim()
-        : '';
-      if (body !== '' && body !== blank) continue;
+      if (body !== '' && body !== blankDay(template, day)) continue;
       try {
         const trashed = await store.trash({
           path: page.path,

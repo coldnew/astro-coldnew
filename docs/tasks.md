@@ -3908,3 +3908,9 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - 驗證：diary-app 單元測試（`diaryPeriods`）、verify-notes-diary、verify-notes-mobile-topbar（Chromium）、Carryseed iPhone 暫存工作區。test:fast 1785 通過。
 - Tag 決策：minor（使用者可見的版面變更）。
 - 2026-12-25 修正：使用者覺得回顧首頁原本的照片卡片比較好。拿掉總覽卡、恢復週卡片（照片格子），保留週／月／年切換（月、年也用照片卡片），隨機一天回到標題旁。精選與日曆的清單列保留。
+
+## DIARY-BLANK01 只有範本的日子直接可寫（2026-12-25）
+
+- [x] `POST /api/cms/daily` 回傳 `blank`（內容是空的或只有填好日期的每日範本）；日記用 openDaily 開啟時 `blank` 就直接進入編輯。範本比對抽成 `blankDay()`，prune 共用。
+- 驗證：daily-routes 測試（新建 blank、有內容後不是 blank）、verify-notes-diary（Chromium）、Carryseed 暫存工作區加每日範本後重開 12/18 直接可寫。
+- Tag 決策：patch（修正）。

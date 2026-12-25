@@ -143,11 +143,15 @@ export function createDailyRoutes({
       handler: async ({ req, res }) => {
         const payload = parseJsonObject(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
-        const { page, created } = await daily.open(
+        const { page, created, blank } = await daily.open(
           payload.workspaceId,
           String(payload.day ?? '')
         );
-        sendJson(res, created ? 201 : 200, { post: detail(page), created });
+        sendJson(res, created ? 201 : 200, {
+          post: detail(page),
+          created,
+          blank,
+        });
         // After the reply: tidy past days left empty, never the one opened.
         void daily
           .prune(

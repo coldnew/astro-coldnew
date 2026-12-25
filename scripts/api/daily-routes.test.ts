@@ -105,8 +105,10 @@ test('POST daily answers 201 when it creates the day and 200 when it exists', as
   expect(created.status).toBe(201);
   expect(created.headers['content-type']).toBe(JSON_TYPE);
   const first = JSON.parse(created.body);
-  expect(Object.keys(first)).toEqual(['post', 'created']);
+  expect(Object.keys(first)).toEqual(['post', 'created', 'blank']);
   expect(first.created).toBe(true);
+  // Nothing written yet, so the diary opens it for writing.
+  expect(first.blank).toBe(true);
   expect(Object.keys(first.post).sort()).toMatchInlineSnapshot(`
     [
       "frontmatter",
@@ -132,6 +134,21 @@ test('POST daily answers 201 when it creates the day and 200 when it exists', as
     created: false,
     post: { id: first.post.id, previewUrl: first.post.previewUrl },
   });
+  await f.call(
+    'POST',
+    '/api/cms/daily/photos',
+    JSON.stringify({
+      workspaceId: 'personal',
+      day: '2026-11-09',
+      urls: ['./a.jpg'],
+    })
+  );
+  const written = await f.call(
+    'POST',
+    '/api/cms/daily',
+    JSON.stringify({ workspaceId: 'personal', day: '2026-11-09' })
+  );
+  expect(JSON.parse(written.body).blank).toBe(false);
   const month = await f.call(
     'GET',
     '/api/cms/daily/month?workspace=personal&month=2026-11'

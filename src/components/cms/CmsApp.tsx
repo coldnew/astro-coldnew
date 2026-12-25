@@ -2007,8 +2007,7 @@ export function CmsApp() {
       visualInvalid.current = false;
       setSyntaxError('');
       setMarkdown(post.markdown);
-      // shortcut: a day holding only the daily template counts as written and
-      // opens for reading; compare with the template if that gets in the way.
+      // openDaily also opens a day holding only the daily template for writing.
       if (!options.refresh)
         setDiaryEditing(post.markdown.trim() === '' ? post.path : undefined);
       setPreviewUrl(post.previewUrl);
@@ -4533,16 +4532,18 @@ export function CmsApp() {
     )
       return;
     try {
-      const { post } = await fetchJson<{ post: PostSummary }>(
-        '/api/workspace/daily',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ workspaceId, day }),
-        }
-      );
+      const { post, blank } = await fetchJson<{
+        post: PostSummary;
+        blank?: boolean;
+      }>('/api/workspace/daily', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workspaceId, day }),
+      });
       await loadPosts();
       await selectPost(post.path, { confirmed: true, history });
+      // A day holding only the daily template has nothing to read yet.
+      if (blank) setDiaryEditing(post.path);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
