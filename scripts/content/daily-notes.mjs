@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { ContentStore, NotePayload, StoredPage } from './note-types' */
 import { isValidDay } from '../../src/lib/date-mention.ts';
+import { diaryTags } from '../../src/lib/diary-tags.ts';
 import { instantiateTemplate } from '../../src/lib/templates.ts';
 import { ContentError } from './content-errors.mjs';
 
@@ -154,19 +155,46 @@ export function createDailyNotes({ store, save }) {
    * @param {unknown} query
    */
   async function search(workspaceId, query) {
-    const needle = String(query ?? '')
+    const tokens = String(query ?? '')
       .trim()
-      .toLowerCase();
-    if (!needle) return [];
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!tokens.length) return [];
     return (await written(workspaceId))
-      .filter((entry) =>
+      .filter((entry) => {
         // Words only: not a photo's file name or alt text.
-        entry.markdown
+        const text = entry.markdown
           .replace(/<NoteImage\b[^>]*>|!\[[^\]]*\]\([^)]*\)/g, '')
-          .toLowerCase()
-          .includes(needle)
-      )
+          .toLowerCase();
+        const tags = diaryTags(text);
+        // Every token must match: `#旅行` a tag, `2024` the year or the
+        // words, anything else the words (`#旅行 京都 2024`).
+        return tokens.every((token) =>
+          token.startsWith('#') && token.length > 1
+            ? tags.includes(token.slice(1))
+            : /^\d{4}$/.test(token)
+              ? entry.day.startsWith(`${token}-`) || text.includes(token)
+              : text.includes(token)
+        );
+      })
       .slice(0, 200);
+  }
+  /**
+   * Every `#tag` written in this workspace's diary with the number of days
+   * it appears on, most used first.
+   *
+   * @param {unknown} workspaceId
+   */
+  async function tags(workspaceId) {
+    /** @type {Map<string, number>} */
+    const counts = new Map();
+    for (const entry of await written(workspaceId))
+      for (const tag of new Set(diaryTags(entry.markdown)))
+        counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    return [...counts]
+      .map(([tag, days]) => ({ tag, days }))
+      .sort((a, b) => b.days - a.days || a.tag.localeCompare(b.tag));
   }
   /**
    * The same date (`12-24`) in every year written, newest first: the diary's
@@ -231,5 +259,5 @@ export function createDailyNotes({ store, save }) {
     }
     return removed;
   }
-  return { open, month, sameDay, search, range, prune };
+  return { open, month, sameDay, search, tags, range, prune };
 }

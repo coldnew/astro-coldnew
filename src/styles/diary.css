@@ -269,3 +269,20 @@
 .diary-timed p {
   margin-block: 0;
 }
+
+.diary-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.diary-tags button {
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--cms-border);
+  border-radius: 999px;
+  background: none;
+  color: var(--cms-accent);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}

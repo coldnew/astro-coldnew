@@ -401,3 +401,35 @@ test('POST inbox/file stores a photo or file and adds it to the inbox', async ()
     ),
   }).toEqual({ heic: 415, exe: 415, empty: 400, 'unknown workspace': 404 });
 });
+
+test('diary search combines #tags, words and years; tags lists them by use', async () => {
+  const f = await setup();
+  const write = (day: string, markdown: string) =>
+    f.raw('POST', '/api/workspace/page', {
+      frontmatter: { title: day, workspaceId: 'personal', daily: day },
+      markdown,
+    });
+  await write('2024-04-02', '#旅行 京都的櫻花。\n');
+  await write('2025-04-03', '#旅行 #美食 京都拉麵。\n');
+  await write('2025-06-01', '在家煮 #美食。說到旅行。\n');
+  const days = async (q: string) =>
+    (
+      await f.raw(
+        'GET',
+        `/api/workspace/daily/search?workspace=personal&q=${encodeURIComponent(q)}`
+      )
+    ).entries.map((entry: { day: string }) => entry.day);
+  expect(await days('#旅行')).toEqual(['2025-04-03', '2024-04-02']);
+  expect(await days('#旅行 京都 2024')).toEqual(['2024-04-02']);
+  expect(await days('旅行')).toEqual([
+    '2025-06-01',
+    '2025-04-03',
+    '2024-04-02',
+  ]);
+  expect(
+    (await f.raw('GET', '/api/workspace/daily/tags?workspace=personal')).tags
+  ).toEqual([
+    { tag: '旅行', days: 2 },
+    { tag: '美食', days: 2 },
+  ]);
+});

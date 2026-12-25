@@ -74,6 +74,7 @@ import { createConflictActions } from './conflict-actions';
 import { handleContainerKeys } from './container-keys';
 import { DatabaseHost, DatabaseView, RowProperties } from './DatabaseView';
 import {
+  DIARY_TAG_EVENT,
   DiaryHome,
   DiaryReader,
   DiarySearch,
@@ -1606,6 +1607,7 @@ export function CmsApp() {
   >(DIARY_APP ? 'diary' : 'notes');
   // 日記's search replaces its home (回顧) until a day or another tab opens.
   const [diarySearch, setDiarySearch] = useState(false);
+  const [diarySearchQuery, setDiarySearchQuery] = useState('');
   const [financeTab, setFinanceTab] = useState<FinanceTab>('overview');
   const [financeOverview, setFinanceOverview] = useState<Overview>();
   const [financeAccount, setFinanceAccount] = useState<{
@@ -6367,6 +6369,19 @@ export function CmsApp() {
       ? [page.frontmatter.daily]
       : []
   );
+  // A tag tapped in the diary opens 搜尋 for it.
+  const searchDiaryTag = useRef<(tag: string) => void>(() => {});
+  searchDiaryTag.current = (tag) => {
+    setDiarySearchQuery(`#${tag}`);
+    setDiarySearch(true);
+    if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
+  };
+  useEffect(() => {
+    const listener = (event: Event) =>
+      searchDiaryTag.current((event as CustomEvent<string>).detail);
+    window.addEventListener(DIARY_TAG_EVENT, listener);
+    return () => window.removeEventListener(DIARY_TAG_EVENT, listener);
+  }, []);
   // 日記's three places, shared by its phone tab bar and wide-screen sidebar.
   const diaryNav = {
     tab: (view === 'diary' && !selectedPath
@@ -6383,6 +6398,7 @@ export function CmsApp() {
       switchWorkspace(workspaceId);
     },
     onSearch: () => {
+      setDiarySearchQuery('');
       setDiarySearch(true);
       if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
     },
@@ -7877,6 +7893,8 @@ export function CmsApp() {
           !selectedPath &&
           (diarySearch ? (
             <DiarySearch
+              key={diarySearchQuery}
+              initialQuery={diarySearchQuery}
               workspaceId={workspaceId}
               onOpenDay={(day) => {
                 setDiarySearch(false);

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { dayString, isValidDay } from '../../lib/date-mention';
+import { linkDiaryTags } from '../../lib/diary-tags';
 import { isVideoSrc } from '../../lib/image-files';
 import { ChatMarkdown } from './ChatMarkdown';
 import { noteImageUrl } from './page-context';
@@ -272,6 +273,9 @@ export function DiaryReader({
   );
 }
 
+/** Fired with a tag (`旅行`) when one is tapped in the diary. */
+export const DIARY_TAG_EVENT = 'diary-tag';
+
 /**
  * Paragraphs that start with a time (`07:40 …`) as rows with the time in
  * its own column; other paragraphs stay together as Markdown.
@@ -294,12 +298,19 @@ export function timedBlocks(text: string) {
 
 function DiaryText({
   text,
-  onOpenPage,
+  onOpenPage: openPage,
 }: {
   text: string;
   onOpenPage: (id: string) => void;
 }) {
-  return timedBlocks(text).map((block, index) =>
+  // A tag link searches the diary for it (CmsApp listens).
+  const onOpenPage = (id: string) =>
+    id.startsWith('#tag:')
+      ? window.dispatchEvent(
+          new CustomEvent(DIARY_TAG_EVENT, { detail: id.slice(5) })
+        )
+      : openPage(id);
+  return timedBlocks(linkDiaryTags(text)).map((block, index) =>
     block.time ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: blocks never reorder.
       <div key={index} className="diary-timed">
@@ -668,11 +679,26 @@ function DiaryReview({
 export function DiarySearch({
   workspaceId,
   onOpenDay,
+  initialQuery = '',
 }: {
   workspaceId: string;
   onOpenDay: (day: string) => void;
+  /** A tapped tag (`#旅行`). */
+  initialQuery?: string;
 }) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
+  const [tags, setTags] = useState<{ tag: string; days: number }[]>([]);
+  useEffect(() => {
+    let live = true;
+    fetchJson<{ tags: { tag: string; days: number }[] }>(
+      `/api/workspace/daily/tags?workspace=${encodeURIComponent(workspaceId)}`
+    )
+      .then((data) => live && setTags(data.tags))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [workspaceId]);
   const [found, setFound] = useState<{ query: string; entries: DiaryEntry[] }>({
     query: '',
     entries: [],
@@ -697,6 +723,12 @@ export function DiarySearch({
   }, [workspaceId, query]);
   const words = query.trim();
   const entries = words && found.query === words ? found.entries : [];
+  // The snippet centres on the first word or tag, not a year.
+  const snippetWord =
+    words
+      .split(/\s+/)
+      .find((token) => !/^\d{4}$/.test(token))
+      ?.replace(/^#/, '') ?? words;
   const years = new Map<string, DiaryEntry[]>();
   for (const entry of entries) {
     const year = entry.day.slice(0, 4);
@@ -707,10 +739,26 @@ export function DiarySearch({
       <input
         type="search"
         aria-label="搜尋日記"
-        placeholder="搜尋每一年的日記"
+        placeholder="搜尋，例如 #旅行 京都 2024"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
+      {!words && tags.length > 0 && (
+        <section aria-labelledby="diary-tags">
+          <h2 id="diary-tags">標籤</h2>
+          <div className="diary-tags">
+            {tags.map(({ tag, days }) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => setQuery(`#${tag}`)}
+              >
+                #{tag} <span className="diary-muted">{days}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       {words && found.query === words && entries.length === 0 && (
         <p className="diary-muted">沒有日記寫到「{words}」。</p>
       )}
@@ -727,7 +775,12 @@ export function DiarySearch({
                     {Number(entry.day.slice(5, 7))} 月{' '}
                     {Number(entry.day.slice(8))} 日
                   </strong>
-                  <span>{searchSnippet(diaryText(entry.markdown), words)}</span>
+                  <span>
+                    {searchSnippet(
+                      diaryText(entry.markdown).replace(/\*\*|__/g, ''),
+                      snippetWord
+                    )}
+                  </span>
                 </button>
               </li>
             ))}
