@@ -286,3 +286,34 @@ test.skipIf(
   },
   120_000
 );
+
+test('failed requests and app errors are kept in the error log', async () => {
+  const { origin } = await setup();
+  const log = `${origin}/api/workspace/error-log`;
+  const rejected = await fetch(
+    `${origin}/api/workspace/upload/file?postPath=note.mdx&name=a.exe`,
+    { method: 'POST', body: 'x' }
+  );
+  expect(rejected.status).toBe(415);
+  // A missing page is a routine answer, not a failure.
+  await fetch(`${origin}/api/workspace/page?id=missing`);
+  await fetch(log, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: 'boom', stack: 'at x', page: '/diary' }),
+  });
+  const { entries } = await (await fetch(log)).json();
+  expect(entries.map((e: { message: string }) => e.message)).toEqual([
+    'boom',
+    expect.stringContaining('.exe'),
+  ]);
+  expect(entries[0]).toMatchObject({ source: 'client', page: '/diary' });
+  expect(entries[1]).toMatchObject({
+    source: 'server',
+    status: 415,
+    method: 'POST',
+    path: '/api/cms/upload/file',
+  });
+  await fetch(log, { method: 'DELETE' });
+  expect((await (await fetch(log)).json()).entries).toEqual([]);
+});

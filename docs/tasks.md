@@ -3873,3 +3873,11 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] DIARY10 日記照片全螢幕：閱讀畫面、那年今日與回顧的照片改為按鈕，點擊以 `<dialog>` 開啟黑底全螢幕檢視（scroll-snap 左右滑、✕／Esc 關閉）。縮圖樣式改以 `> .diary-photo-button` 限定，避免套到檢視器內的大圖。驗證：`verify-notes-diary`（點擊放大、檢視器顯示、✕ 關閉）Chromium 通過；Carryseed iPhone 上 12/24 點照片開啟全螢幕、左滑到下一張、✕ 回到原處；test:fast 1762、lint、tsc 通過。Tag 決策：minor（新的使用者可見功能）。
 
 - [x] MEDIA01 輪播與日記支援影片：上傳 `.mov`/`.m4v`/超過 10 MB 的 `.mp4` 時，`scripts/content/video-transcode.mjs` 先串流到暫存檔，再以 ffmpeg（macOS 用 h264_videotoolbox，失敗退回 libx264）轉成最長邊 1920、yuv420p、AAC、faststart 的 mp4；沒有 ffmpeg 時保留原檔。影片沿用 `<NoteImage src="….mp4">`（MDX 一律寫成 NoteImage，不寫 `![]()`），NoteImage、編輯器 ImageBlock、日記閱讀畫面與全螢幕檢視遇到影片改用 `<video controls playsInline>`，`#t=0.1` 讓 iOS 顯示第一格。輪播、加照片與圖片選擇器接受 `video/*`。驗證：video-transcode 與 attachment-api 單元測試（直式 .mov 轉成 1080×1920 h264、上傳 .MOV 存為 .mp4）、image-model（影片寫成 NoteImage）、diary-app；`verify-notes-carousel`（照片＋.mov 成為並排輪播、存成 mp4、可載入）、`verify-notes-diary`、`verify-notes-mobile-topbar` Chromium 通過；Carryseed iPhone 上用獨立測試工作區確認影片在日記的照片列顯示第一格與 ▶、點擊全螢幕播放有聲音；test:fast 1768、lint、tsc 通過。Tag 決策：minor（新的使用者可見功能）。
+
+## LOG01 錯誤紀錄（2026-12-25）
+
+- [x] 伺服器：`scripts/content/error-log.mjs` 保存失敗請求（401/403/404/409 不算），JSONL 最多 500 筆，存在 `workspace/logs/errors.jsonl`（工作區 Git 忽略）。`GET/POST/DELETE /api/cms/error-log`。
+- [x] App：`error-report.ts` 把 `error` 與 `unhandledrejection` 送到伺服器（同訊息只送一次、每次開啟最多 20 筆），iPhone 沒有主控台也看得到。
+- [x] 設定 › 伺服器 › 錯誤紀錄：新到舊，點開看請求、頁面、裝置與堆疊；重新整理、清除。
+- [x] 驗證：`error-log.test.ts`、attachment-api 路由測試、`verify:error-log`（Chromium）、Carryseed iPhone 開啟設定頁。test:fast 1770 通過。
+- Tag 決策：minor（新增使用者可見的設定頁）。

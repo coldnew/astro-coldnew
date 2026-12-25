@@ -3,6 +3,7 @@ import type { NotePreferences } from '../../lib/note-preferences';
 import { type AiPublicSettings, describeAiStatus } from './ai-status';
 import { CardCacheSettings } from './CardCacheSettings';
 import { DeploySettings } from './DeploySettings';
+import { ErrorLogSettings } from './ErrorLogSettings';
 import {
   INLINE_AI_SPACE_EVENT,
   readSpaceTrigger,
@@ -164,6 +165,7 @@ export type SettingsPage =
   | 'market'
   | 'password'
   | 'deploy'
+  | 'errors'
   | 'pwa'
   | 'about';
 
@@ -176,6 +178,7 @@ const PAGE_TITLES: Record<SettingsPage, string> = {
   market: '行情',
   password: '密碼',
   deploy: 'Blog 部署',
+  errors: '錯誤紀錄',
   pwa: '主畫面 App',
   about: '關於',
 };
@@ -316,7 +319,14 @@ export function ServerSettings({
               ],
               [
                 '伺服器',
-                ['ai', 'cards', 'market', 'password', 'deploy'] as const,
+                [
+                  'ai',
+                  'cards',
+                  'market',
+                  'password',
+                  'deploy',
+                  'errors',
+                ] as const,
               ],
               ['此裝置', ['pwa'] as const],
               ['筆記 App', ['about'] as const],
@@ -396,6 +406,8 @@ export function ServerSettings({
             <PasswordSettings />
           ) : page === 'deploy' ? (
             <DeploySettings />
+          ) : page === 'errors' ? (
+            <ErrorLogSettings />
           ) : (
             <>
               <p>

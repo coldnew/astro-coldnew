@@ -63,6 +63,7 @@ import { createDailyNotes } from '../content/daily-notes.mjs';
 import { createDatabases } from '../content/databases.mjs';
 import { createDiagramStore } from '../content/diagram-store.mjs';
 import { createDiagramTools } from '../content/diagram-tools.mjs';
+import { createErrorLog } from '../content/error-log.mjs';
 import { createGitNoteRestore } from '../content/git-note-restore.mjs';
 import { heifToJpeg } from '../content/heif-image.mjs';
 import { createInbox } from '../content/inbox.mjs';
@@ -131,6 +132,10 @@ export function createWorkspaceApi({
   serverVersion,
 } = {}) {
   const BLOG_DIR = path.resolve(root);
+  // Beside pages/, outside the versioned files (workspace/.gitignore).
+  const errorLog = createErrorLog(
+    path.join(path.dirname(BLOG_DIR), 'logs', 'errors.jsonl')
+  );
   /** @type {RouteServices['withSource']} */
   const withSource = (operation) => withWorkspaceSource(BLOG_DIR, operation);
   const git = createWorkspaceGit({
@@ -1370,6 +1375,44 @@ export function createWorkspaceApi({
   // opted-in client's key events go to this server's log.
   const keyTraceRoutes = [
     {
+      method: 'GET',
+      path: '/api/cms/error-log',
+      /** @param {{ res: import('node:http').ServerResponse }} context */
+      handler: async ({ res }) => {
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(res, 200, { entries: errorLog.list() });
+      },
+    },
+    {
+      method: 'DELETE',
+      path: '/api/cms/error-log',
+      /** @param {{ res: import('node:http').ServerResponse }} context */
+      handler: async ({ res }) => {
+        errorLog.clear();
+        sendJson(res, 200, { entries: [] });
+      },
+    },
+    {
+      // Errors in the app itself (also on iPhone, where there is no console).
+      method: 'POST',
+      path: '/api/cms/error-log',
+      /** @param {{ req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse }} context */
+      handler: async ({ req, res }) => {
+        const body = parseJsonObject(
+          String(await getRequestBody(req)).slice(0, 20_000),
+          { empty: '{}' }
+        );
+        errorLog.add({
+          source: 'client',
+          message: body.message,
+          stack: body.stack,
+          page: body.page,
+          agent: req.headers['user-agent'],
+        });
+        sendJson(res, 200, { ok: true });
+      },
+    },
+    {
       method: 'POST',
       path: '/api/cms/key-trace',
       /** @param {{ req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse }} context */
@@ -1477,6 +1520,18 @@ export function createWorkspaceApi({
       }
     } catch (error) {
       const { status, body } = errorResponse(error);
+      // Routine answers (login, missing page, save conflict) are not failures.
+      if (![401, 403, 404, 409].includes(status)) {
+        errorLog.add({
+          source: 'server',
+          status,
+          method: req.method,
+          path: url.pathname,
+          message: body.error,
+          stack: status >= 500 ? /** @type {any} */ (error)?.stack : undefined,
+        });
+        if (status >= 500) console.error(error);
+      }
       sendJson(res, status, body);
       return;
     }

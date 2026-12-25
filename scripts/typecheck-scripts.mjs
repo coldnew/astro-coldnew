@@ -77,6 +77,7 @@ export const COVERED = [
   'scripts/content/databases.mjs',
   'scripts/content/diagram-store.mjs',
   'scripts/content/diagram-tools.mjs',
+  'scripts/content/error-log.mjs',
   'scripts/content/file-operation-receipts.mjs',
   'scripts/finance/finance-api.mjs',
   'scripts/finance/finance-currencies.mjs',

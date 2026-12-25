@@ -23,6 +23,7 @@ import '../../styles/x-post.css';
 import { AppLauncher } from './AppLauncher';
 import { CmsApp } from './CmsApp';
 import { initializeDraftSession } from './draft-session';
+import { reportError } from './error-report';
 import { startKeyTrace } from './key-trace';
 import { NotesPwaStatus } from './NotesPwaStatus';
 import { LAUNCHER } from './notes-history';
@@ -44,6 +45,7 @@ window.addEventListener('error', (event) => {
     root.style.padding = '12px';
   }
   console.error('global error', event.error || event.message);
+  reportError(event.error ?? event.message);
 });
 window.addEventListener('unhandledrejection', (event) => {
   if (root?.classList.contains('cms-boot')) {
@@ -62,6 +64,7 @@ window.addEventListener('unhandledrejection', (event) => {
     root.style.padding = '12px';
   }
   console.error('unhandled rejection', event.reason);
+  reportError(event.reason);
 });
 const standalone =
   matchMedia('(display-mode: standalone)').matches ||
