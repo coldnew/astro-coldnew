@@ -549,12 +549,143 @@ export function DiaryYears({
   );
 }
 
-/** 日記's home: 補寫, 那年今日 (today's date in earlier years), then 回顧. */
+/** The Monday that starts `day`'s week. */
+export function weekStart(day: string) {
+  const date = noon(day);
+  date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  return dayString(date);
+}
+
+export type DiaryWeek = { from: string; to: string; entries: DiaryEntry[] };
+
+/** Written days as weeks (Monday to Sunday), newest week first, days in order. */
+export function diaryWeeks(entries: DiaryEntry[]): DiaryWeek[] {
+  const weeks = new Map<string, DiaryEntry[]>();
+  for (const entry of entries) {
+    const from = weekStart(entry.day);
+    weeks.set(from, [...(weeks.get(from) ?? []), entry]);
+  }
+  return [...weeks]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([from, days]) => {
+      const to = noon(from);
+      to.setDate(to.getDate() + 6);
+      return {
+        from,
+        to: dayString(to),
+        entries: [...days].sort((a, b) => a.day.localeCompare(b.day)),
+      };
+    });
+}
+
+const shortDay = (day: string) =>
+  `${Number(day.slice(5, 7))}/${Number(day.slice(8))}`;
+
+const SEEN = 'diary-seen';
+const readSeen = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN) ?? '[]');
+  } catch {
+    return [];
+  }
+};
+
+type Ring = { key: string; label: string; entries: DiaryEntry[] };
+
+/** Instagram-style circles: 本週, then each earlier year of today's date. */
+function DiaryRings({
+  rings,
+  seen,
+  onPlay,
+}: {
+  rings: Ring[];
+  seen: string[];
+  onPlay: (from: number) => void;
+}) {
+  if (!rings.length) return null;
+  return (
+    <section aria-label="限動" className="diary-rings">
+      {rings.map((ring, index) => {
+        const newest = ring.entries.at(-1);
+        const cover = newest && diaryCover(newest);
+        return (
+          <button
+            key={ring.key}
+            type="button"
+            className={seen.includes(ring.key) ? 'seen' : undefined}
+            onClick={() => onPlay(index)}
+          >
+            <span className="diary-ring">
+              {cover ? (
+                <img src={cover} alt="" />
+              ) : (
+                <b>{diaryText(newest?.markdown ?? '').slice(0, 1) || '日'}</b>
+              )}
+            </span>
+            {ring.label}
+          </button>
+        );
+      })}
+    </section>
+  );
+}
+
+/** A Retro-style week: its dates, days written and photos; tap to play it. */
+function DiaryWeekCard({
+  week,
+  onPlay,
+}: {
+  week: DiaryWeek;
+  onPlay: () => void;
+}) {
+  const photos = week.entries.flatMap((entry) =>
+    diaryPhotos(entry.markdown, entry.path).filter((url) => !isVideoSrc(url))
+  );
+  const shown = photos.slice(0, 6);
+  return (
+    <article className="diary-week">
+      <button type="button" onClick={onPlay}>
+        <header>
+          <strong>
+            {shortDay(week.from)} – {shortDay(week.to)}
+          </strong>
+          <span>{reviewStats(week.entries)}</span>
+        </header>
+        {shown.length > 0 ? (
+          <span className="diary-week-grid">
+            {shown.map((src, index) => (
+              <span key={src}>
+                <img src={src} alt="" loading="lazy" />
+                {index === 5 && photos.length > 6 && (
+                  <b>+{photos.length - 6}</b>
+                )}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="diary-week-text">
+            {plainSnippet(diaryText(week.entries[0]?.markdown ?? ''))}
+          </span>
+        )}
+      </button>
+    </article>
+  );
+}
+
+const plainSnippet = (text: string) =>
+  text
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\*\*|__/g, '')
+    .slice(0, 120);
+
+/**
+ * 日記's home: 補寫, story circles (本週 and 那年今日), then the weeks you
+ * wrote, newest first, each playing as a story.
+ */
 export function DiaryHome({
   workspaceId,
   days,
   onOpenDay,
-  onOpenPage,
 }: {
   workspaceId: string;
   days: string[];
@@ -565,61 +696,112 @@ export function DiaryHome({
   const past = useSameDay(workspaceId, today.slice(5), undefined).filter(
     (entry) => entry.day !== today
   );
-  const [story, setStory] = useState<DiaryEntry[]>();
+  const [entries, setEntries] = useState<DiaryEntry[]>();
+  const [shownWeeks, setShownWeeks] = useState(8);
+  const [seen, setSeen] = useState(readSeen);
+  const [story, setStory] = useState<{
+    label: string;
+    entries: DiaryEntry[];
+    keys: string[];
+  }>();
+  useEffect(() => {
+    let live = true;
+    fetchJson<{ entries: DiaryEntry[] }>(
+      `/api/workspace/daily/range?workspace=${encodeURIComponent(workspaceId)}&from=1000-01-01&to=${today}`
+    )
+      .then((data) => live && setEntries(data.entries))
+      .catch(() => live && setEntries([]));
+    return () => {
+      live = false;
+    };
+  }, [workspaceId, today]);
+  const weeks = diaryWeeks(entries ?? []);
+  const thisWeek = weeks.find((week) => week.from === weekStart(today));
+  const rings: Ring[] = [
+    ...(thisWeek
+      ? [
+          {
+            key: `week:${thisWeek.from}:${thisWeek.entries.length}`,
+            label: '本週',
+            entries: thisWeek.entries,
+          },
+        ]
+      : []),
+    ...past.map((entry) => ({
+      key: `day:${entry.day}`,
+      label: `${Number(today.slice(0, 4)) - Number(entry.day.slice(0, 4))} 年前`,
+      entries: [entry],
+    })),
+  ];
+  const play = (label: string, list: Ring[]) =>
+    setStory({
+      label,
+      entries: list.flatMap((ring) => ring.entries),
+      keys: list.map((ring) => ring.key),
+    });
   return (
     <div className="diary-home">
       <DiaryPickDay onOpenDay={onOpenDay} />
-      <section aria-labelledby="diary-on-this-day">
+      <DiaryRings
+        rings={rings}
+        seen={seen}
+        onPlay={(from) => play('限動', rings.slice(from))}
+      />
+      <section aria-labelledby="diary-review" className="diary-review">
         <div className="diary-review-head">
-          <h2 id="diary-on-this-day">那年今日</h2>
-          {past.length > 0 && (
-            <button type="button" onClick={() => setStory([...past].reverse())}>
-              <Play size={15} aria-hidden="true" /> 播放
+          <h2 id="diary-review">回顧</h2>
+          {days.some((day) => day < today) && (
+            <button
+              type="button"
+              onClick={() => onOpenDay(randomDay(days, today))}
+            >
+              <Shuffle size={15} aria-hidden="true" /> 隨機一天
             </button>
           )}
         </div>
-        {story && (
-          <DiaryStory
-            entries={story}
-            label="那年今日"
-            onOpenDay={onOpenDay}
-            onClose={() => setStory(undefined)}
-          />
+        {entries && weeks.length === 0 && (
+          <p className="diary-muted">還沒有日記，按「今天」開始寫。</p>
         )}
-        {past.length === 0 ? (
-          <p className="diary-muted">
-            往年的今天還沒有日記，明年就會在這裡看到今天寫的。
-          </p>
-        ) : (
-          past.map((entry) => (
-            <article key={entry.day} className="diary-past">
-              <h3>
-                <button type="button" onClick={() => onOpenDay(entry.day)}>
-                  {entry.day.slice(0, 4)} 年
-                </button>
-              </h3>
-              <DiaryEntryBody entry={entry} onOpenPage={onOpenPage} />
-            </article>
-          ))
+        {weeks.slice(0, shownWeeks).map((week) => (
+          <DiaryWeekCard
+            key={week.from}
+            week={week}
+            onPlay={() =>
+              setStory({
+                label: `${shortDay(week.from)} – ${shortDay(week.to)}`,
+                entries: week.entries,
+                keys: [],
+              })
+            }
+          />
+        ))}
+        {weeks.length > shownWeeks && (
+          <button
+            type="button"
+            className="diary-more"
+            onClick={() => setShownWeeks((count) => count + 8)}
+          >
+            更多週
+          </button>
         )}
       </section>
-      <DiaryReview
-        workspaceId={workspaceId}
-        days={days}
-        onOpenDay={onOpenDay}
-        onOpenPage={onOpenPage}
-      />
+      {story && (
+        <DiaryStory
+          entries={story.entries}
+          label={story.label}
+          onOpenDay={onOpenDay}
+          onClose={() => {
+            // shortcut: marks every ring in the run as seen even if closed early.
+            const next = [...new Set([...story.keys, ...seen])].slice(0, 200);
+            localStorage.setItem(SEEN, JSON.stringify(next));
+            setSeen(next);
+            setStory(undefined);
+          }}
+        />
+      )}
     </div>
   );
 }
-
-export type ReviewScope = 'week' | 'month' | 'year' | 'all';
-const SCOPES: [ReviewScope, string][] = [
-  ['week', '週'],
-  ['month', '月'],
-  ['year', '年'],
-  ['all', '全部'],
-];
 
 /**
  * 回顧's one-line summary: days written, characters, and the hour most
@@ -653,136 +835,6 @@ const hourLabel = (hour: number) =>
 export function randomDay(days: string[], today: string, random = Math.random) {
   const pool = days.filter((day) => day < today);
   return pool[Math.floor(random() * pool.length)] ?? today;
-}
-
-/** The days 回顧 covers up to `today`: the last 7 days, this month, this year. */
-export function reviewRange(scope: Exclude<ReviewScope, 'all'>, today: string) {
-  if (scope === 'month') return { from: `${today.slice(0, 7)}-01`, to: today };
-  if (scope === 'year')
-    return { from: `${today.slice(0, 4)}-01-01`, to: today };
-  const start = noon(today);
-  start.setDate(start.getDate() - 6);
-  return { from: dayString(start), to: today };
-}
-
-/** 回顧: read back the last week, month or year; 全部 lists every day. */
-function DiaryReview({
-  workspaceId,
-  days,
-  onOpenDay,
-  onOpenPage,
-}: {
-  workspaceId: string;
-  days: string[];
-  onOpenDay: (day: string) => void;
-  onOpenPage: (id: string) => void;
-}) {
-  const [scope, setScope] = useState<ReviewScope>('week');
-  const [loaded, setLoaded] = useState<{
-    key: string;
-    entries: DiaryEntry[];
-  }>();
-  const today = dayString(new Date());
-  const key = `${workspaceId}:${scope}:${today}`;
-  useEffect(() => {
-    let live = true;
-    // 全部 reads every written day for its photos.
-    const { from, to } =
-      scope === 'all'
-        ? { from: '1000-01-01', to: today }
-        : reviewRange(scope, today);
-    fetchJson<{ entries: DiaryEntry[] }>(
-      `/api/workspace/daily/range?workspace=${encodeURIComponent(workspaceId)}&from=${from}&to=${to}`
-    )
-      .then((data) => live && setLoaded({ key, entries: data.entries }))
-      .catch(() => live && setLoaded({ key, entries: [] }));
-    return () => {
-      live = false;
-    };
-  }, [workspaceId, scope, today, key]);
-  const entries = loaded?.key === key ? loaded.entries : undefined;
-  const label = SCOPES.find(([value]) => value === scope)?.[1];
-  const [story, setStory] = useState<DiaryEntry[]>();
-  return (
-    <section aria-labelledby="diary-review" className="diary-review">
-      <div className="diary-review-head">
-        <h2 id="diary-review">回顧</h2>
-        {days.some((day) => day < today) && (
-          <button
-            type="button"
-            onClick={() => onOpenDay(randomDay(days, today))}
-          >
-            <Shuffle size={15} aria-hidden="true" /> 隨機一天
-          </button>
-        )}
-      </div>
-      <div className="cms-segmented" role="group" aria-label="回顧範圍">
-        {SCOPES.map(([value, text]) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={scope === value}
-            className={scope === value ? 'active' : undefined}
-            onClick={() => setScope(value)}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
-      {scope === 'all' ? (
-        days.length === 0 ? (
-          <p className="diary-muted">還沒有日記，按「今天」開始寫。</p>
-        ) : (
-          <DiaryDays
-            days={days}
-            onOpenDay={onOpenDay}
-            covers={
-              entries &&
-              Object.fromEntries(
-                entries.map((entry) => [entry.day, diaryCover(entry)])
-              )
-            }
-          />
-        )
-      ) : entries?.length === 0 ? (
-        <p className="diary-muted">
-          這{label === '週' ? '一週' : `個${label}`}還沒有寫日記。
-        </p>
-      ) : (
-        <>
-          {entries && (
-            <p className="diary-review-stats">
-              {reviewStats(entries)}
-              <button
-                type="button"
-                onClick={() => setStory([...entries].reverse())}
-              >
-                <Play size={14} aria-hidden="true" /> 播放{label}回顧
-              </button>
-            </p>
-          )}
-          {story && (
-            <DiaryStory
-              entries={story}
-              label={`${label}回顧`}
-              onOpenDay={onOpenDay}
-              onClose={() => setStory(undefined)}
-            />
-          )}
-          {entries?.map((entry) => (
-            <article key={entry.day} className="diary-past">
-              <h3>
-                <button type="button" onClick={() => onOpenDay(entry.day)}>
-                  {diaryDateLine(entry.day).split(' · ')[0]}
-                </button>
-              </h3>
-              <DiaryEntryBody entry={entry} onOpenPage={onOpenPage} />
-            </article>
-          ))}
-        </>
-      )}
-    </section>
-  );
 }
 
 /** 日記's search: every year's entries containing the words, by year. */

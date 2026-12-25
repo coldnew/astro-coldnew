@@ -7,12 +7,13 @@ import {
   diaryPhotos,
   diarySegments,
   diaryText,
+  diaryWeeks,
   pastYears,
   randomDay,
-  reviewRange,
   reviewStats,
   searchSnippet,
   timedBlocks,
+  weekStart,
 } from './DiaryApp';
 
 const entry = (day: string) => ({
@@ -75,19 +76,22 @@ test('diaryMonths groups days by year and month, newest first', () => {
   ]);
 });
 
-test('回顧 covers the last 7 days, this month or this year up to today', () => {
-  expect(reviewRange('week', '2027-01-03')).toEqual({
-    from: '2026-12-28',
-    to: '2027-01-03',
-  });
-  expect(reviewRange('month', '2026-12-25')).toEqual({
-    from: '2026-12-01',
-    to: '2026-12-25',
-  });
-  expect(reviewRange('year', '2026-12-25')).toEqual({
-    from: '2026-01-01',
-    to: '2026-12-25',
-  });
+test('written days group into Monday-to-Sunday weeks, newest week first', () => {
+  expect(weekStart('2026-12-27')).toBe('2026-12-21');
+  expect(weekStart('2026-12-21')).toBe('2026-12-21');
+  expect(weekStart('2027-01-01')).toBe('2026-12-28');
+  const weeks = diaryWeeks(
+    ['2026-12-25', '2026-12-21', '2027-01-02', '2026-12-14'].map((day) =>
+      entry(day)
+    )
+  );
+  expect(
+    weeks.map((week) => [week.from, week.to, week.entries.map((e) => e.day)])
+  ).toEqual([
+    ['2026-12-28', '2027-01-03', ['2027-01-02']],
+    ['2026-12-21', '2026-12-27', ['2026-12-21', '2026-12-25']],
+    ['2026-12-14', '2026-12-20', ['2026-12-14']],
+  ]);
 });
 
 test('diary text shows bookmarks as links and drops other component tags', () => {

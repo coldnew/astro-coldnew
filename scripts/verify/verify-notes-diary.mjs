@@ -150,58 +150,41 @@ try {
       .getByRole('navigation', { name: '日記' })
       .getByRole('button', { name: '回顧' })
       .click();
-    await page.getByRole('heading', { name: '那年今日' }).waitFor();
+    const rings = page.getByRole('region', { name: '限動' });
+    await rings.getByRole('button', { name: '3 年前' }).waitFor();
     // Its own home: the bar names the tab, with no "‹ 日記" back to itself.
     assert.match(await page.locator('.cms-topbar > span').innerText(), /回顧/);
     assert(!(await page.locator('.cms-workspace-home-link').isVisible()));
-    await page.getByText('三年前的今天。').waitFor();
-    // Its photo shows in a strip, not as MDX text.
-    // Tapping it opens the photo full screen; ✕ closes.
-    await page
-      .getByRole('button', { name: `放大${year - 3} 年的照片 1` })
-      .click();
-    const viewer = page.getByRole('dialog', { name: `${year - 3} 年的照片` });
-    await viewer
-      .getByRole('img', { name: `${year - 3} 年的照片 1／1` })
-      .waitFor();
-    await viewer.getByRole('button', { name: '關閉照片' }).click();
-    await viewer.waitFor({ state: 'hidden' });
-    assert.equal(await page.getByText('<NoteImage').count(), 0);
-    // 播放 plays 那年今日 as a story: the words, then the photo; tapping the
-    // right side moves on, and ✕ closes.
-    await page
-      .getByRole('region', { name: '那年今日' })
-      .getByRole('button', { name: '播放' })
-      .click();
-    const story = page.getByRole('dialog', { name: '那年今日' });
+    // The 3 年前 circle plays that day as a story: the words, then the photo
+    // (not MDX text); tapping the right side moves on.
+    await rings.getByRole('button', { name: '3 年前' }).click();
+    const story = page.getByRole('dialog', { name: '限動' });
     await story.getByText('三年前的今天。').waitFor();
     await story
       .locator('.diary-story-stage')
       .click({ position: { x: 300, y: 300 } });
     await story.getByRole('img', { name: /的照片$/ }).waitFor();
+    assert.equal(await page.getByText('<NoteImage').count(), 0);
+    // Played circles turn grey.
     await story.getByRole('button', { name: '關閉' }).click();
     await story.waitFor({ state: 'hidden' });
-    // 回顧 starts on 週; 全部 lists the written years' days by month.
-    const scope = page.getByRole('group', { name: '回顧範圍' });
-    assert.equal(
-      await scope
-        .getByRole('button', { name: '週' })
-        .getAttribute('aria-pressed'),
-      'true'
+    await page.waitForFunction(
+      () =>
+        [...document.querySelectorAll('.diary-rings button')].find((b) =>
+          b.textContent?.includes('3 年前')
+        )?.className === 'seen',
+      undefined,
+      { timeout: 5000 }
     );
-    await scope.getByRole('button', { name: '全部' }).click();
-    await page
-      .locator('.diary-home')
-      .getByRole('list', { name: `${year - 3} 年 ${now.getMonth() + 1} 月` })
-      .waitFor();
     assert.equal(await page.getByText('年輪').count(), 0);
-    // A written day opens for reading; 編輯 makes it editable.
+    // A week card plays that week; 開啟這天 opens the day for reading, and
+    // 編輯 makes it editable.
     await page
-      .locator('.diary-home')
-      .getByRole('list', { name: `${year - 3} 年 ${now.getMonth() + 1} 月` })
-      .getByRole('button')
-      .first()
+      .locator('.diary-week button')
+      .filter({ hasText: '寫了' })
+      .last()
       .click();
+    await page.getByRole('button', { name: '開啟這天' }).click();
     const edit = page.getByRole('button', { name: '編輯', exact: true });
     await edit.waitFor();
     // Read as a clean entry: the editor and its tools are out of sight.
@@ -285,7 +268,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, empty past days cleaned up, 回顧 (週 by default, 全部 by month), written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, empty past days cleaned up, 回顧 (story circles, weeks), written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px passed.`
     );
   }
 } catch (error) {

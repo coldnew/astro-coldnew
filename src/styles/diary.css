@@ -341,3 +341,23 @@
 .diary-story-foot button { padding: 0 18px; border-radius: 22px; background: rgb(255 255 255 / 18%); }
 .diary-review-stats button { margin-left: 0.5rem; padding: 0; border: 0; color: var(--cms-accent, #0a84ff); background: none; font: inherit; }
 .diary-story:focus { outline: none; }
+
+/* Story circles: 本週 and earlier years of today, like Instagram's row. */
+.diary-rings { display: flex; gap: 14px; margin: 0 -16px 1rem; padding: 4px 16px 2px; overflow-x: auto; scrollbar-width: none; }
+.diary-rings button { display: grid; justify-items: center; gap: 6px; flex: none; width: 72px; padding: 0; border: 0; background: none; color: var(--cms-text); font: inherit; font-size: 0.75rem; }
+.diary-ring { display: grid; place-items: center; width: 66px; height: 66px; padding: 3px; border-radius: 50%; background: conic-gradient(from 210deg, #f9ce34, #ee2a7b, #6228d7, #f9ce34); }
+.diary-rings .seen .diary-ring { background: var(--cms-border); }
+.diary-ring img, .diary-ring b { width: 60px; height: 60px; box-sizing: border-box; border: 2px solid var(--cms-bg, #fff); border-radius: 50%; object-fit: cover; }
+.diary-ring b { display: grid; place-items: center; background: var(--cms-surface, #f2f2f7); font-size: 1.4rem; font-weight: 600; }
+
+/* Retro-style week cards. */
+.diary-week { margin-bottom: 0.75rem; }
+.diary-week > button { display: grid; gap: 0.5rem; width: 100%; padding: 0.75rem; border: 1px solid var(--cms-border); border-radius: 12px; background: var(--cms-surface, transparent); color: var(--cms-text); font: inherit; text-align: left; }
+.diary-week header { display: grid; gap: 2px; }
+.diary-week header span { color: var(--cms-text-muted); font-size: 0.8125rem; }
+.diary-week-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.diary-week-grid > span { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 6px; }
+.diary-week-grid img { width: 100%; height: 100%; object-fit: cover; }
+.diary-week-grid b { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: rgb(0 0 0 / 45%); font-size: 1.1rem; }
+.diary-week-text { color: var(--cms-text-muted); line-height: 1.6; }
+.diary-more { width: 100%; min-height: 44px; border: 0; color: var(--cms-accent, #0a84ff); background: none; font: inherit; }
