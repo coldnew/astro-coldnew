@@ -32,6 +32,8 @@ export type FormState = {
   /** Optional so drafts saved before these fields existed never clear them. */
   icon?: string;
   cover?: string;
+  /** 日記: the day's representative photo, as written in the entry. */
+  diaryCover?: string;
   /** Private page layout (frontmatter `fullWidth`, `smallText`, `font`, `locked`). */
   fullWidth?: boolean;
   smallText?: boolean;
@@ -78,6 +80,9 @@ export function getFormState(
     slug: post.path.replace(/\.(md|mdx)$/i, ''),
     icon: typeof data.icon === 'string' ? data.icon : '',
     cover: typeof data.cover === 'string' ? data.cover : '',
+    ...(typeof data.diaryCover === 'string'
+      ? { diaryCover: data.diaryCover }
+      : {}),
     fullWidth: data.fullWidth === true,
     smallText: data.smallText === true,
     font: data.font === 'serif' || data.font === 'mono' ? data.font : '',
@@ -122,6 +127,7 @@ export function buildFrontmatter(form: FormState) {
   // Empty clears the field; an absent key (older draft) leaves the file alone.
   if (form.icon !== undefined) data.icon = form.icon || null;
   if (form.cover !== undefined) data.cover = form.cover || null;
+  if (form.diaryCover !== undefined) data.diaryCover = form.diaryCover || null;
   // Layout flags are written only when on; turning one off removes the key.
   if (form.fullWidth !== undefined) data.fullWidth = form.fullWidth || null;
   if (form.smallText !== undefined) data.smallText = form.smallText || null;

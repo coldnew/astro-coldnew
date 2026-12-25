@@ -286,3 +286,41 @@
   font-size: 0.9375rem;
   cursor: pointer;
 }
+
+/* A day's representative photo beside it in 全部 and search. */
+.diary-day-cover {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.diary-side-days .diary-day-cover {
+  margin-left: auto;
+  align-self: center;
+}
+
+.diary-search li button:has(.diary-day-cover) {
+  grid-template-columns: 1fr 3.5rem;
+}
+
+.diary-search li button .diary-day-cover {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  justify-self: end;
+}
+
+.diary-viewer-cover {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 12px;
+  z-index: 1;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  color: #fff;
+  background: rgb(0 0 0 / 50%);
+  font: inherit;
+  font-size: 0.9375rem;
+}

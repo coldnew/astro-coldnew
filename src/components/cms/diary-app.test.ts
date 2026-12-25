@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { isVideoSrc } from '../../lib/image-files';
 import {
+  diaryCover,
   diaryDateLine,
   diaryMonths,
   diaryPhotos,
@@ -164,4 +165,15 @@ test('paragraphs starting with a time read as timed rows', () => {
   ]);
   // A time in the middle of a sentence is just text.
   expect(timedBlocks('約 7:40 出門')).toEqual([{ text: '約 7:40 出門' }]);
+});
+
+test('a day’s representative photo is the chosen one, else its first picture', () => {
+  const markdown =
+    '<NoteImage src="./clip.mp4" />\n\n![](./a.jpg)\n\n![](./b.jpg)\n';
+  const day = { ...entry('2026-12-20'), markdown };
+  expect(diaryCover(day)).toMatch(/a\.jpg/);
+  expect(diaryCover({ ...day, diaryCover: './b.jpg' })).toMatch(/b\.jpg/);
+  // A cover no longer in the entry falls back to the first picture.
+  expect(diaryCover({ ...day, diaryCover: './gone.jpg' })).toMatch(/a\.jpg/);
+  expect(diaryCover({ ...day, markdown: '沒有照片' })).toBeUndefined();
 });

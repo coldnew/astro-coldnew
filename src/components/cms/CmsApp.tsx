@@ -8633,8 +8633,10 @@ export function CmsApp() {
                     path: selectedPath,
                     id: selectedPost.id,
                     markdown,
+                    diaryCover: form.diaryCover,
                   }}
                   onOpenPage={(id) => void openPageById(id)}
+                  onSetCover={(src) => updateForm('diaryCover', src)}
                 />
               )}
             {form.icon && (

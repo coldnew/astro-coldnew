@@ -26,6 +26,8 @@ export type DiaryEntry = {
   id: string;
   markdown: string;
   updatedAt?: string;
+  /** The chosen representative photo, as its `src` is written. */
+  diaryCover?: string;
 };
 
 const noon = (day: string) => {
@@ -68,6 +70,24 @@ export function pastYears(day: string, entries: DiaryEntry[]) {
 
 const PHOTO =
   /<NoteImage\b[^>]*?\bsrc="([^"]+)"[^>]*>|!\[[^\]]*\]\(([^)\s]+)[^)]*\)/g;
+
+/** Each photo's `src` as written, with the URL the app shows it at. */
+function photoSources(markdown: string, path: string) {
+  return [...markdown.matchAll(PHOTO)].flatMap((match) => {
+    const src = match[1] ?? match[2];
+    const url = noteImageUrl(src, path);
+    return url ? [{ src, url }] : [];
+  });
+}
+
+/** A day's representative photo: the chosen one, else its first picture. */
+export function diaryCover(entry: DiaryEntry) {
+  const photos = photoSources(entry.markdown, entry.path);
+  return (
+    photos.find((photo) => photo.src === entry.diaryCover)?.url ??
+    photos.find((photo) => !isVideoSrc(photo.url))?.url
+  );
+}
 
 /** The photos in an entry, as URLs the app can show. */
 export function diaryPhotos(markdown: string, path: string) {
@@ -131,13 +151,18 @@ function PhotoViewer({
   start,
   label,
   onClose,
+  cover,
+  onSetCover,
 }: {
   urls: string[];
   start: number;
   label: string;
   onClose: () => void;
+  cover?: string;
+  onSetCover?: (url: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [shown, setShown] = useState(start);
   useEffect(() => {
     const node = dialog.current;
     if (!node) return;
@@ -161,7 +186,26 @@ function PhotoViewer({
       >
         <X size={22} aria-hidden="true" />
       </button>
-      <div className="diary-viewer-track">
+      {onSetCover && urls[shown] && !isVideoSrc(urls[shown]) && (
+        <button
+          type="button"
+          className="diary-viewer-cover"
+          aria-pressed={urls[shown] === cover}
+          onClick={() => onSetCover(urls[shown])}
+        >
+          {urls[shown] === cover ? '✓ 代表照片' : '設為代表照片'}
+        </button>
+      )}
+      <div
+        className="diary-viewer-track"
+        onScroll={(event) =>
+          setShown(
+            Math.round(
+              event.currentTarget.scrollLeft / event.currentTarget.clientWidth
+            )
+          )
+        }
+      >
         {urls.map((src, n) =>
           isVideoSrc(src) ? (
             // biome-ignore lint/a11y/useMediaCaption: personal videos have no captions
@@ -191,10 +235,14 @@ function TapPhotos({
   urls,
   label,
   className,
+  cover,
+  onSetCover,
 }: {
   urls: string[];
   label: string;
   className: string;
+  cover?: string;
+  onSetCover?: (url: string) => void;
 }) {
   const [open, setOpen] = useState<number>();
   return (
@@ -233,6 +281,8 @@ function TapPhotos({
           start={open}
           label={label}
           onClose={() => setOpen(undefined)}
+          cover={cover}
+          onSetCover={onSetCover}
         />
       )}
     </div>
@@ -243,10 +293,22 @@ function TapPhotos({
 export function DiaryReader({
   entry,
   onOpenPage,
+  onSetCover,
 }: {
   entry: DiaryEntry;
   onOpenPage: (id: string) => void;
+  /** Saves the day's representative photo (its `src` as written). */
+  onSetCover?: (src: string) => void;
 }) {
+  const cover = diaryCover(entry);
+  const setCover =
+    onSetCover &&
+    ((url: string) => {
+      const src = photoSources(entry.markdown, entry.path).find(
+        (photo) => photo.url === url
+      )?.src;
+      if (src) onSetCover(src);
+    });
   return (
     <div className="diary-reader">
       {diarySegments(entry.markdown, entry.path).map((segment, index) =>
@@ -266,6 +328,8 @@ export function DiaryReader({
             className={
               segment.urls.length === 1 ? 'diary-reader-photo' : 'diary-photos'
             }
+            cover={cover}
+            onSetCover={setCover}
           />
         )
       )}
@@ -602,11 +666,14 @@ function DiaryReview({
     entries: DiaryEntry[];
   }>();
   const today = dayString(new Date());
-  const key = scope === 'all' ? '' : `${workspaceId}:${scope}:${today}`;
+  const key = `${workspaceId}:${scope}:${today}`;
   useEffect(() => {
-    if (scope === 'all') return;
     let live = true;
-    const { from, to } = reviewRange(scope, today);
+    // 全部 reads every written day for its photos.
+    const { from, to } =
+      scope === 'all'
+        ? { from: '1000-01-01', to: today }
+        : reviewRange(scope, today);
     fetchJson<{ entries: DiaryEntry[] }>(
       `/api/workspace/daily/range?workspace=${encodeURIComponent(workspaceId)}&from=${from}&to=${to}`
     )
@@ -648,7 +715,16 @@ function DiaryReview({
         days.length === 0 ? (
           <p className="diary-muted">還沒有日記，按「今天」開始寫。</p>
         ) : (
-          <DiaryDays days={days} onOpenDay={onOpenDay} />
+          <DiaryDays
+            days={days}
+            onOpenDay={onOpenDay}
+            covers={
+              entries &&
+              Object.fromEntries(
+                entries.map((entry) => [entry.day, diaryCover(entry)])
+              )
+            }
+          />
         )
       ) : entries?.length === 0 ? (
         <p className="diary-muted">
@@ -771,6 +847,14 @@ export function DiarySearch({
             {list.map((entry) => (
               <li key={entry.day}>
                 <button type="button" onClick={() => onOpenDay(entry.day)}>
+                  {diaryCover(entry) && (
+                    <img
+                      className="diary-day-cover"
+                      src={diaryCover(entry)}
+                      alt=""
+                      loading="lazy"
+                    />
+                  )}
                   <strong>
                     {Number(entry.day.slice(5, 7))} 月{' '}
                     {Number(entry.day.slice(8))} 日
@@ -934,10 +1018,13 @@ function DiaryDays({
   days,
   current,
   onOpenDay,
+  covers,
 }: {
   days: string[];
   current?: string;
   onOpenDay: (day: string) => void;
+  /** Each day's representative photo, by day. */
+  covers?: Record<string, string | undefined>;
 }) {
   return (
     <>
@@ -960,6 +1047,14 @@ function DiaryDays({
                   >
                     <b>{Number(day.slice(8))}</b>
                     <span>星期{WEEKDAY[noon(day).getDay()]}</span>
+                    {covers?.[day] && (
+                      <img
+                        className="diary-day-cover"
+                        src={covers[day]}
+                        alt=""
+                        loading="lazy"
+                      />
+                    )}
                   </button>
                 </li>
               ))}

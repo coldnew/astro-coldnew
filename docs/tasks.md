@@ -3881,3 +3881,10 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] 設定 › 伺服器 › 錯誤紀錄：新到舊，點開看請求、頁面、裝置與堆疊；重新整理、清除。
 - [x] 驗證：`error-log.test.ts`、attachment-api 路由測試、`verify:error-log`（Chromium）、Carryseed iPhone 開啟設定頁。test:fast 1770 通過。
 - Tag 決策：minor（新增使用者可見的設定頁）。
+
+## NENRIN02 日記：Nenrin 點子第二批（2026-12-25）
+
+- [x] 隨機一天（9c7f7e9c）、回顧統計（24af0513）、時間欄與「時間」按鈕（6a87ddeb）、行內 #標籤與標籤搜尋（45d9c450）、每天代表照片（`diaryCover`）。
+- 驗證：diary-app / diary-tags / daily-routes 單元測試、verify-notes-diary（Chromium）、Carryseed iPhone 用暫存工作區實測（未動到使用者日記）。
+- 未做：編輯時的標籤自動完成、標籤管理（改名／合併）、有點點的月曆、每晚提醒推播。
+- Tag 決策：minor（新增使用者可見的日記功能）。
