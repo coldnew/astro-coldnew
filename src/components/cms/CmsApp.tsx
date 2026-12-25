@@ -6765,6 +6765,7 @@ export function CmsApp() {
               pageActions.onNewChild(path);
             }}
             publication={publicationPages}
+            diary={currentWorkspace?.features?.includes('diary')}
             onFavorite={(path) => {
               const page = pageByPath(path);
               if (page) void libraryActions.onFavorite([page], !page.favorite);

@@ -12,8 +12,23 @@ export type TreePage = {
 export function flattenPageTree<T extends TreePage>(
   pages: T[],
   collapsed: ReadonlySet<string> = new Set(),
-  manual = true
+  manual = true,
+  /** A diary workspace: its days show at the top, without the 每日筆記 page they sit under. */
+  liftDaily = false
 ): { page: T; depth: number; hasChildren: boolean }[] {
+  if (liftDaily) {
+    const root = pages.find((page) => page.frontmatter?.dailyRoot === true);
+    if (root)
+      return flattenPageTree(
+        pages
+          .filter((page) => page !== root)
+          .map((page) =>
+            page.parentId === root.id ? { ...page, parentId: '' } : page
+          ),
+        collapsed,
+        manual
+      );
+  }
   const ids = new Set(pages.map((page) => page.id));
   const children = new Map<string, T[]>();
   for (const page of pages) {

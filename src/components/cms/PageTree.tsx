@@ -44,6 +44,8 @@ type Props = {
   onAddChild?: (path: string) => void | Promise<void>;
   /** Published pages by id; others show no blog marker. */
   publication?: Record<string, PagePublication>;
+  /** A diary workspace: no 每日筆記 folder around the days. */
+  diary?: boolean;
   /** iPhone: swipe a row left to reveal these. */
   onFavorite?: (path: string) => void;
   onTrash?: (path: string) => void;
@@ -73,6 +75,7 @@ export function PageTree({
   onMove,
   onAddChild,
   publication,
+  diary,
   onFavorite,
   onTrash,
 }: Props) {
@@ -186,7 +189,8 @@ export function PageTree({
   const rows = flattenPageTree(
     pages,
     searching ? new Set() : collapsed,
-    manual
+    manual,
+    diary
   );
   return (
     <nav className="cms-post-list" aria-label="筆記頁面">

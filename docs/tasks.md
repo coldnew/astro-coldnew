@@ -3844,3 +3844,10 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] 使用者 2026-12-24 日記裡的那張卡片改成新標題（只改那一行，備份在 scratchpad）。
 - 驗證：Carryseed iPhone 看到地圖與「244新北市林口區東勢里麗園二街淞Pinesteak」；verify-notes-bookmark、link-card 通過；test:fast 1756 通過。
 - Tag 決策：patch（修正）。
+
+## DIARY04 日記側欄不顯示「每日筆記」（2026-12-25）
+
+- [x] 日記工作區整個就是日記，「📅 每日筆記」資料夾多一層。`flattenPageTree(..., liftDaily)` 在日記工作區略過 `dailyRoot` 頁並把它的子頁當最上層；檔案的 `parentId` 不變。單元測試涵蓋（包含資料夾原本收合時仍顯示每一天）。
+- 驗證：1440px 桌面目視；verify-notes-diary、tree 通過；verify-notes-daily 在改動前後都卡在日曆的 2026-12-26 按鈕（既有、與日期有關）。test:fast 1757 通過。
+- 已知限制：在日記側欄拖曳排序時，拖到最上層會真的把那天移出「每日筆記」。
+- Tag 決策：patch。

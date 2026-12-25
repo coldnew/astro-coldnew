@@ -53,3 +53,24 @@ test('a series keeps chapter order when the list is sorted by date', () => {
     flattenPageTree(pages, new Set(), false).map(({ page }) => page.id)
   ).toEqual(['s', 'c1', 'c3', 'p', 'k2', 'k1']);
 });
+
+test('a diary lists its days at the top, without the 每日筆記 page', () => {
+  const pages = [
+    {
+      id: 'root',
+      title: '每日筆記',
+      path: 'r.mdx',
+      frontmatter: { dailyRoot: true },
+    },
+    { id: 'a', title: '2026-12-24', path: 'a.mdx', parentId: 'root' },
+    { id: 'b', title: '2026-12-25', path: 'b.mdx', parentId: 'root' },
+    { id: 'c', title: 'photo', path: 'c.mdx', parentId: 'a' },
+  ];
+  const rows = flattenPageTree(pages, new Set(['root']), false, true);
+  expect(rows.map((row) => [row.page.id, row.depth])).toEqual([
+    ['a', 0],
+    ['c', 1],
+    ['b', 0],
+  ]);
+  expect(flattenPageTree(pages, new Set(), false)[0].page.id).toBe('root');
+});
