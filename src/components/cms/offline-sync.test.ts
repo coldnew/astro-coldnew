@@ -6,6 +6,7 @@ import {
   isAbandonedNewDraft,
   offlineSave,
   offlineSyncAction,
+  pendingSyncTitles,
 } from './offline-sync';
 
 const page: OfflinePage = {
@@ -99,4 +100,33 @@ test('a closed editor window’s unsaved new note is saved in the background', (
   expect(
     isAbandonedNewDraft({ ...draft, pendingSave: { version: 9 } }, gone)
   ).toBe(false);
+});
+
+test('待同步 lists unsent saves, offline edits and new notes with text', () => {
+  const base = { key: 'k', session: 's', workspaceId: 'w', updatedAt: '' };
+  const titles = pendingSyncTitles([
+    {
+      ...base,
+      page: 'a',
+      markdown: 'x',
+      form: { title: '存到一半' },
+      pendingSave: {},
+    },
+    {
+      ...base,
+      page: 'b',
+      markdown: 'x',
+      form: { title: '離線改的' },
+      offlineEdit: { version: 1 },
+    },
+    {
+      ...base,
+      page: 'new:1',
+      markdown: '今天',
+      form: { title: '', daily: '2026-12-10' },
+    },
+    { ...base, page: 'new:2', markdown: '  ', form: { title: '空白' } },
+    { ...base, page: 'c', markdown: 'x', form: { title: '只是在編輯' } },
+  ] as never);
+  expect(titles).toEqual(['存到一半', '離線改的', '2026-12-10']);
 });

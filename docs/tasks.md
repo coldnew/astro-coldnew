@@ -3965,3 +3965,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] OFF-DIARY1 日記離線閱讀（2026-12-25）：回顧／日曆／搜尋／標籤／那年今日的查詢移到 `src/lib/diary-queries.ts`，伺服器與手機共用；`offline-api.ts` 在連不到伺服器時用離線副本回答 `/api/workspace/daily/*` 讀取。Service worker 保留看過的照片（`notes-photos-v1`，最多 200 張、單張 < 8 MB），離線時顯示。驗證：offline-api 單元測試、test:fast 1,791、Chromium 經 fixture proxy 斷線後日曆與搜尋有結果、照片 4/4 顯示。Release decision: minor（新功能）。
 
 - [x] OFF-DIARY2 日記離線寫作（2026-12-25）：`openDaily` 連不到伺服器時改用離線副本——已有的日子直接開啟（修改沿用離線同步），新的一天用範本建立本機新草稿（表單帶 `daily`、父頁為「每日筆記」），連線後由既有的儲存重送建立；再點同一天會接回未送出的草稿，不會開第二份。已知限制：離線新日子要先同步才能加照片；其他裝置同時建立同一天會變成兩頁（程式內 shortcut 註記）。驗證：Chromium 經 fixture proxy 斷線→日曆點 12/10→輸入→回日曆再開仍是同一份→恢復連線後只產生一個 `daily: 2026-12-10` 檔案；verify-notes-diary（補寫往年改成等待建立）、offline-editing、offline-reading、test:fast 1,791 通過。Release decision: minor（新功能）。
+
+- [x] OFF-SYNC3 共用的待同步（2026-12-25）：`NotesPwaStatus`（三個 app 共用）每 15 秒與連線變化時統計 notes-drafts 中未送出的儲存、離線修改、有內容的新筆記／新日子，以及待上傳照片；離線時顯示「離線中 · N 項待同步」並可展開清單，連線後仍有剩（連續兩輪）才顯示並提供「立即同步」。驗證：offline-sync 單元測試、Chromium 斷線寫日記顯示 1 項（2026-12-10）、恢復連線同步後消失；pwa-settings、offline-editing、test:fast 1,792 通過。Release decision: minor。

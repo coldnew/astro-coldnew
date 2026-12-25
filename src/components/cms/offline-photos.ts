@@ -112,6 +112,11 @@ export async function queuePhoto(
   return { fileName: file.name, url: address.url, path: address.url.slice(6) };
 }
 
+/** How many photos wait on this device for upload. */
+export async function queuedPhotoCount() {
+  return (await run('readonly', (store) => store.count())) as number;
+}
+
 /** Uploads queued photos; each one leaves the queue once the server confirms it. */
 export async function uploadQueuedPhotos() {
   const photos = (await run('readonly', (store) =>

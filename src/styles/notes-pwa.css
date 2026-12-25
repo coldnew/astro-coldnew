@@ -19,6 +19,9 @@
   font: 14px/1.5 system-ui, sans-serif;
 }
 .notes-pwa-status p { margin: 4px 0; }
+.notes-pwa-pending summary { min-height: 36px; display: flex; align-items: center; cursor: pointer; }
+.notes-pwa-pending ul { margin: 4px 0; padding-left: 20px; max-height: 40vh; overflow: auto; }
+.notes-pwa-pending button { min-height: 44px; margin-top: 4px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--ios-tint, #007aff); color: #fff; font: 600 15px/1 system-ui, sans-serif; cursor: pointer; }
 .notes-pwa-status p button { display: block; min-height: 44px; margin-top: 8px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--ios-tint, #007aff); color: #fff; font: 600 15px/1 system-ui, sans-serif; cursor: pointer; }
 .notes-pwa-status > button {
   float: right;

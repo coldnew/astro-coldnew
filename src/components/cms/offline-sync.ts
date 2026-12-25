@@ -198,3 +198,24 @@ export async function syncOfflineEdits() {
   return synced;
 }
 export const DRAFTS_SYNCED = 'notes:drafts-synced';
+
+/**
+ * Everything on this device not yet on the server, for the 待同步 count every
+ * app shows: unsent saves, offline edits and new notes or diary days.
+ */
+export function pendingSyncTitles(drafts: NoteDraft[]) {
+  return drafts
+    .filter(
+      (draft) =>
+        draft.pendingSave !== undefined ||
+        Boolean(draft.offlineEdit) ||
+        Boolean(draft.offlineNew) ||
+        (draft.page.startsWith('new:') && Boolean(draft.markdown?.trim()))
+    )
+    .map(
+      (draft) =>
+        String(draft.form?.daily ?? '') ||
+        String(draft.form?.title ?? '').trim() ||
+        '未命名筆記'
+    );
+}
