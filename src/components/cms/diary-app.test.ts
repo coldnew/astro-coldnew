@@ -4,6 +4,7 @@ import {
   diaryCover,
   diaryDateLine,
   diaryMonths,
+  diaryPeriods,
   diaryPhotos,
   diarySegments,
   diaryText,
@@ -252,4 +253,36 @@ test('a recap opens with a summary, then one slide per day', () => {
     text: '2026 年 12 月\n寫了 2 天 · 1 張照片\n最常寫 #跑步 #讀書',
   });
   expect(slides.slice(1).map((slide) => slide.kind)).toEqual(['photo', 'text']);
+});
+
+test('回顧 groups written days by month or year, newest first', () => {
+  const entry = (day: string) =>
+    ({ day, markdown: day, path: `d/${day}.mdx` }) as Parameters<
+      typeof diaryPeriods
+    >[0][number];
+  const days = ['2025-12-24', '2026-12-20', '2026-11-03', '2026-12-01'].map(
+    entry
+  );
+  expect(
+    diaryPeriods(days, 'month').map((item) => [
+      item.year,
+      item.title,
+      item.entries.length,
+    ])
+  ).toEqual([
+    ['2026', '12 月', 2],
+    ['2026', '11 月', 1],
+    ['2025', '12 月', 1],
+  ]);
+  expect(diaryPeriods(days, 'year').map((item) => item.title)).toEqual([
+    '2026 年',
+    '2025 年',
+  ]);
+  // A week keeps its year, so 2025's December is not mixed into 2026's.
+  expect(diaryPeriods(days, 'week').map((item) => item.year)).toEqual([
+    '2026',
+    '2026',
+    '2026',
+    '2025',
+  ]);
 });

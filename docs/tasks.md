@@ -3900,3 +3900,10 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - 驗證：diary-app、photo-date、daily-routes、workspace-routes 單元測試；verify-notes-diary（Chromium）每步都更新；Carryseed iPhone 用暫存工作區實測 1–5（模擬器相簿沒有照片，第 6 步只在瀏覽器檢查測）。
 - 未做：精選卡片自訂封面、限動的「已看到哪裡」續播、電腦版另外的版面。
 - Tag 決策：minor（新增使用者可見的日記功能）。
+
+## RETRO02 日記改用帳本的版面（2026-12-25）
+
+- [x] 回顧：總覽卡（今年／本月／最常寫的標籤）、週·月·年切換、每段一列（代表照片、字數、天數、›），取代大張的週卡片。
+- [x] 精選改成清單列（照片、#標籤、最近日期、天數、取消釘選）；日曆的月／年回顧改成格子下方的清單列。
+- 驗證：diary-app 單元測試（`diaryPeriods`）、verify-notes-diary、verify-notes-mobile-topbar（Chromium）、Carryseed iPhone 暫存工作區。test:fast 1785 通過。
+- Tag 決策：minor（使用者可見的版面變更）。

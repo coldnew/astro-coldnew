@@ -212,13 +212,16 @@ try {
       { timeout: 5000 }
     );
     assert.equal(await page.getByText('年輪').count(), 0);
-    // A week card plays that week; 開啟這天 opens the day for reading, and
-    // 編輯 makes it editable.
+    // 回顧 rows switch between 週, 月 and 年, like 帳本's ranges.
+    await page.getByRole('radio', { name: '年' }).click();
     await page
-      .locator('.diary-week button')
-      .filter({ hasText: '寫了' })
-      .last()
-      .click();
+      .locator('.diary-rows')
+      .getByRole('button', { name: new RegExp(`^${year - 3} 年`) })
+      .waitFor();
+    await page.getByRole('radio', { name: '週' }).click();
+    // A week row plays that week; 開啟這天 opens the day for reading, and
+    // 編輯 makes it editable.
+    await page.locator('.diary-rows button').last().click();
     await page.getByRole('button', { name: '開啟這天' }).click();
     const edit = page.getByRole('button', { name: '編輯', exact: true });
     await edit.waitFor();
@@ -298,8 +301,8 @@ try {
       .click();
     await page.getByRole('button', { name: '釘選 #旅行' }).click();
     await page
-      .locator('.diary-highlight-grid')
-      .getByRole('button', { name: /#旅行\s*1 天/ })
+      .locator('.diary-highlight-rows')
+      .getByRole('button', { name: /^#旅行.*1 天$/ })
       .waitFor();
     await page
       .getByRole('navigation', { name: '日記' })
@@ -327,7 +330,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, 加照片 (photos from other days go to that day), earlier years, filling a missing year, 日曆 opens a past date, empty past days cleaned up, 回顧 (story circles, weeks), written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片 (photos from other days go to that day), earlier years, filling a missing year, 日曆 opens a past date, empty past days cleaned up, 回顧 (story circles, summary, 週/月/年 rows), written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px passed.`
     );
   }
 } catch (error) {
