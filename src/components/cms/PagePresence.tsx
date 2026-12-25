@@ -145,7 +145,13 @@ export function PagePresence({
   const windows = peers.filter((peer) => peer.state !== 'ai');
   const editors = windows.filter((peer) => peer.state === 'editing').length;
   return (
-    <span className="cms-page-presence" role="status" data-ai={ai || undefined}>
+    <span
+      className="cms-page-presence"
+      role="status"
+      data-ai={ai || undefined}
+      // Only viewers, nobody editing: phones leave this out of the bar.
+      data-quiet={(!ai && !editors) || undefined}
+    >
       {[
         ai && 'AI 正在修改此頁',
         editors

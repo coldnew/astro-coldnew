@@ -79,6 +79,7 @@
   }
   .cms-compact-note-actions > summary { color: var(--ios-tint); font-size: 15px; }
   .cms-topbar .cms-diary-edit-toggle { min-width: 44px; min-height: 44px; color: var(--ios-tint); font-size: 17px; }
+  .cms-topbar .cms-diary-edit-toggle:not(:active) { background: transparent; }
   .cms-topbar .cms-save-status, .cms-topbar .cms-page-presence { color: var(--ios-label-2); font-size: 13px; }
 
   /* Sidebar: a full-height sheet with grouped rows. */
@@ -324,6 +325,12 @@
   }
   .cms-shell:not(:has(.cms-workspace-home, .fin-app, .diary-home, .cms-empty-app)) .cms-topbar .cms-workspace-home-link::before { content: '‹'; margin-right: 4px; font-size: 26px; line-height: 1; }
   .cms-topbar > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; }
+  /* A clean bar like iOS: page colour, no rule, and only status worth reading. */
+  .cms-topbar { background: color-mix(in srgb, var(--cms-bg) 88%, transparent); border-bottom-color: transparent; }
+  .cms-topbar .cms-save-status[data-state='saved'], .cms-topbar .cms-page-presence[data-quiet] { display: none; }
+  /* A diary day's first line is its date: no file-name title, just "‹ 日記". */
+  .cms-shell:has(.diary-years) .cms-topbar > span { font-size: 0; }
+  .cms-shell:has(.diary-years) .cms-topbar > span .cms-workspace-home-link { font-size: 17px; }
   /* Another window editing this note: kept visible (conflict warning), shortened to fit. */
   .cms-topbar .cms-page-presence { display: block; order: 2; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
   /* Publication state: a small dot after the title (its label stays for screen readers). */

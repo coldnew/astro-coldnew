@@ -25,10 +25,12 @@ try {
   await peer.goto(url);
   await peer.locator('[data-slate-string]').first().waitFor();
   await page.bringToFront();
-  await page
+  // Someone only viewing is noise on a phone: it stays out of the bar.
+  const viewing = page
     .locator('.cms-page-presence')
-    .filter({ hasText: '其他視窗' })
-    .waitFor();
+    .filter({ hasText: '其他視窗' });
+  await viewing.waitFor({ state: 'attached' });
+  assert.equal(await viewing.isVisible(), false, 'viewers hidden on phones');
   for (const width of [320, 390, 640]) {
     await page.setViewportSize({ width, height: 844 });
     const trigger = page.getByLabel('筆記工具', { exact: true });
@@ -92,7 +94,7 @@ try {
       };
     });
     assert.equal(layout.overflow, false);
-    // One navigation row: page actions live in the "…" menu, "saved" is not shown; the other-window warning stays.
+    // One navigation row: page actions live in the "…" menu, "saved" and mere viewers are not shown (another window editing still is).
     const parts = ['presence', 'tools'];
     for (const [i, a] of parts.entries())
       for (const b of parts.slice(i + 1)) {
@@ -106,7 +108,7 @@ try {
       }
     assert.equal(layout.status.height, 0, `${width}px: saved status hidden`);
     assert.equal(layout.actions.height, 0, `${width}px: page actions folded`);
-    assert(layout.presence.height > 0);
+    assert.equal(layout.presence.height, 0, `${width}px: viewers hidden`);
     if (width === 390) {
       await mkdir('agent-screenshots', { recursive: true });
       await page.screenshot({ path: 'agent-screenshots/mobile-topbar.png' });
