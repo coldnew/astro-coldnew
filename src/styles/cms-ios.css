@@ -210,7 +210,7 @@
     display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px;
     padding: 8px 4px; border: 0; background: none; color: var(--ios-label); font: inherit; text-align: left;
   }
-  .cms-note-row + .cms-note-row { border-top: 1px solid var(--fin-divider, #f1f1ee); }
+  .cms-note-row + .cms-note-row { border-top: 1px solid var(--ios-separator); }
   .cms-note-row:active { background: var(--ios-fill); }
   .cms-note-row > span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .cms-note-row :is(strong, small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -244,7 +244,7 @@
   /* 頁面 in 帳本's look: white page, plain rows with dividers, no file icons; a series reads as a bold group like 帳本's 銀行. */
   .cms-sidebar { background: var(--ios-cell); }
   .cms-post-list { margin: 0 8px 0 0; border-radius: 0; background: none; }
-  .cms-post-list .cms-tree-row + .cms-tree-row { box-shadow: inset 0 1px 0 var(--fin-divider, #f1f1ee); }
+  .cms-post-list .cms-tree-row + .cms-tree-row { box-shadow: inset 0 1px 0 var(--ios-separator); }
   .cms-post-list .cms-tree-page > svg { display: none; }
   .cms-post-list .cms-tree-row { border-radius: 0; }
   .cms-post-list .cms-tree-page:not(.active, :active) { background: none; }
