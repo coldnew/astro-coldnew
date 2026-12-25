@@ -118,6 +118,14 @@ describe('filterPages', () => {
       'c',
     ]);
     expect(ids(filterPages(dated, '', 'all', 'date'))).toEqual(['c', 'b', 'a']);
+    // A published page goes by the date the public blog shows.
+    expect(
+      ids(
+        filterPages(dated, '', 'all', 'date', undefined, {
+          a: '2027-01-01T00:00:00.000Z',
+        })
+      )
+    ).toEqual(['a', 'c', 'b']);
     expect(ids(filterPages(dated, '', 'all', 'updated'))).toEqual([
       'a',
       'b',

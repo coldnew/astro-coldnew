@@ -1069,8 +1069,16 @@ export function CmsApp() {
       ),
     [posts]
   );
+  // The date coldnew.github.io shows for each published page.
+  const publicDates = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(publicationPages).map(([id, entry]) => [id, entry.date])
+      ),
+    [publicationPages]
+  );
   const { query, setQuery, filter, setFilter, sort, setSort, filteredPosts } =
-    usePageTreeFilter(posts, workspaceId);
+    usePageTreeFilter(posts, workspaceId, publicDates);
   // Items used most lately, at the top of the bare / menu (this browser).
   const [slashHistory, setSlashHistory] = useState<SlashHistory>(() => {
     try {

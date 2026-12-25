@@ -15,8 +15,14 @@ export function filterPages(
   query: string,
   filter: FilterMode,
   sort: SortMode,
-  textMatches?: ReadonlySet<string>
+  textMatches?: ReadonlySet<string>,
+  publicDates: Readonly<Record<string, string | undefined>> = {}
 ) {
+  // 日期 matches the public blog: a published post by the date it shows there.
+  const dated = (post: PostSummary) => {
+    const value = publicDates[post.id];
+    return value ? new Date(value).getTime() : getPostTime(post, 'date');
+  };
   const search = query.trim().toLowerCase();
   return posts
     .filter((post) => {
@@ -40,8 +46,7 @@ export function filterPages(
     .sort((a, b) => {
       if (sort === 'manual') return 0;
       if (sort === 'title') return a.title.localeCompare(b.title);
-      if (sort === 'date')
-        return getPostTime(b, 'date') - getPostTime(a, 'date');
+      if (sort === 'date') return dated(b) - dated(a);
       return getPostTime(b, 'updated') - getPostTime(a, 'updated');
     });
 }
@@ -50,7 +55,11 @@ export function filterPages(
  * The sidebar's search box, filter tabs and sort order over `posts`, the
  * pages of `workspaceId`.
  */
-export function usePageTreeFilter(posts: PostSummary[], workspaceId = '') {
+export function usePageTreeFilter(
+  posts: PostSummary[],
+  workspaceId = '',
+  publicDates?: Readonly<Record<string, string | undefined>>
+) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
   const [sort, setSort] = useState<SortMode>('date');
@@ -69,8 +78,8 @@ export function usePageTreeFilter(posts: PostSummary[], workspaceId = '') {
     [found]
   );
   const filteredPosts = useMemo(
-    () => filterPages(posts, query, filter, sort, textMatches),
-    [filter, posts, query, sort, textMatches]
+    () => filterPages(posts, query, filter, sort, textMatches, publicDates),
+    [filter, posts, query, sort, textMatches, publicDates]
   );
   return { query, setQuery, filter, setFilter, sort, setSort, filteredPosts };
 }
