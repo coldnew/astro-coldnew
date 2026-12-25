@@ -1,5 +1,5 @@
 import {
-  FilePlus2,
+  CircleCheck,
   House,
   LayoutDashboard,
   List,
@@ -14,29 +14,39 @@ import '../../styles/cms-ios.css';
 
 type Props = {
   sidebarOpen: boolean;
+  /** Which screen is showing, so its tab lights up. */
+  active?: 'home' | 'tasks';
   onPages: () => void;
   onSearch: () => void;
   onNew: () => void;
   onHome: () => void;
+  onTasks: () => void;
   disabled?: boolean;
 };
 
 /**
- * iPhone tab bar, home first: the four things reached for most, at the bottom where a
- * thumb can reach them. CSS shows it only on touch phones and hides it while
+ * iPhone tab bar, laid out like 帳本's: home first and 新筆記 raised in the middle, at
+ * the bottom where a thumb can reach them. CSS shows it only on touch phones and hides it while
  * the keyboard is up, so it never covers the text being typed.
  */
 export function MobileTabBar({
   sidebarOpen,
+  active,
   onPages,
   onSearch,
   onNew,
   onHome,
+  onTasks,
   disabled,
 }: Props) {
   return (
     <nav className="cms-tabbar" aria-label="快速操作">
-      <button type="button" disabled={disabled} onClick={onHome}>
+      <button
+        type="button"
+        aria-pressed={!sidebarOpen && active === 'home'}
+        disabled={disabled}
+        onClick={onHome}
+      >
         <House size={22} aria-hidden="true" />
         <span>首頁</span>
       </button>
@@ -49,13 +59,26 @@ export function MobileTabBar({
         <PanelLeft size={22} aria-hidden="true" />
         <span>頁面</span>
       </button>
+      <button
+        type="button"
+        className="cms-tabbar-add"
+        disabled={disabled}
+        onClick={onNew}
+      >
+        <Plus size={26} aria-hidden="true" />
+        <span>新筆記</span>
+      </button>
       <button type="button" aria-haspopup="dialog" onClick={onSearch}>
         <Search size={22} aria-hidden="true" />
         <span>搜尋</span>
       </button>
-      <button type="button" disabled={disabled} onClick={onNew}>
-        <FilePlus2 size={22} aria-hidden="true" />
-        <span>新筆記</span>
+      <button
+        type="button"
+        aria-pressed={!sidebarOpen && active === 'tasks'}
+        onClick={onTasks}
+      >
+        <CircleCheck size={22} aria-hidden="true" />
+        <span>待辦</span>
       </button>
     </nav>
   );
@@ -97,7 +120,7 @@ export function FinanceTabBar({
     <nav className="cms-tabbar fin-tabbar" aria-label="帳本">
       {item('overview', '總覽', LayoutDashboard)}
       {item('transactions', '交易', List)}
-      <button type="button" className="fin-tabbar-add" onClick={onAdd}>
+      <button type="button" className="cms-tabbar-add" onClick={onAdd}>
         <Plus size={26} aria-hidden="true" />
         <span>記一筆</span>
       </button>

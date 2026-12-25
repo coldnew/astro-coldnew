@@ -6341,11 +6341,19 @@ export function CmsApp() {
       ) : (
         <MobileTabBar
           sidebarOpen={sidebarOpen}
+          active={
+            view === 'tasks'
+              ? 'tasks'
+              : view === 'notes' && !activeRef.current
+                ? 'home'
+                : undefined
+          }
           disabled={saving}
           onPages={() => setSidebarOpen(true)}
           onSearch={() => setQuickOpen(true)}
           onNew={() => newPost()}
           onHome={() => switchWorkspace(workspaceId)}
+          onTasks={() => openTasks()}
         />
       )}
       <aside

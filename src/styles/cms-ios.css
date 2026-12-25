@@ -388,7 +388,7 @@
 
   .cms-tabbar {
     position: fixed; inset: auto 0 0; z-index: 90;
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     background: var(--ios-bar);
     -webkit-backdrop-filter: saturate(180%) blur(20px);
@@ -404,6 +404,9 @@
   .cms-tabbar button:active { transform: scale(.94); }
   .cms-tabbar button:is([aria-pressed='true'], :active) { color: var(--ios-tint); }
   .cms-tabbar button:disabled { opacity: .4; }
+  /* The main action sits raised in the middle, as 帳本's 記一筆. */
+  .cms-tabbar .cms-tabbar-add { color: var(--ios-tint); }
+  .cms-tabbar .cms-tabbar-add svg { width: 30px; height: 30px; padding: 3px; border-radius: 50%; background: var(--ios-tint); color: var(--ios-on-tint); }
   /* Out of the way while typing and in dialogs. Not for the sidebar: hiding it as the sidebar opens leaves the sidebar unpainted on iOS; the sidebar covers it. */
   .cms-shell:has(:is([contenteditable='true'], input, textarea, select):focus) .cms-tabbar,
   .cms-shell:has(.cms-compact-note-actions[open]) .cms-tabbar,

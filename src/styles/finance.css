@@ -475,9 +475,6 @@
 
 /* 帳本 (/finance) on a phone: the bottom bar holds 總覽／交易／＋／報表／帳戶; the in-page strip only lists what 帳戶 stands for. */
 @media (pointer: coarse) and (max-width: 640px) {
-  .cms-tabbar.fin-tabbar { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .fin-tabbar .fin-tabbar-add { color: var(--ios-tint); }
-  .fin-tabbar .fin-tabbar-add svg { width: 30px; height: 30px; padding: 3px; border-radius: 50%; background: var(--ios-tint); color: var(--ios-on-tint); }
   .fin-app[data-standalone] .fin-fab { display: none; }
   .fin-app[data-standalone] .fin-tabs :is([data-fin-tab='overview'], [data-fin-tab='transactions'], [data-fin-tab='investments']) { display: none; }
   .fin-app[data-standalone]:is([data-tab='overview'], [data-tab='transactions'], [data-tab='investments']) .fin-tabs { display: none; }

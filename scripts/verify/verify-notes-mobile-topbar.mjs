@@ -138,7 +138,7 @@ try {
   await row.waitFor();
   assert.equal(await page.getByRole('region', { name: '今天' }).count(), 1);
   // The tab bar's 頁面／搜尋／新筆記／首頁 stay at thumb reach.
-  for (const name of ['頁面', '搜尋', '新筆記', '首頁'])
+  for (const name of ['頁面', '搜尋', '新筆記', '首頁', '待辦'])
     assert.equal(
       await page
         .getByRole('navigation', { name: '快速操作' })
