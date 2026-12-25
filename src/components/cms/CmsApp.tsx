@@ -75,10 +75,12 @@ import { handleContainerKeys } from './container-keys';
 import { DatabaseHost, DatabaseView, RowProperties } from './DatabaseView';
 import {
   DIARY_TAG_EVENT,
+  DiaryCalendar,
   DiaryHome,
   DiaryReader,
   DiarySearch,
   DiarySidebar,
+  type DiaryTab,
   DiaryTabBar,
   DiaryYears,
 } from './DiaryApp';
@@ -1606,7 +1608,9 @@ export function CmsApp() {
     'notes' | 'library' | 'chat' | 'tasks' | 'trash' | 'finance' | 'diary'
   >(DIARY_APP ? 'diary' : 'notes');
   // 日記's search replaces its home (回顧) until a day or another tab opens.
-  const [diarySearch, setDiarySearch] = useState(false);
+  const [diaryPane, setDiaryPane] = useState<'home' | 'calendar' | 'search'>(
+    'home'
+  );
   const [diarySearchQuery, setDiarySearchQuery] = useState('');
   const [financeTab, setFinanceTab] = useState<FinanceTab>('overview');
   const [financeOverview, setFinanceOverview] = useState<Overview>();
@@ -6373,7 +6377,7 @@ export function CmsApp() {
   const searchDiaryTag = useRef<(tag: string) => void>(() => {});
   searchDiaryTag.current = (tag) => {
     setDiarySearchQuery(`#${tag}`);
-    setDiarySearch(true);
+    setDiaryPane('search');
     if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
   };
   useEffect(() => {
@@ -6384,22 +6388,22 @@ export function CmsApp() {
   }, []);
   // 日記's three places, shared by its phone tab bar and wide-screen sidebar.
   const diaryNav = {
-    tab: (view === 'diary' && !selectedPath
-      ? diarySearch
-        ? 'search'
-        : 'home'
-      : 'today') as 'today' | 'home' | 'search',
+    tab: (view === 'diary' && !selectedPath ? diaryPane : 'today') as DiaryTab,
     onToday: () => {
-      setDiarySearch(false);
+      setDiaryPane('home');
       void openDaily();
     },
     onHome: () => {
-      setDiarySearch(false);
+      setDiaryPane('home');
       switchWorkspace(workspaceId);
+    },
+    onCalendar: () => {
+      setDiaryPane('calendar');
+      if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
     },
     onSearch: () => {
       setDiarySearchQuery('');
-      setDiarySearch(true);
+      setDiaryPane('search');
       if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
     },
   };
@@ -6587,7 +6591,7 @@ export function CmsApp() {
             {...diaryNav}
             onOpenDay={(day) => {
               setSidebarOpen(false);
-              setDiarySearch(false);
+              setDiaryPane('home');
               void openDaily(day);
             }}
           />
@@ -7260,9 +7264,9 @@ export function CmsApp() {
                   ? '日記'
                   : '帳本'
                 : view === 'diary'
-                  ? diarySearch
-                    ? '搜尋'
-                    : '回顧'
+                  ? { search: '搜尋', calendar: '日曆', home: '回顧' }[
+                      diaryPane
+                    ]
                   : view === 'library'
                     ? '頁面庫'
                     : view === 'tasks'
@@ -7891,15 +7895,20 @@ export function CmsApp() {
           currentWorkspace?.features?.includes('diary') &&
           !activeRef.current &&
           !selectedPath &&
-          (diarySearch ? (
+          (diaryPane === 'search' ? (
             <DiarySearch
               key={diarySearchQuery}
               initialQuery={diarySearchQuery}
               workspaceId={workspaceId}
               onOpenDay={(day) => {
-                setDiarySearch(false);
+                setDiaryPane('home');
                 void openDaily(day);
               }}
+            />
+          ) : diaryPane === 'calendar' ? (
+            <DiaryCalendar
+              workspaceId={workspaceId}
+              onOpenDay={(day) => void openDaily(day)}
             />
           ) : (
             <DiaryHome

@@ -361,3 +361,19 @@
 .diary-week-grid b { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: rgb(0 0 0 / 45%); font-size: 1.1rem; }
 .diary-week-text { color: var(--cms-text-muted); line-height: 1.6; }
 .diary-more { width: 100%; min-height: 44px; border: 0; color: var(--cms-accent, #0a84ff); background: none; font: inherit; }
+
+/* 日曆: a month of days, each written day showing its photo. */
+.diary-calendar { overflow-x: hidden; }
+.diary-calendar-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+.diary-calendar-head button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; color: var(--cms-accent); background: none; }
+.diary-calendar-head button:disabled { color: var(--cms-border); }
+.diary-calendar-month { position: relative; font-size: 1.125rem; font-weight: 700; }
+.diary-calendar-month input { position: absolute; inset: 0; width: 100%; opacity: 0; }
+.diary-calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.diary-calendar-weekday { padding-bottom: 4px; color: var(--cms-text-muted); font-size: 0.75rem; text-align: center; }
+.diary-calendar-grid button { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; overflow: hidden; border: 0; border-radius: 8px; color: var(--cms-text); background: none; font: inherit; }
+.diary-calendar-grid button:disabled { color: var(--cms-border); }
+.diary-calendar-grid button.written:not(:has(img))::after { content: ''; position: absolute; bottom: 6px; width: 5px; height: 5px; border-radius: 50%; background: var(--cms-accent); }
+.diary-calendar-grid button.today { box-shadow: inset 0 0 0 2px var(--cms-accent); }
+.diary-calendar-grid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.diary-calendar-grid img + b { position: relative; color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / 70%); }

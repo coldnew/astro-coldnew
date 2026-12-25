@@ -8,6 +8,7 @@ import {
   diarySegments,
   diaryText,
   diaryWeeks,
+  monthGrid,
   pastYears,
   randomDay,
   reviewStats,
@@ -202,4 +203,13 @@ test('a story plays each photo, then each passage, day by day', async () => {
   expect(slides[3]).toMatchObject({ text: '晚上 連結' });
   expect(slideDuration({ day: 'x', kind: 'photo', src: 'a' })).toBe(5000);
   expect(slideDuration({ day: 'x', kind: 'text', text: '短' })).toBe(4000);
+});
+
+test('a month grid starts on Monday and pads to whole weeks', () => {
+  const cells = monthGrid('2026-12');
+  // 2026-12-01 is a Tuesday: one blank before it.
+  expect(cells.slice(0, 2)).toEqual(['', '2026-12-01']);
+  expect(cells.filter(Boolean)).toHaveLength(31);
+  expect(cells.length % 7).toBe(0);
+  expect(monthGrid('2027-02').filter(Boolean).at(-1)).toBe('2027-02-28');
 });

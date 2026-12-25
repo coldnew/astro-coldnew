@@ -206,17 +206,14 @@ try {
     );
     await page
       .getByRole('navigation', { name: '日記' })
-      .getByRole('button', { name: '回顧' })
+      .getByRole('button', { name: '日曆' })
       .click();
-    // 補寫: picking any past date opens that day, creating the entry.
+    // 日曆: any month; tapping an empty past day opens it, creating the entry.
     const backfill = `${year - 5}-03-14`;
+    await page.getByLabel('選擇月份').fill(backfill.slice(0, 7));
     await page
-      .locator('.diary-home')
-      .getByLabel('補寫哪一天的日記')
-      .fill(backfill);
-    await page
-      .locator('.diary-home')
-      .getByRole('button', { name: '寫這天' })
+      .getByRole('group', { name: `${year - 5} 年 3 月` })
+      .getByRole('button', { name: '3 月 14 日', exact: true })
       .click();
     await page.waitForURL((url) =>
       url.href.includes(encodeURIComponent(backfill))
@@ -268,7 +265,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 補寫 a past date, empty past days cleaned up, 回顧 (story circles, weeks), written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, 日曆 opens a past date, empty past days cleaned up, 回顧 (story circles, weeks), written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px passed.`
     );
   }
 } catch (error) {

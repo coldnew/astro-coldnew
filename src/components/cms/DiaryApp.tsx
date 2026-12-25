@@ -1,6 +1,9 @@
 import {
   BookOpen,
+  CalendarDays,
   CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ImagePlus,
   PenLine,
@@ -679,7 +682,7 @@ const plainSnippet = (text: string) =>
     .slice(0, 120);
 
 /**
- * 日記's home: 補寫, story circles (本週 and 那年今日), then the weeks you
+ * 日記's home: story circles (本週 and 那年今日), then the weeks you
  * wrote, newest first, each playing as a story.
  */
 export function DiaryHome({
@@ -741,7 +744,6 @@ export function DiaryHome({
     });
   return (
     <div className="diary-home">
-      <DiaryPickDay onOpenDay={onOpenDay} />
       <DiaryRings
         rings={rings}
         seen={seen}
@@ -962,22 +964,34 @@ export function DiarySearch({
 }
 
 /** 日記's tab bar: 回顧, today's entry, and search. */
+export type DiaryTab = 'today' | 'home' | 'calendar' | 'search';
+
 export function DiaryTabBar({
   onToday,
   onHome,
+  onCalendar,
   onSearch,
   tab,
 }: {
   onToday: () => void;
   onHome: () => void;
+  onCalendar: () => void;
   onSearch: () => void;
-  tab: 'today' | 'home' | 'search';
+  tab: DiaryTab;
 }) {
   return (
     <nav className="cms-tabbar" aria-label="日記">
       <button type="button" aria-pressed={tab === 'home'} onClick={onHome}>
         <BookOpen size={22} aria-hidden="true" />
         <span>回顧</span>
+      </button>
+      <button
+        type="button"
+        aria-pressed={tab === 'calendar'}
+        onClick={onCalendar}
+      >
+        <CalendarDays size={22} aria-hidden="true" />
+        <span>日曆</span>
       </button>
       {/* Writing today is the main action, raised in the middle as in 帳本. */}
       <button
@@ -1022,14 +1036,16 @@ export function DiarySidebar({
   tab,
   onToday,
   onHome,
+  onCalendar,
   onSearch,
   onOpenDay,
 }: {
   days: string[];
   current?: string;
-  tab: 'today' | 'home' | 'search';
+  tab: DiaryTab;
   onToday: () => void;
   onHome: () => void;
+  onCalendar: () => void;
   onSearch: () => void;
   onOpenDay: (day: string) => void;
 }) {
@@ -1041,6 +1057,7 @@ export function DiarySidebar({
       tab === 'today' && current === dayString(new Date()),
     ],
     ['回顧', BookOpen, onHome, tab === 'home'],
+    ['日曆', CalendarDays, onCalendar, tab === 'calendar'],
     ['搜尋', Search, onSearch, tab === 'search'],
   ];
   return (
@@ -1149,5 +1166,164 @@ function DiaryDays({
         </details>
       ))}
     </>
+  );
+}
+
+/** The days of `month` (YYYY-MM) as calendar weeks, Monday first; blanks are ''. */
+export function monthGrid(month: string) {
+  const first = noon(`${month}-01`);
+  const blanks = (first.getDay() + 6) % 7;
+  const length = new Date(
+    first.getFullYear(),
+    first.getMonth() + 1,
+    0
+  ).getDate();
+  const cells = [
+    ...Array<string>(blanks).fill(''),
+    ...Array.from(
+      { length },
+      (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`
+    ),
+  ];
+  while (cells.length % 7) cells.push('');
+  return cells;
+}
+
+const shiftMonth = (month: string, by: number) => {
+  const date = noon(`${month}-01`);
+  date.setMonth(date.getMonth() + by);
+  return dayString(date).slice(0, 7);
+};
+
+/**
+ * 日曆: a month per page with each written day's photo (or a dot). Tapping a
+ * past day opens it, writing it if empty; swipe or the arrows change month.
+ */
+export function DiaryCalendar({
+  workspaceId,
+  onOpenDay,
+}: {
+  workspaceId: string;
+  onOpenDay: (day: string) => void;
+}) {
+  const today = dayString(new Date());
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [loaded, setLoaded] = useState<{
+    month: string;
+    entries: DiaryEntry[];
+  }>();
+  const [story, setStory] = useState<DiaryEntry[]>();
+  const swipe = useRef<number>(undefined);
+  useEffect(() => {
+    let live = true;
+    const end = monthGrid(month).filter(Boolean).at(-1);
+    fetchJson<{ entries: DiaryEntry[] }>(
+      `/api/workspace/daily/range?workspace=${encodeURIComponent(workspaceId)}&from=${month}-01&to=${end}`
+    )
+      .then((data) => live && setLoaded({ month, entries: data.entries }))
+      .catch(() => live && setLoaded({ month, entries: [] }));
+    return () => {
+      live = false;
+    };
+  }, [workspaceId, month]);
+  const entries = loaded?.month === month ? loaded.entries : [];
+  const byDay = new Map(entries.map((entry) => [entry.day, entry]));
+  const go = (by: number) => {
+    const next = shiftMonth(month, by);
+    if (next <= today.slice(0, 7)) setMonth(next);
+  };
+  return (
+    <div
+      className="diary-home diary-calendar"
+      onTouchStart={(event) => {
+        swipe.current = event.touches[0]?.clientX;
+      }}
+      onTouchEnd={(event) => {
+        const start = swipe.current;
+        const end = event.changedTouches[0]?.clientX;
+        swipe.current = undefined;
+        if (start === undefined || end === undefined) return;
+        if (Math.abs(end - start) > 60) go(end < start ? 1 : -1);
+      }}
+    >
+      <header className="diary-calendar-head">
+        <button type="button" aria-label="上個月" onClick={() => go(-1)}>
+          <ChevronLeft size={22} aria-hidden="true" />
+        </button>
+        {/* The label shows the month in Chinese; the invisible month field over it opens the picker. */}
+        <label className="diary-calendar-month">
+          {month.slice(0, 4)} 年 {Number(month.slice(5))} 月
+          <input
+            type="month"
+            aria-label="選擇月份"
+            value={month}
+            max={today.slice(0, 7)}
+            onChange={(event) => {
+              if (/^\d{4}-\d{2}$/.test(event.target.value))
+                setMonth(event.target.value);
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          aria-label="下個月"
+          disabled={month >= today.slice(0, 7)}
+          onClick={() => go(1)}
+        >
+          <ChevronRight size={22} aria-hidden="true" />
+        </button>
+      </header>
+      {entries.length > 0 && (
+        <p className="diary-review-stats">
+          {reviewStats(entries)}
+          <button type="button" onClick={() => setStory(entries)}>
+            <Play size={14} aria-hidden="true" /> 播放這個月
+          </button>
+        </p>
+      )}
+      <div
+        className="diary-calendar-grid"
+        role="group"
+        aria-label={`${month.slice(0, 4)} 年 ${Number(month.slice(5))} 月`}
+      >
+        {['一', '二', '三', '四', '五', '六', '日'].map((name) => (
+          <span
+            key={name}
+            className="diary-calendar-weekday"
+            aria-hidden="true"
+          >
+            {name}
+          </span>
+        ))}
+        {monthGrid(month).map((day, index) => {
+          if (!day)
+            // biome-ignore lint/suspicious/noArrayIndexKey: blanks have no other identity.
+            return <span key={`blank-${index}`} />;
+          const entry = byDay.get(day);
+          const cover = entry && diaryCover(entry);
+          return (
+            <button
+              key={day}
+              type="button"
+              className={`${entry ? 'written' : ''}${day === today ? ' today' : ''}`}
+              disabled={day > today}
+              aria-label={`${Number(day.slice(5, 7))} 月 ${Number(day.slice(8))} 日${entry ? '，已寫' : ''}`}
+              onClick={() => onOpenDay(day)}
+            >
+              {cover && <img src={cover} alt="" loading="lazy" />}
+              <b>{Number(day.slice(8))}</b>
+            </button>
+          );
+        })}
+      </div>
+      {story && (
+        <DiaryStory
+          entries={story}
+          label={`${month.slice(0, 4)} 年 ${Number(month.slice(5))} 月`}
+          onOpenDay={onOpenDay}
+          onClose={() => setStory(undefined)}
+        />
+      )}
+    </div>
   );
 }
