@@ -134,11 +134,13 @@ try {
   });
   assert.equal(await backLink.isVisible(), true, 'back link on a note');
   await backLink.tap();
+  // The blog's home is a dashboard: a draft shows under 繼續寫.
   const row = page
-    .locator('.cms-note-row')
-    .filter({ hasText: '手機長標題測試' });
+    .getByRole('region', { name: '繼續寫' })
+    .locator('.cms-home-card')
+    .filter({ hasText: '手機長標題測試' })
+    .first();
   await row.waitFor();
-  assert.equal(await page.getByRole('region', { name: '今天' }).count(), 1);
   // The tab bar's 頁面／搜尋／新筆記／首頁 stay at thumb reach.
   for (const name of ['頁面', '搜尋', '新筆記', '首頁', '待辦'])
     assert.equal(
@@ -151,10 +153,11 @@ try {
     );
   await row.tap();
   await page.getByLabel('筆記標題', { exact: true }).waitFor();
-  console.log('phone home: grouped note list, back link, tab bar passed');
+  console.log('phone home: 繼續寫 card, back link, tab bar passed');
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByLabel('✦ AI', { exact: true }).waitFor();
-  assert.equal(await page.getByLabel('筆記工具', { exact: true }).count(), 0);
+  // Desktop keeps four main actions in the bar; the rest stay in one ⋯ menu.
+  assert.equal(await page.getByLabel('筆記工具', { exact: true }).count(), 1);
   assert.equal(
     (await fixture.api(`page?id=${post.id}`)).post.markdown,
     post.markdown

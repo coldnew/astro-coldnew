@@ -3943,3 +3943,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] PHONE-SETTINGS01 手機進不了設定：設定只在側欄底部，日記與帳本在手機上沒有側欄可開。頂列加 `.cms-mobile-settings` ⚙︎（只在 pointer: coarse 且 ≤640px 顯示），出現在各 app 首頁與日記各分頁、不在開啟的筆記裡，點了開 ServerSettings。驗證：Playwright 手機寬度 notes/diary/finance 都能開設定、桌面不顯示；verify-notes-diary、verify-notes-pwa-settings、verify-notes-error-log；Carryseed iPhone 暫存工作區點 ⚙︎ 開到偏好設定。Tag 決定：patch。
 
 - [x] PHONE-SETTINGS02 手機設定頁無法離開、鎖定時間加長：關閉按鈕在捲動內容裡，捲下去就看不到。手機上 `.notes-settings-content > header` 改 sticky（抵銷內容 16px padding），按鈕在手機顯示「完成」（44pt）、桌面仍是 ✕。`APP_LOCK_MINUTES` 加 30、60，設定選單加「閒置 30 分鐘」「閒置 1 小時」。驗證：notes-auth 測試（30／60 可存）、Playwright 手機寬度捲到底仍可按完成關閉、verify-notes-pwa-settings／error-log／diary；Carryseed iPhone 暫存工作區捲動後點完成回到回顧。Tag 決定：patch。
+
+- [x] VERIFY-TOPBAR01 修好 verify-notes-mobile-topbar：Blog 首頁改成儀表板後，草稿出現在「繼續寫」卡片而不是 `.cms-note-row`，也沒有「今天」區；桌面版自 ce0a5473 起也把次要工具收進「筆記工具」⋯ 選單。驗證改找「繼續寫」卡片、桌面期望一個筆記工具選單。驗證：Chromium 通過。Tag 決定：none（只改驗證腳本）。
