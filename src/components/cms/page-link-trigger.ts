@@ -9,7 +9,7 @@ const AT = ['@', '＠'];
 export type LinkTrigger = {
   start: number;
   query: string;
-  opener: 'link' | 'mention' | 'emoji';
+  opener: 'link' | 'mention' | 'emoji' | 'tag';
 };
 
 /**
@@ -29,7 +29,28 @@ function emojiTrigger(text: string): LinkTrigger | null {
     : null;
 }
 
-export function findLinkTrigger(textBeforeCaret: string): LinkTrigger | null {
+/**
+ * 日記's `#旅行`: a `#` where a diary tag may start (line start, a space or
+ * punctuation, as in `DIARY_TAG`), then the tag typed so far.
+ */
+function tagTrigger(text: string): LinkTrigger | null {
+  const start = text.lastIndexOf('#');
+  if (start < 0) return null;
+  if (start > 0 && !/[\s(（，。、！？；：,;!?]/u.test(text[start - 1] ?? ''))
+    return null;
+  const query = text.slice(start + 1);
+  return /^[^\s#.,，。、！？!?:;；：()（）[\]{}<>「」『』"'`*_~]{0,40}$/u.test(
+    query
+  )
+    ? { start, query, opener: 'tag' }
+    : null;
+}
+
+/** `tags`: also `#tag` (日記 only; notes keep frontmatter tags). */
+export function findLinkTrigger(
+  textBeforeCaret: string,
+  { tags = false } = {}
+): LinkTrigger | null {
   let best: LinkTrigger | null = null;
   for (const opener of BRACKETS) {
     const start = textBeforeCaret.lastIndexOf(opener);
@@ -52,6 +73,8 @@ export function findLinkTrigger(textBeforeCaret: string): LinkTrigger | null {
   }
   const emoji = emojiTrigger(textBeforeCaret);
   if (emoji && (!best || emoji.start > best.start)) best = emoji;
+  const tag = tags ? tagTrigger(textBeforeCaret) : null;
+  if (tag && (!best || tag.start > best.start)) best = tag;
   if (!best) return null;
   // Closing brackets or long text mean the user is not choosing a page.
   if (
@@ -70,14 +93,18 @@ export function findLinkTrigger(textBeforeCaret: string): LinkTrigger | null {
 
 /**
  * Only a freshly typed opener opens the picker; old text stays inert. An
- * emoji name opens once it is long enough (the opener alone matches nothing).
+ * emoji name or a tag also opens while it is typed right up to the caret.
  */
-export function opensLinkTrigger(textBeforeCaret: string) {
-  const trigger = findLinkTrigger(textBeforeCaret);
+export function opensLinkTrigger(
+  textBeforeCaret: string,
+  { tags = false } = {}
+) {
+  const trigger = findLinkTrigger(textBeforeCaret, { tags });
   return Boolean(
     trigger &&
       (trigger.query === '' ||
-        (trigger.opener === 'emoji' &&
+        // A keyboard may commit `#冬` or `:smile` at once, opener included.
+        ((trigger.opener === 'emoji' || trigger.opener === 'tag') &&
           trigger.start + 1 + trigger.query.length === textBeforeCaret.length))
   );
 }

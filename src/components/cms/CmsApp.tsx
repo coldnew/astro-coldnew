@@ -335,6 +335,7 @@ import {
   FolderPlus,
   GitBranch,
   Globe,
+  Hash,
   History,
   Home,
   ImageIcon,
@@ -443,7 +444,8 @@ type HeadingTarget = { text: string; slug: string; depth: number };
 type LinkChoice =
   | { kind: 'page'; page: PostSummary; heading?: HeadingTarget }
   | { kind: 'date'; value: string; label: string }
-  | { kind: 'emoji'; entry: EmojiEntry };
+  | { kind: 'emoji'; entry: EmojiEntry }
+  | { kind: 'tag'; tag: string; days: number };
 
 /** A press outside an open menu closes it, as with other menus. */
 function closeOnOutsidePress(event: SyntheticEvent<HTMLDetailsElement>) {
@@ -794,7 +796,7 @@ export function CmsApp() {
         start: number;
         query: string;
         /** `[[` links to pages; `@` also offers dates; `:` picks an emoji. */
-        opener: 'link' | 'mention' | 'emoji';
+        opener: 'link' | 'mention' | 'emoji' | 'tag';
         selected: number;
       } & MenuPlacement)
     | null
@@ -991,9 +993,30 @@ export function CmsApp() {
         .then(setEmojiIndex)
         .catch(() => {});
   }, [pageLinkOpener, emojiIndex]);
+  const [diaryTagList, setDiaryTagList] = useState<
+    { tag: string; days: number }[] | null
+  >(null);
+  // Fetched when `#` first opens, then kept for this workspace.
+  useEffect(() => {
+    if (pageLinkOpener !== 'tag' || diaryTagList) return;
+    fetchJson<{ tags: { tag: string; days: number }[] }>(
+      `/api/workspace/daily/tags?workspace=${encodeURIComponent(workspaceId)}`
+    )
+      .then((data) => setDiaryTagList(data.tags))
+      .catch(() => setDiaryTagList([]));
+  }, [pageLinkOpener, diaryTagList, workspaceId]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new workspace has its own tags.
+  useEffect(() => setDiaryTagList(null), [workspaceId]);
   /** What the picker offers: dates first for `@`, then pages. */
   const linkChoices = useMemo((): LinkChoice[] => {
     if (pageLinkQuery === undefined) return [];
+    if (pageLinkOpener === 'tag') {
+      const typed = pageLinkQuery.toLowerCase();
+      return (diaryTagList ?? [])
+        .filter((item) => item.tag.startsWith(typed) && item.tag !== typed)
+        .slice(0, 8)
+        .map((item) => ({ kind: 'tag' as const, ...item }));
+    }
     if (pageLinkOpener === 'emoji')
       return searchEmoji(emojiIndex ?? [], pageLinkQuery).map((entry) => ({
         kind: 'emoji' as const,
@@ -1026,6 +1049,7 @@ export function CmsApp() {
     pageLinkOpener,
     pageLinkResults,
     emojiIndex,
+    diaryTagList,
     headingSearch,
     headingPage,
     pageHeadings,
@@ -3752,7 +3776,8 @@ export function CmsApp() {
       if (pageLinkMenu) setLinkMenu(null);
       return;
     }
-    const trigger = findLinkTrigger(caret.before);
+    // 日記 offers its #tags; notes keep frontmatter tags.
+    const trigger = findLinkTrigger(caret.before, { tags: DIARY_APP });
     const key = trigger
       ? `${blockId}:${caret.path.join()}:${trigger.start}`
       : '';
@@ -3762,7 +3787,7 @@ export function CmsApp() {
         opening &&
         trigger &&
         key !== dismissedLink.current &&
-        (opensLinkTrigger(caret.before) ||
+        (opensLinkTrigger(caret.before, { tags: DIARY_APP }) ||
           Date.now() - bracketTypedAt.current < 1000)
       )
     )
@@ -3781,6 +3806,19 @@ export function CmsApp() {
       trigger.opener === 'emoji' &&
       emojiIndex &&
       !searchEmoji(emojiIndex, trigger.query, 1).length
+    ) {
+      dismissedLink.current = key;
+      setLinkMenu(null);
+      return;
+    }
+    // A new tag (none starts like it) is just typed; nothing to pick.
+    if (
+      trigger.opener === 'tag' &&
+      diaryTagList &&
+      (!diaryTagList.length || trigger.query) &&
+      !diaryTagList.some((item) =>
+        item.tag.startsWith(trigger.query.toLowerCase())
+      )
     ) {
       dismissedLink.current = key;
       setLinkMenu(null);
@@ -3919,7 +3957,9 @@ export function CmsApp() {
       ? insertDateMention(choice.value)
       : choice.kind === 'emoji'
         ? insertEmoji(choice.entry.emoji)
-        : insertPageLink(choice.page, choice.heading);
+        : choice.kind === 'tag'
+          ? insertEmoji(`#${choice.tag} `)
+          : insertPageLink(choice.page, choice.heading);
 
   /**
    * Replaces the typed `/註腳` with a reference `[^n]` and adds `[^n]: ` at
@@ -10310,6 +10350,7 @@ export function CmsApp() {
                           mention: '提及',
                           emoji: 'Emoji',
                           link: '連結到頁面',
+                          tag: '標籤',
                         }[pageLinkMenu.opener]
                       }
                       style={menuStyle(pageLinkMenu)}
@@ -10321,6 +10362,7 @@ export function CmsApp() {
                             mention: '提及日期或頁面',
                             emoji: 'Emoji',
                             link: '連結到頁面',
+                            tag: '標籤',
                           }[pageLinkMenu.opener]
                         }
                         {pageLinkMenu.query && `：${pageLinkMenu.query}`}
@@ -10333,7 +10375,9 @@ export function CmsApp() {
                                 ? `date-${choice.value}`
                                 : choice.kind === 'emoji'
                                   ? `emoji-${choice.entry.emoji}`
-                                  : `${choice.page.id}#${choice.heading?.slug ?? ''}`
+                                  : choice.kind === 'tag'
+                                    ? `tag-${choice.tag}`
+                                    : `${choice.page.id}#${choice.heading?.slug ?? ''}`
                             }
                             type="button"
                             role="option"
@@ -10356,6 +10400,8 @@ export function CmsApp() {
                                 <span className="cms-emoji-choice">
                                   {choice.entry.emoji}
                                 </span>
+                              ) : choice.kind === 'tag' ? (
+                                <Hash size={16} aria-hidden="true" />
                               ) : choice.page.icon ? (
                                 <span aria-hidden="true">
                                   {choice.page.icon}
@@ -10368,6 +10414,11 @@ export function CmsApp() {
                               <span>
                                 <strong>{choice.label}</strong>
                                 <small>{choice.value}</small>
+                              </span>
+                            ) : choice.kind === 'tag' ? (
+                              <span>
+                                <strong>#{choice.tag}</strong>
+                                <small>{choice.days} 天</small>
                               </span>
                             ) : choice.kind === 'emoji' ? (
                               <span>
@@ -10412,7 +10463,11 @@ export function CmsApp() {
                       </div>
                       <div className="cms-slash-footer">
                         <span>↑↓ 選擇</span>
-                        <span>↵ 插入連結</span>
+                        <span>
+                          {pageLinkMenu.opener === 'tag'
+                            ? '↵ 插入'
+                            : '↵ 插入連結'}
+                        </span>
                         <span>Esc 保留文字</span>
                       </div>
                     </div>

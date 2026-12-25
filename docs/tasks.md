@@ -3929,3 +3929,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - 驗證：verify-notes-carousel 新增拖放 .mov 變成 `<NoteImage …mp4>`、不是附件；verify-notes-images（第一次失敗、重跑通過，看起來是既有的不穩定）；test:fast 1785。
 - 未做：離線時的影片佇列。
 - Tag 決策：patch。
+
+- [x] DIARY-TAG02 日記標籤自動完成：日記編輯器輸入 `#`（行首、空白或標點後）時，重用 `[[`／`@`／`:` 的選單列出 `/api/workspace/daily/tags` 的標籤與天數，篩選前綴，選取後插入 `#標籤 `。筆記不開（標籤分開的決定）。沒有相符標籤時當一般文字。驗證：page-link-trigger 單元測試、verify-notes-diary（輸入 `#旅` 選 `#旅行` 並存檔）、emoji／mentions／page-links 檢查、Carryseed iPhone 暫存工作區。Tag 決定：minor（新功能）。

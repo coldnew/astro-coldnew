@@ -239,6 +239,26 @@ try {
       .first()
       .waitFor();
     assert.equal(await page.locator('.diary-reader').count(), 0);
+    // Typing # offers the diary's tags; picking one writes it.
+    await page
+      .locator('[data-element-type="paragraph"]')
+      .filter({ hasText: '三年前的今天。' })
+      .click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' #旅', { delay: 40 });
+    await page
+      .getByRole('listbox', { name: '標籤' })
+      .getByRole('option', { name: /#旅行/ })
+      .click();
+    for (let i = 0; ; i++) {
+      const text = await readFile(
+        path.join(pages, ws, `${year - 3}-${monthDay}.mdx`),
+        'utf8'
+      );
+      if (text.includes('三年前的今天。 #旅行')) break;
+      assert(i < 80, `the picked tag is saved: ${text}`);
+      await page.waitForTimeout(100);
+    }
     await page.evaluate(() =>
       /** @type {HTMLElement | null} */ (document.activeElement)?.blur()
     );
@@ -302,7 +322,7 @@ try {
     await page.getByRole('button', { name: '釘選 #旅行' }).click();
     await page
       .locator('.diary-highlight-rows')
-      .getByRole('button', { name: /^#旅行.*1 天$/ })
+      .getByRole('button', { name: /^#旅行.*2 天$/ })
       .waitFor();
     await page
       .getByRole('navigation', { name: '日記' })
@@ -330,7 +350,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, 加照片 (photos from other days go to that day), earlier years, filling a missing year, 日曆 opens a past date, empty past days cleaned up, 回顧 (story circles, 週/月/年 photo cards), written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片 (photos from other days go to that day), earlier years, filling a missing year, 日曆 opens a past date, empty past days cleaned up, 回顧 (story circles, 週/月/年 photo cards), # offers tags, written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px passed.`
     );
   }
 } catch (error) {

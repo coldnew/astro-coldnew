@@ -86,3 +86,20 @@ it('splits [[Page#heading queries and page:ID#slug links', async () => {
   expect(splitPageLink('page:abc')).toEqual({ id: 'abc', fragment: '' });
   expect(splitPageLink('https://a')).toBeNull();
 });
+
+it('offers 日記 tags after # only when asked, where a tag can start', () => {
+  const tags = { tags: true };
+  expect(findLinkTrigger('去京都，#美', tags)).toEqual({
+    start: 4,
+    query: '美',
+    opener: 'tag',
+  });
+  expect(opensLinkTrigger('今天 #', tags)).toBe(true);
+  expect(opensLinkTrigger('今天 #冬', tags)).toBe(true);
+  // Notes keep frontmatter tags, so # is plain text there.
+  expect(findLinkTrigger('今天 #美')).toBeNull();
+  // Not inside a word, and a heading's `# ` or a finished tag closes it.
+  expect(findLinkTrigger('C#', tags)).toBeNull();
+  expect(findLinkTrigger('# 標題', tags)).toBeNull();
+  expect(findLinkTrigger('#旅行 好玩', tags)).toBeNull();
+});
