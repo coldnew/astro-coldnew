@@ -5074,6 +5074,47 @@ export function CmsApp() {
     },
   };
 
+  /**
+   * 日記's 時間: the current time (`07:40 `) at the caret, or a new last
+   * paragraph starting with it; reading shows it in a time column.
+   */
+  const insertDiaryTime = () => {
+    const now = new Date();
+    const stamp = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} `;
+    const order = editor.path.current;
+    const value = editor.getEditorValue();
+    const block =
+      typeof order === 'number'
+        ? Object.values(value).find((item) => item.meta.order === order)
+        : undefined;
+    const current = block ? editor.blockEditorsMap[block.id] : undefined;
+    // Only a caret the writer is in: a block keeps its last selection after
+    // the keyboard closes.
+    if (current?.selection && ReactEditor.isFocused(current as ReactEditor)) {
+      SlateTransforms.insertText(current, stamp);
+      return;
+    }
+    const at = Object.keys(value).length;
+    const id = editor.insertBlock('Paragraph', {
+      at,
+      focus: true,
+      elements: editor.y('paragraph', { children: [editor.y.text(stamp)] }),
+    });
+    // insertBlock focuses the start a moment later; move the caret after the
+    // time once the block's editor exists (slower on a phone).
+    const toEnd = (tries: number) => {
+      const slate = editor.blockEditorsMap[id];
+      try {
+        if (!slate) throw new Error('not ready');
+        editor.setPath({ current: at });
+        SlateTransforms.select(slate, SlateEditor.end(slate, []));
+      } catch {
+        if (tries > 0) setTimeout(() => toEnd(tries - 1), 50);
+      }
+    };
+    setTimeout(() => toEnd(10), 60);
+  };
+
   /** Notion's "+": a new paragraph below with the slash menu already open. */
   const addBlockBelow = (blockId: string) => {
     const block = editor.getEditorValue()[blockId];
@@ -8548,6 +8589,11 @@ export function CmsApp() {
                   onOpenPage={(id) => void openPageById(id)}
                   editing={diaryReading ? false : !selectedPost?.deletedAt}
                   onEdit={() => setDiaryEditing(selectedPath)}
+                  onAddTime={
+                    selectedPost?.deletedAt || diaryReading
+                      ? undefined
+                      : insertDiaryTime
+                  }
                   onAddPhoto={
                     selectedPost?.deletedAt || diaryReading
                       ? undefined

@@ -248,3 +248,24 @@
   color: var(--cms-text-muted);
   font-size: 0.875rem;
 }
+
+.diary-timed {
+  display: grid;
+  grid-template-columns: 3.25rem 1fr;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.diary-timed time {
+  color: var(--cms-text-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.diary-timed {
+  margin-block: 0.75rem;
+}
+
+.diary-timed p {
+  margin-block: 0;
+}

@@ -1,6 +1,7 @@
 import {
   BookOpen,
   CalendarPlus,
+  Clock,
   ImagePlus,
   PenLine,
   Play,
@@ -249,7 +250,7 @@ export function DiaryReader({
     <div className="diary-reader">
       {diarySegments(entry.markdown, entry.path).map((segment, index) =>
         segment.kind === 'text' ? (
-          <ChatMarkdown
+          <DiaryText
             // biome-ignore lint/suspicious/noArrayIndexKey: segments have no id and never reorder.
             key={index}
             text={segment.text}
@@ -268,6 +269,47 @@ export function DiaryReader({
         )
       )}
     </div>
+  );
+}
+
+/**
+ * Paragraphs that start with a time (`07:40 …`) as rows with the time in
+ * its own column; other paragraphs stay together as Markdown.
+ */
+export function timedBlocks(text: string) {
+  const blocks: { time?: string; text: string }[] = [];
+  for (const paragraph of text.split(/\n{2,}/)) {
+    const match = /^([01]?\d|2[0-3]):([0-5]\d)\s+([\s\S]*)$/.exec(paragraph);
+    const last = blocks.at(-1);
+    if (match)
+      blocks.push({
+        time: `${match[1].padStart(2, '0')}:${match[2]}`,
+        text: match[3],
+      });
+    else if (last && !last.time) last.text += `\n\n${paragraph}`;
+    else blocks.push({ text: paragraph });
+  }
+  return blocks;
+}
+
+function DiaryText({
+  text,
+  onOpenPage,
+}: {
+  text: string;
+  onOpenPage: (id: string) => void;
+}) {
+  return timedBlocks(text).map((block, index) =>
+    block.time ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: blocks never reorder.
+      <div key={index} className="diary-timed">
+        <time>{block.time}</time>
+        <ChatMarkdown text={block.text} onOpenPage={onOpenPage} />
+      </div>
+    ) : (
+      // biome-ignore lint/suspicious/noArrayIndexKey: as above.
+      <ChatMarkdown key={index} text={block.text} onOpenPage={onOpenPage} />
+    )
   );
 }
 
@@ -303,7 +345,7 @@ function DiaryEntryBody({
   return (
     <>
       <DiaryPhotos entry={entry} />
-      {text && <ChatMarkdown text={text} onOpenPage={onOpenPage} />}
+      {text && <DiaryText text={text} onOpenPage={onOpenPage} />}
     </>
   );
 }
@@ -336,6 +378,7 @@ export function DiaryYears({
   onOpenDay,
   onOpenPage,
   onAddPhoto,
+  onAddTime,
   editing,
   onEdit,
 }: {
@@ -349,6 +392,8 @@ export function DiaryYears({
   onOpenPage: (id: string) => void;
   /** Pick photos for this day's entry; left out for a read-only page. */
   onAddPhoto?: () => void;
+  /** Writes the current time (`07:40 `) where the caret is. */
+  onAddTime?: () => void;
 }) {
   const entries = useSameDay(workspaceId, day.slice(5), refresh);
   const years = pastYears(day, entries);
@@ -368,6 +413,19 @@ export function DiaryYears({
           <button type="button" className="diary-add-photo" onClick={onEdit}>
             <PenLine size={18} aria-hidden="true" />
             <span>編輯</span>
+          </button>
+        )}
+        {onAddTime && (
+          <button
+            type="button"
+            className="diary-add-photo"
+            // Keep the caret in the text.
+            onPointerDown={(event) => event.preventDefault()}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={onAddTime}
+          >
+            <Clock size={18} aria-hidden="true" />
+            <span>時間</span>
           </button>
         )}
         {onAddPhoto && (

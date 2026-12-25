@@ -11,6 +11,7 @@ import {
   reviewRange,
   reviewStats,
   searchSnippet,
+  timedBlocks,
 } from './DiaryApp';
 
 const entry = (day: string) => ({
@@ -148,4 +149,19 @@ test('回顧 stats count days, characters and the usual hour, with no streaks', 
     ])
   ).toBe('寫了 3 天 · 7 字 · 多在晚上 10 點寫');
   expect(reviewStats([day('字'.repeat(12000))])).toBe('寫了 1 天 · 1.2 萬字');
+});
+
+test('paragraphs starting with a time read as timed rows', () => {
+  expect(
+    timedBlocks(
+      '早上醒來\n\n還很睏\n\n7:40 出門\n\n12:05 午餐 **拉麵**\n\n晚上補記'
+    )
+  ).toEqual([
+    { text: '早上醒來\n\n還很睏' },
+    { time: '07:40', text: '出門' },
+    { time: '12:05', text: '午餐 **拉麵**' },
+    { text: '晚上補記' },
+  ]);
+  // A time in the middle of a sentence is just text.
+  expect(timedBlocks('約 7:40 出門')).toEqual([{ text: '約 7:40 出門' }]);
 });
