@@ -180,6 +180,7 @@
   .cms-topbar > span { display: block; flex: 1; min-width: 0; color: var(--ios-label); font-size: 14px; font-weight: 600; }
   .cms-topbar > span :is(.cms-workspace-home-link, span) { display: none; }
   .cms-mobile-workspace-picker { display: flex; position: relative; flex: 0 1 110px; min-width: 0; align-items: center; }
+  .cms-mobile-settings { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; padding: 0; border: 0; background: transparent; color: var(--ios-tint); }
   .cms-mobile-workspace-picker select { appearance: none; width: 100%; min-width: 0; min-height: 44px; padding: 0 22px 0 4px; border: 0; background: transparent; color: var(--ios-tint); font: inherit; font-size: 16px; font-weight: 600; text-overflow: ellipsis; }
   .cms-mobile-workspace-picker svg { position: absolute; right: 4px; pointer-events: none; color: var(--ios-tint); }
   .cms-topbar :is(.cms-mobile-workspace-picker, .cms-workspace-home-link)[hidden] { display: none; }

@@ -3939,3 +3939,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] DIARY-REVIEW03 回顧卡片點了先閱讀：使用者反映點回顧怎樣都跳到限動。`DiaryPeriodCard` 改成點一下展開該期間的每天（日期按鈕開那天、`DiaryEntryBody` 照片與文字），展開區有「播放限動」按鈕。驗證：verify-notes-diary（點卡片看到內容且沒開限動，再按播放限動）、Carryseed iPhone 暫存工作區。Tag 決定：patch（修正行為）。
 
 - [x] DIARY-REVIEW04 回顧加「日」與 Face ID 開關：`diaryPeriods` 支援 `day`（標題 `12/24 週四`），回顧選項 日／週／月／年、預設日；日卡片點了直接開那天、副標不寫「寫了 1 天」；純文字卡片去掉標題 `##` 與 MDX 跳脫（`https\://`）。設定 → 密碼 → App 鎖定改用 PreferenceRow：「需要 Face ID 解鎖」開關（關 = 0，開 = 5 分鐘）＋開啟時的鎖定時間。驗證：diary-app 單元測試、verify-notes-diary、verify-notes-pwa-settings、設定畫面截圖、Carryseed iPhone 暫存工作區。Tag 決定：minor。
+
+- [x] PHONE-SETTINGS01 手機進不了設定：設定只在側欄底部，日記與帳本在手機上沒有側欄可開。頂列加 `.cms-mobile-settings` ⚙︎（只在 pointer: coarse 且 ≤640px 顯示），出現在各 app 首頁與日記各分頁、不在開啟的筆記裡，點了開 ServerSettings。驗證：Playwright 手機寬度 notes/diary/finance 都能開設定、桌面不顯示；verify-notes-diary、verify-notes-pwa-settings、verify-notes-error-log；Carryseed iPhone 暫存工作區點 ⚙︎ 開到偏好設定。Tag 決定：patch。

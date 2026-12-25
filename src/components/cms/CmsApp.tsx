@@ -7426,6 +7426,18 @@ export function CmsApp() {
                               ? '未命名筆記'
                               : '首頁')}
           </span>
+          {/* Phones have no sidebar footer in reach: 設定 sits on each app's home. */}
+          {(!activeRef.current || view === 'diary') && (
+            <button
+              type="button"
+              className="cms-mobile-settings"
+              aria-label="設定"
+              title="設定"
+              onClick={() => setServerSettingsOpen(true)}
+            >
+              <Settings size={20} aria-hidden="true" />
+            </button>
+          )}
           {activeRef.current && (
             <DocumentOutline
               open={outlineOpen}

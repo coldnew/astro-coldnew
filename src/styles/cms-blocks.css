@@ -47,7 +47,7 @@
 .cms-sidebar-workspace-picker { position: relative; flex: 1; min-width: 0; }
 .cms-sidebar-workspace-picker svg { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--cms-text-muted); }
 .cms-sidebar-header select { min-width: 0; width: 100%; border: 0; background: transparent; color: var(--note-ink); font: inherit; font-size: 14px; font-weight: 600; padding: 6px 0; cursor: pointer; }
-.cms-mobile-workspace-picker { display: none; }
+.cms-mobile-workspace-picker, .cms-mobile-settings { display: none; }
 .cms-sidebar-header button { min-height: 30px; width: 30px; padding: 4px; border: 0; color: var(--cms-text-muted); background: transparent; }
 .cms-sidebar-header button:disabled, .cms-workspace-home > button:disabled { opacity: .45; cursor: default; }
 .cms-sidebar .cms-post-list { flex: 1 0 auto; padding: 0; overflow: visible; }
