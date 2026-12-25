@@ -3957,3 +3957,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] AUTH-RACE01 `auth.json` 寫壞導致伺服器全部回 500：同一行程兩次 save 共用 `auth.json.<pid>.tmp`，writeFile 交錯後較短的內容蓋在較長的上面，留下尾巴（之前 log 裡的 rename ENOENT 也是這個）。暫存檔名加上亂數。已修復使用者的 auth.json（保留第一段完整 JSON：密碼、5 個登入、1 個通行密鑰、lockMinutes 60；壞檔備份在 scratchpad）。測試：12 個同時登入後檔案仍可讀、重開後不回 500；舊程式碼 3/3 失敗。Release decision: patch。
 
 - [x] HISTORY-DIFF01 版本紀錄比較方向相反：原本是「目前內容 → 這個版本」，新加的字顯示成紅色 −。改為 lineDiff(舊版本, 目前內容)，圖例改「這個版本 → 目前內容」。verify-notes-versions 跟著改方向後通過。另依使用者要求修復 2026-12-25 日記：存檔失敗時檔案最後一行被截斷，補回整句（原檔備份在 scratchpad）。Release decision: patch。
+
+- [x] DIARY-EDIT02 日記「編輯」移到上方工具列：閱讀時頂列顯示「編輯」，寫的時候變「完成」（先儲存，存成功才回到閱讀）。內容區的編輯按鈕拿掉，時間／加照片留在日期列。Carryseed（暫存工作區）看過：編輯 → 完成 → 編輯。verify-notes-diary 加上 完成 回到閱讀的檢查並通過。Release decision: patch。

@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Clock,
   ImagePlus,
-  PenLine,
   Play,
   Plus,
   Search,
@@ -459,15 +458,10 @@ export function DiaryYears({
   onOpenPage,
   onAddPhoto,
   onAddTime,
-  editing,
-  onEdit,
 }: {
   workspaceId: string;
   day: string;
   refresh?: unknown;
-  /** false while the day is open for reading: shows 編輯. */
-  editing?: boolean;
-  onEdit?: () => void;
   onOpenDay: (day: string) => void;
   onOpenPage: (id: string) => void;
   /** Pick photos for this day's entry; left out for a read-only page. */
@@ -489,12 +483,6 @@ export function DiaryYears({
     <section className="diary-years" aria-label="往年的這一天">
       <div className="diary-date-row">
         <p className="diary-date">{diaryDateLine(day)}</p>
-        {editing === false && onEdit && (
-          <button type="button" className="diary-add-photo" onClick={onEdit}>
-            <PenLine size={18} aria-hidden="true" />
-            <span>編輯</span>
-          </button>
-        )}
         {onAddTime && (
           <button
             type="button"

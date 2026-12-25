@@ -78,6 +78,7 @@
     background: var(--ios-fill); color: var(--ios-tint); font-size: 15px; font-weight: 600;
   }
   .cms-compact-note-actions > summary { color: var(--ios-tint); font-size: 15px; }
+  .cms-topbar .cms-diary-edit-toggle { min-width: 44px; min-height: 44px; color: var(--ios-tint); font-size: 17px; }
   .cms-topbar .cms-save-status, .cms-topbar .cms-page-presence { color: var(--ios-label-2); font-size: 13px; }
 
   /* Sidebar: a full-height sheet with grouped rows. */

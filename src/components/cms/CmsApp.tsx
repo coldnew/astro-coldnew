@@ -7553,6 +7553,26 @@ export function CmsApp() {
                 {moveNotice.text}
               </span>
             )}
+            {/* A diary day opens for reading; 編輯／完成 lives in the top bar like iOS. */}
+            {DIARY_APP &&
+              typeof selectedPost?.frontmatter?.daily === 'string' &&
+              !selectedPost?.deletedAt && (
+                <button
+                  type="button"
+                  className="cms-diary-edit-toggle"
+                  onClick={async () => {
+                    if (diaryReading) {
+                      setDiaryEditing(selectedPath);
+                      return;
+                    }
+                    if (dirtyRef.current) await saveRef.current();
+                    // Stay in the editor when the save did not go through.
+                    if (!dirtyRef.current) setDiaryEditing(undefined);
+                  }}
+                >
+                  {diaryReading ? '編輯' : '完成'}
+                </button>
+              )}
             <button
               type="button"
               className="cms-ai-topbar-trigger"
@@ -8778,8 +8798,6 @@ export function CmsApp() {
                   refresh={selectedPost?.revision}
                   onOpenDay={(day) => void openDaily(day)}
                   onOpenPage={(id) => void openPageById(id)}
-                  editing={diaryReading ? false : !selectedPost?.deletedAt}
-                  onEdit={() => setDiaryEditing(selectedPath)}
                   onAddTime={
                     selectedPost?.deletedAt || diaryReading
                       ? undefined
