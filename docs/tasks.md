@@ -3955,3 +3955,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] SAVE-IDB01 iPhone 儲存卡在「本機草稿保存逾時」：iOS 主畫面 App 回到前景時 IndexedDB 連線可能失效、請求永不回應，草稿寫入卡住超過 5 秒，儲存因 retainDraftBeforeSave 逾時而不送出。browserDraftStore 的交易改為 3 秒逾時，逾時即丟棄連線（下次重開）並改用記憶體暫存，儲存照常送出。測試：note-drafts-hang.test.ts（假的永不回應 indexedDB）。日記瀏覽器檢查通過。注意：createIfAbsent/remove/replace 仍直接用連線，未加逾時。Release decision: patch（修正儲存失敗）。
 
 - [x] AUTH-RACE01 `auth.json` 寫壞導致伺服器全部回 500：同一行程兩次 save 共用 `auth.json.<pid>.tmp`，writeFile 交錯後較短的內容蓋在較長的上面，留下尾巴（之前 log 裡的 rename ENOENT 也是這個）。暫存檔名加上亂數。已修復使用者的 auth.json（保留第一段完整 JSON：密碼、5 個登入、1 個通行密鑰、lockMinutes 60；壞檔備份在 scratchpad）。測試：12 個同時登入後檔案仍可讀、重開後不回 500；舊程式碼 3/3 失敗。Release decision: patch。
+
+- [x] HISTORY-DIFF01 版本紀錄比較方向相反：原本是「目前內容 → 這個版本」，新加的字顯示成紅色 −。改為 lineDiff(舊版本, 目前內容)，圖例改「這個版本 → 目前內容」。verify-notes-versions 跟著改方向後通過。另依使用者要求修復 2026-12-25 日記：存檔失敗時檔案最後一行被截斷，補回整句（原檔備份在 scratchpad）。Release decision: patch。

@@ -71,7 +71,7 @@ export function HistoryPanel({
   const diff = useMemo(
     () =>
       content?.id === selected
-        ? foldDiff(lineDiff(current, content.markdown))
+        ? foldDiff(lineDiff(content.markdown, current))
         : [],
     [content, current, selected]
   );
@@ -118,8 +118,8 @@ export function HistoryPanel({
           {content?.id === selected && (
             <>
               <p className="cms-history-legend">
-                <span className="removed">目前內容</span> →{' '}
-                <span className="added">這個版本</span>
+                <span className="removed">這個版本</span> →{' '}
+                <span className="added">目前內容</span>
               </p>
               {unchanged ? (
                 <p>這個版本的正文與目前相同。</p>

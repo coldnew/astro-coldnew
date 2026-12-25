@@ -110,8 +110,8 @@ try {
     // Oldest version: the diff shows what restoring would change.
     await list.getByRole('button').nth(1).click();
     const diff = dialog.locator('.cms-history-diff');
-    await diff.locator('.added', { hasText: 'Version one.' }).waitFor();
-    await diff.locator('.removed', { hasText: 'Version three.' }).waitFor();
+    await diff.locator('.removed', { hasText: 'Version one.' }).waitFor();
+    await diff.locator('.added', { hasText: 'Version three.' }).waitFor();
     assert.equal(await diff.locator('.added, .removed').count(), 2);
     await mkdir('agent-screenshots', { recursive: true });
     await page.screenshot({ path: `agent-screenshots/versions-${name}.png` });
