@@ -3922,3 +3922,10 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - 筆記與日記本來就都在 ⌘K（勾「所有工作區」）。帳戶名稱未納入。
 - 驗證：verify-notes-finance-app（⌘K 從筆記找到「麵店」→ 交易搜尋框帶入）、verify-notes-quick-search（Chromium）、test:fast 1785。未在 Carryseed 測（暫存工作區沒有帳本）。
 - Tag 決策：minor（新的搜尋結果）。
+
+## VIDEO02 拖放／貼上影片（2026-12-25）
+
+- [x] 編輯器的拖放與貼上改用 `isMedia`（圖片或影片），影片走 `handleImageFiles`（mp4 轉檔）而不是附件。
+- 驗證：verify-notes-carousel 新增拖放 .mov 變成 `<NoteImage …mp4>`、不是附件；verify-notes-images（第一次失敗、重跑通過，看起來是既有的不穩定）；test:fast 1785。
+- 未做：離線時的影片佇列。
+- Tag 決策：patch。

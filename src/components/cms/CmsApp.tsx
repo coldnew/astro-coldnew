@@ -5954,8 +5954,10 @@ export function CmsApp() {
     }
   };
 
+  // Videos go in as playable media too, the same way the picker adds them.
+  const isMedia = (file: File) => isImageFile(file) || isVideoFile(file);
   const getImageFiles = (files: FileList | null) =>
-    Array.from(files ?? []).filter(isImageFile);
+    Array.from(files ?? []).filter(isMedia);
 
   const handleEditorDragOver = (event: DragEvent<HTMLElement>) => {
     if (
@@ -5977,7 +5979,7 @@ export function CmsApp() {
   const handleEditorDrop = (event: DragEvent<HTMLElement>) => {
     const images = getImageFiles(event.dataTransfer.files);
     const others = Array.from(event.dataTransfer.files).filter(
-      (file) => !isImageFile(file)
+      (file) => !isMedia(file)
     );
     if (!images.length && !event.dataTransfer.types.includes('Files')) return;
     event.preventDefault();
@@ -6108,7 +6110,7 @@ export function CmsApp() {
     if (target?.closest('input, textarea, select')) return;
     const images = getImageFiles(event.clipboardData.files);
     const others = Array.from(event.clipboardData.files).filter(
-      (file) => !isImageFile(file)
+      (file) => !isMedia(file)
     );
     if (others.length && !images.length) {
       event.preventDefault();

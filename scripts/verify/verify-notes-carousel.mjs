@@ -400,12 +400,37 @@ try {
         (document.querySelector('.cms-image-carousel video')?.readyState ??
           0) >= 1
     );
+    // A dropped video goes in as media too, not as a file attachment.
+    await page
+      .locator('[data-element-type="paragraph"]')
+      .first()
+      .evaluate(
+        (element, base64) => {
+          const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+          const data = new DataTransfer();
+          data.items.add(
+            new File([bytes], 'IMG_0002.MOV', { type: 'video/quicktime' })
+          );
+          element.dispatchEvent(
+            new DragEvent('drop', {
+              bubbles: true,
+              cancelable: true,
+              dataTransfer: data,
+            })
+          );
+        },
+        (await readFile(clip)).toString('base64')
+      );
+    markdown = await disk((text) =>
+      /<NoteImage src="[^"]*img[_ ]0002[^"]*\.mp4"/i.test(text)
+    );
+    assert(!/\[[^\]]*IMG_0002/i.test(markdown), 'not a file attachment');
 
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: several uploaded images become one carousel; preview arrows, dots, keys and 390px work; one image can be removed; 「/輪播」 inserts one from the picker; several files in a /圖片 block become a carousel; an iPhone .mov becomes a playable mp4 slide.`
+      `${name}: several uploaded images become one carousel; preview arrows, dots, keys and 390px work; one image can be removed; 「/輪播」 inserts one from the picker; several files in a /圖片 block become a carousel; an iPhone .mov becomes a playable mp4 slide, picked or dropped.`
     );
   }
 } finally {
