@@ -7865,9 +7865,6 @@ export function CmsApp() {
         {view === 'notes' && !activeRef.current && !selectedPath && (
           <NotesHome
             workspaceName={currentWorkspace?.name}
-            workspaces={appWorkspaces}
-            workspaceId={workspaceId}
-            onSwitchWorkspace={switchWorkspace}
             publishingEnabled={publishingEnabled}
             publicDates={Object.fromEntries(
               Object.entries(publicationPages).map(([id, entry]) => [

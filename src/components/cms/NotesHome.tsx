@@ -1,14 +1,10 @@
-import { ChevronDown, FileText } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import type { NoteDraft } from './note-drafts';
 import type { PostSummary } from './post-values';
 
 type Props = {
   workspaceName?: string;
-  /** On a phone the large title switches between these, as in Notes' folders. */
-  workspaces?: { id: string; name: string }[];
-  workspaceId?: string;
-  onSwitchWorkspace?: (id: string) => void;
   publishingEnabled: boolean;
   /** Public post date by page id (the date on coldnew.github.io). */
   publicDates?: Record<string, string | undefined>;
@@ -98,20 +94,28 @@ function NoteRow({
       type="button"
       onClick={() => onOpen(page.path)}
     >
-      <strong>
-        {page.icon && <span aria-hidden="true">{page.icon} </span>}
-        {page.title || '未命名筆記'}
-      </strong>
-      <small>
+      <span>
+        <strong>
+          {page.icon && <span aria-hidden="true">{page.icon} </span>}
+          {page.title || '未命名筆記'}
+        </strong>
+        {(chapters !== undefined || page.description) && (
+          <small>
+            {[chapters !== undefined && `系列 ${chapters} 篇`, page.description]
+              .filter(Boolean)
+              .join(' · ')}
+          </small>
+        )}
+      </span>
+      {/* Like 帳本's account rows: the figure that matters on the right. */}
+      <time dateTime={at}>
         {today
           ? modified.toLocaleTimeString('zh-TW', {
               hour: '2-digit',
               minute: '2-digit',
             })
           : modified.toLocaleDateString('zh-TW')}
-        {chapters !== undefined && ` · 系列 ${chapters} 篇`}
-        {page.description && ` · ${page.description}`}
-      </small>
+      </time>
     </button>
   );
 }
@@ -147,9 +151,6 @@ function PageCard({
 /** A workspace's home: new note, unsaved drafts, recent pages (moved out of CmsApp, MNT04). */
 export function NotesHome({
   workspaceName,
-  workspaces = [],
-  workspaceId,
-  onSwitchWorkspace,
   publishingEnabled,
   publicDates = {},
   busy,
@@ -180,28 +181,8 @@ export function NotesHome({
         page.modifiedAt;
   return (
     <section className="cms-workspace-home">
-      {phone && workspaces.length > 1 && onSwitchWorkspace ? (
-        <h1>
-          <label className="cms-home-title">
-            {workspaceName}
-            <ChevronDown size={22} aria-hidden="true" />
-            <select
-              aria-label="切換工作區"
-              value={workspaceId}
-              disabled={busy}
-              onChange={(event) => onSwitchWorkspace(event.target.value)}
-            >
-              {workspaces.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </h1>
-      ) : (
-        <h1>{workspaceName}</h1>
-      )}
+      {/* On a phone the top bar shows the name and switch, as in 帳本. */}
+      {!phone && <h1>{workspaceName}</h1>}
       {!phone && (
         <p>
           {publishingEnabled
