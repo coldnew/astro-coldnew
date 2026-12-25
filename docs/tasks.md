@@ -3969,3 +3969,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] OFF-SYNC3 共用的待同步（2026-12-25）：`NotesPwaStatus`（三個 app 共用）每 15 秒與連線變化時統計 notes-drafts 中未送出的儲存、離線修改、有內容的新筆記／新日子，以及待上傳照片；離線時顯示「離線中 · N 項待同步」並可展開清單，連線後仍有剩（連續兩輪）才顯示並提供「立即同步」。驗證：offline-sync 單元測試、Chromium 斷線寫日記顯示 1 項（2026-12-10）、恢復連線同步後消失；pwa-settings、offline-editing、test:fast 1,792 通過。Release decision: minor。
 
 - [x] OFF-LOCK4 離線 App 鎖定（2026-12-25）：`app-lock.ts` 在伺服器回應時記住鎖定設定（localStorage `notes-lock-status`），使用中與切到背景時記下時間（`notes-lock-active`）；連不到伺服器且超過鎖定時間時蓋上「已鎖定」畫面，按「使用 Face ID 解鎖」用 WebAuthn（userVerification required）在本機確認。伺服器恢復回應後交回伺服器的鎖（登入頁）。限制：本機副本未加密，只防一般查看（程式內 shortcut 註記）；沒有 Face ID 的裝置離線時無法解鎖。驗證：app-lock 單元測試；Chromium 斷線、20 秒前使用不鎖、5 分鐘前使用出現鎖定畫面、恢復連線後移除；pwa-settings、diary、test:fast 1,793 通過。Face ID 本身未在瀏覽器測試（IP 網址不能用 WebAuthn）。Release decision: minor。
+
+- [x] DIARY-SWIPE 日記左右滑動換日（2026-12-25）：閱讀模式（非編輯）在 `.cms-main` 上橫向滑動 ≥80px 且偏橫向，往左開下一個有日記的日子、往右開前一個；從左邊緣 24px 內開始的仍是既有的返回手勢；照片輪播、程式碼、表格與對話框內不觸發。`swipedDay` 在 `ios-gestures.ts`，有單元測試。驗證：Chromium CDP 觸控滑動 12/22→12/24→12/22→12/21，編輯中滑動不換日；diary、ios-selection、test:fast 1,794 通過。Release decision: minor。

@@ -44,6 +44,26 @@ export function isEdgeBack(startX: number, dx: number, dy: number) {
   return startX <= EDGE && dx > 70 && Math.abs(dy) < dx * 0.6;
 }
 
+/**
+ * 日記: a sideways swipe across a day being read. Left goes to the next
+ * (newer) day written, right to the earlier one; a swipe from the left edge
+ * stays "back". Returns the day to open, or undefined.
+ */
+export function swipedDay(
+  days: string[],
+  current: string,
+  startX: number,
+  dx: number,
+  dy: number
+) {
+  if (startX <= EDGE || Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) * 0.5)
+    return undefined;
+  const sorted = [...new Set(days)].sort();
+  return dx < 0
+    ? sorted.find((day) => day > current)
+    : sorted.findLast((day) => day < current);
+}
+
 function closeSheet(sheet: HTMLElement) {
   if (sheet.matches(':popover-open')) return sheet.hidePopover();
   const details = sheet.closest('details[open]');

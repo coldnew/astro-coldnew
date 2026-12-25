@@ -4,6 +4,7 @@ import {
   releaseSpeed,
   sheetCloses,
   sheetPull,
+  swipedDay,
 } from './ios-gestures';
 
 it('reads a downward pull on a sheet, not a sideways or upward one', () => {
@@ -29,4 +30,15 @@ it('closes a sheet on a long pull or a short fast flick, not a slow nudge', () =
 it('uses the speed of the last move, so resting first still allows a flick', () => {
   expect(releaseSpeed({ y: 0, t: 1000, v: 0.9 }, 1016)).toBe(0.9);
   expect(releaseSpeed({ y: 0, t: 1000, v: 0.9 }, 1300)).toBe(0); // stopped, then let go
+});
+
+it('swiping across a diary day goes to the newer or earlier day', () => {
+  const days = ['2026-12-20', '2026-12-24', '2026-12-22', '2026-12-24'];
+  expect(swipedDay(days, '2026-12-22', 200, -120, 10)).toBe('2026-12-24');
+  expect(swipedDay(days, '2026-12-22', 200, 120, 10)).toBe('2026-12-20');
+  expect(swipedDay(days, '2026-12-24', 200, -120, 10)).toBeUndefined();
+  // From the edge it is "back"; mostly vertical is a scroll; short is a tap.
+  expect(swipedDay(days, '2026-12-22', 10, 120, 10)).toBeUndefined();
+  expect(swipedDay(days, '2026-12-22', 200, -120, 90)).toBeUndefined();
+  expect(swipedDay(days, '2026-12-22', 200, -40, 0)).toBeUndefined();
 });
