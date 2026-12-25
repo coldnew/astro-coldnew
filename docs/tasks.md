@@ -3961,3 +3961,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] DIARY-EDIT02 日記「編輯」移到上方工具列：閱讀時頂列顯示「編輯」，寫的時候變「完成」（先儲存，存成功才回到閱讀）。內容區的編輯按鈕拿掉，時間／加照片留在日期列。Carryseed（暫存工作區）看過：編輯 → 完成 → 編輯。verify-notes-diary 加上 完成 回到閱讀的檢查並通過。Release decision: patch。
 
 - [x] PHONE-TOPBAR02 iPhone 上方列重新設計：背景改頁面色、去掉灰底與底線；save-status 已儲存、只有人檢視的 presence（data-quiet）在手機隱藏，有人編輯或 AI 修改時仍顯示；日記頁隱藏檔名標題（日期已是內容第一行），只留「‹ 日記」；完成按鈕按完不再留灰底。Carryseed（暫存工作區）看過閱讀／編輯兩種狀態。verify-notes-mobile-topbar 改為預期檢視者隱藏；diary、ios-selection、pwa-settings 檢查通過。Release decision: patch。
+
+- [x] OFF-DIARY1 日記離線閱讀（2026-12-25）：回顧／日曆／搜尋／標籤／那年今日的查詢移到 `src/lib/diary-queries.ts`，伺服器與手機共用；`offline-api.ts` 在連不到伺服器時用離線副本回答 `/api/workspace/daily/*` 讀取。Service worker 保留看過的照片（`notes-photos-v1`，最多 200 張、單張 < 8 MB），離線時顯示。驗證：offline-api 單元測試、test:fast 1,791、Chromium 經 fixture proxy 斷線後日曆與搜尋有結果、照片 4/4 顯示。Release decision: minor（新功能）。

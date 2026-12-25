@@ -244,7 +244,9 @@ try {
       .waitFor();
     assert.equal(await page.locator('.diary-reader').count(), 0);
     // 編輯 lives in the top bar and turns into 完成, which goes back to reading.
-    const done = page.locator('.cms-topbar').getByRole('button', { name: '完成' });
+    const done = page
+      .locator('.cms-topbar')
+      .getByRole('button', { name: '完成' });
     await done.click();
     await page.locator('.diary-reader').getByText('三年前的今天。').waitFor();
     await edit.click();

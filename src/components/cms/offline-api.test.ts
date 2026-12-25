@@ -55,3 +55,53 @@ test('the mirror answers the list, one page by id and by path', () => {
     offlineAnswer('/api/workspace/page?id=missing', pages)
   ).toBeUndefined();
 });
+
+test('offline, the diary reads its days from the copy on this device', () => {
+  const day = (id: string, daily: string, markdown: string): OfflinePage => ({
+    ...page(id, `personal/${daily}.mdx`),
+    markdown,
+    frontmatter: { title: daily, daily },
+  });
+  const diary = [
+    day('a', '2025-12-24', '去京都 #旅行'),
+    day('b', '2026-12-24', '在家 #冬天'),
+    day('c', '2026-12-20', ''), // opened, never written
+    { ...day('d', '2026-12-24', 'other'), workspaceId: 'blog' },
+  ];
+  const ask = (url: string) => offlineAnswer(url, diary);
+  expect(answersOffline('/api/workspace/daily/range?workspace=personal')).toBe(
+    true
+  );
+  expect(answersOffline('/api/workspace/daily', { method: 'POST' })).toBe(
+    false
+  );
+  const days = (entries: { day: string }[]) => entries.map((e) => e.day);
+  expect(
+    days(
+      ask(
+        '/api/workspace/daily/range?workspace=personal&from=2026-01-01&to=2026-12-31'
+      ).entries
+    )
+  ).toEqual(['2026-12-24']);
+  expect(
+    days(
+      ask('/api/workspace/daily/same-day?workspace=personal&date=12-24').entries
+    )
+  ).toEqual(['2026-12-24', '2025-12-24']);
+  expect(
+    days(
+      ask(
+        `/api/workspace/daily/search?workspace=personal&q=${encodeURIComponent('#旅行')}`
+      ).entries
+    )
+  ).toEqual(['2025-12-24']);
+  expect(ask('/api/workspace/daily/tags?workspace=personal').tags).toEqual([
+    { tag: '冬天', days: 1 },
+    { tag: '旅行', days: 1 },
+  ]);
+  expect(
+    days(
+      ask('/api/workspace/daily/month?workspace=personal&month=2026-12').days
+    )
+  ).toEqual(['2026-12-20', '2026-12-24']);
+});

@@ -1,32 +1,19 @@
 // @ts-check
 /** @import { ContentStore, NotePayload, StoredPage } from './note-types' */
 import { isValidDay } from '../../src/lib/date-mention.ts';
-import { diaryTags } from '../../src/lib/diary-tags.ts';
-import { instantiateTemplate } from '../../src/lib/templates.ts';
+import {
+  blankDay,
+  dailyTemplateOf as dailyTemplate,
+  monthDays,
+  rangeEntries,
+  sameDayEntries,
+  searchEntries,
+  tagCounts,
+  writtenEntries,
+} from '../../src/lib/diary-queries.ts';
 import { ContentError } from './content-errors.mjs';
 
 const ROOT_TITLE = '每日筆記';
-
-/** @param {StoredPage[]} pages */
-const dailyTemplate = (pages) =>
-  pages.find(
-    (page) =>
-      page.frontmatter.template === true &&
-      page.frontmatter.dailyTemplate === true
-  );
-
-/**
- * A new day's text: the daily template filled in for that date, or nothing.
- * Noon keeps the weekday right whatever the server's time zone.
- *
- * @param {StoredPage | undefined} template
- * @param {string} day
- */
-function blankDay(template, day) {
-  if (!template) return '';
-  const [y, m, d] = day.split('-').map(Number);
-  return instantiateTemplate(template.markdown, new Date(y, m - 1, d, 12));
-}
 
 /**
  * Daily notes are ordinary pages titled by their day, with frontmatter
@@ -109,21 +96,9 @@ export function createDailyNotes({ store, save }) {
   async function month(workspaceId, value) {
     if (!/^\d{4}-\d{2}$/.test(value))
       throw new ContentError('Invalid month', 400);
-    return (await store.list())
-      .filter(
-        (page) =>
-          !page.deletedAt &&
-          page.workspaceId === workspaceId &&
-          typeof page.frontmatter.daily === 'string' &&
-          page.frontmatter.daily.startsWith(`${value}-`)
-      )
-      .map((page) => ({
-        day: page.frontmatter.daily,
-        path: page.path,
-        id: page.id,
-      }))
-      .sort((a, b) => a.day.localeCompare(b.day));
+    return monthDays(await store.list(), workspaceId, value);
   }
+
   /**
    * This workspace's daily notes with something written, newest day first.
    * A day only opened (an empty body) does not count as written.
@@ -131,31 +106,9 @@ export function createDailyNotes({ store, save }) {
    * @param {unknown} workspaceId
    */
   async function written(workspaceId) {
-    return (await store.list())
-      .filter(
-        (page) =>
-          !page.deletedAt &&
-          page.workspaceId === workspaceId &&
-          typeof page.frontmatter.daily === 'string' &&
-          isValidDay(page.frontmatter.daily) &&
-          page.markdown.trim() !== ''
-      )
-      .map((page) => ({
-        day: /** @type {string} */ (page.frontmatter.daily),
-        path: page.path,
-        id: page.id,
-        markdown: page.markdown,
-        updatedAt:
-          typeof page.frontmatter.updatedAt === 'string'
-            ? page.frontmatter.updatedAt
-            : undefined,
-        diaryCover:
-          typeof page.frontmatter.diaryCover === 'string'
-            ? page.frontmatter.diaryCover
-            : undefined,
-      }))
-      .sort((a, b) => b.day.localeCompare(a.day));
+    return writtenEntries(await store.list(), workspaceId);
   }
+
   /**
    * Written entries from `from` to `to` (both `YYYY-MM-DD`, inclusive), newest
    * first: the diary's 回顧 by week, month or year.
@@ -167,10 +120,9 @@ export function createDailyNotes({ store, save }) {
   async function range(workspaceId, from, to) {
     if (!isValidDay(from) || !isValidDay(to))
       throw new ContentError('Invalid day', 400);
-    return (await written(workspaceId)).filter(
-      (entry) => entry.day >= from && entry.day <= to
-    );
+    return rangeEntries(await written(workspaceId), from, to);
   }
+
   /**
    * Written entries containing `query` (case ignored), newest first, at most
    * 200: the diary's search, grouped by year in the app.
@@ -179,31 +131,9 @@ export function createDailyNotes({ store, save }) {
    * @param {unknown} query
    */
   async function search(workspaceId, query) {
-    const tokens = String(query ?? '')
-      .trim()
-      .toLowerCase()
-      .split(/\s+/)
-      .filter(Boolean);
-    if (!tokens.length) return [];
-    return (await written(workspaceId))
-      .filter((entry) => {
-        // Words only: not a photo's file name or alt text.
-        const text = entry.markdown
-          .replace(/<NoteImage\b[^>]*>|!\[[^\]]*\]\([^)]*\)/g, '')
-          .toLowerCase();
-        const tags = diaryTags(text);
-        // Every token must match: `#旅行` a tag, `2024` the year or the
-        // words, anything else the words (`#旅行 京都 2024`).
-        return tokens.every((token) =>
-          token.startsWith('#') && token.length > 1
-            ? tags.includes(token.slice(1))
-            : /^\d{4}$/.test(token)
-              ? entry.day.startsWith(`${token}-`) || text.includes(token)
-              : text.includes(token)
-        );
-      })
-      .slice(0, 200);
+    return searchEntries(await written(workspaceId), query);
   }
+
   /**
    * Every `#tag` written in this workspace's diary with the number of days
    * it appears on, most used first.
@@ -211,15 +141,9 @@ export function createDailyNotes({ store, save }) {
    * @param {unknown} workspaceId
    */
   async function tags(workspaceId) {
-    /** @type {Map<string, number>} */
-    const counts = new Map();
-    for (const entry of await written(workspaceId))
-      for (const tag of new Set(diaryTags(entry.markdown)))
-        counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    return [...counts]
-      .map(([tag, days]) => ({ tag, days }))
-      .sort((a, b) => b.days - a.days || a.tag.localeCompare(b.tag));
+    return tagCounts(await written(workspaceId));
   }
+
   /**
    * The same date (`12-24`) in every year written, newest first: the diary's
    * past-years strip and 那年今日.
@@ -230,10 +154,9 @@ export function createDailyNotes({ store, save }) {
   async function sameDay(workspaceId, monthDay) {
     if (!/^\d{2}-\d{2}$/.test(monthDay))
       throw new ContentError('Invalid date', 400);
-    return (await written(workspaceId)).filter((entry) =>
-      entry.day.endsWith(`-${monthDay}`)
-    );
+    return sameDayEntries(await written(workspaceId), monthDay);
   }
+
   /**
    * Removes past days left empty (opened but never written, or only the daily
    * template), so the diary lists days that hold something. `keep` is the day

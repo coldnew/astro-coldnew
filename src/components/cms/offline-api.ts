@@ -1,3 +1,11 @@
+import {
+  monthDays,
+  rangeEntries,
+  sameDayEntries,
+  searchEntries,
+  tagCounts,
+  writtenEntries,
+} from '../../lib/diary-queries';
 import type { PostDetail } from './frontmatter-form';
 import { listOfflinePages, type OfflinePage } from './offline-store';
 import type { PostSummary } from './post-values';
@@ -130,10 +138,34 @@ export function offlineAnswer(url: string, pages: OfflinePage[]) {
     };
     return { post };
   }
+  const daily = /^\/api\/workspace\/daily\/([a-z-]+)$/.exec(parsed.pathname);
+  if (daily) {
+    const workspace = params.get('workspace') ?? '';
+    const written = () => writtenEntries(live, workspace);
+    switch (daily[1]) {
+      case 'range':
+        return {
+          entries: rangeEntries(
+            written(),
+            params.get('from') ?? '',
+            params.get('to') ?? ''
+          ),
+        };
+      case 'same-day':
+        return { entries: sameDayEntries(written(), params.get('date') ?? '') };
+      case 'search':
+        return { entries: searchEntries(written(), params.get('q')) };
+      case 'tags':
+        return { tags: tagCounts(written()) };
+      case 'month':
+        return { days: monthDays(live, workspace, params.get('month') ?? '') };
+    }
+  }
   return undefined;
 }
 
-const READS = /^\/api\/workspace\/(?:pages|page|workspaces)(?:\?|$)/;
+const READS =
+  /^\/api\/workspace\/(?:pages|page|workspaces|daily\/(?:range|same-day|search|tags|month))(?:\?|$)/;
 export const answersOffline = (url: string, init?: RequestInit) =>
   (init?.method ?? 'GET').toUpperCase() === 'GET' && READS.test(url);
 

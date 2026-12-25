@@ -175,6 +175,16 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
+  // Photos already seen also show offline (日記 photo cards, note images):
+  // network first, a copy of each picture kept as it loads.
+  if (
+    url.pathname === '/api/workspace/assets' &&
+    /\.(?:jpe?g|png|webp|gif|heic|avif)$/i.test(path) &&
+    !request.headers.has('Range')
+  ) {
+    event.respondWith(seenPhoto(request));
+    return;
+  }
   // Exact build whitelist only. API, SSE, attachments, previews, query strings,
   // range requests and writes are never intercepted, cached or queued.
   if (url.search || !allowed.has(url.pathname) || request.headers.has('Range'))
@@ -242,3 +252,38 @@ self.addEventListener('message', (event) => {
   if (event.data === 'notes-offline-reader-capability')
     event.ports?.[0]?.postMessage({ offlineReading: 1 });
 });
+
+const PHOTOS = 'notes-photos-v1';
+// shortcut: keeps the 200 most recently loaded photos (each under 8 MB), not every
+// photo in the workspace; add a 下載全部照片 option if offline 回顧 needs more.
+const PHOTO_LIMIT = 200;
+async function seenPhoto(request) {
+  try {
+    const response = await fetch(request);
+    const size = Number(response.headers.get('Content-Length') ?? 0);
+    if (
+      response.ok &&
+      /^image\//i.test(response.headers.get('Content-Type') ?? '') &&
+      size < 8 * 1024 * 1024
+    ) {
+      const copy = response.clone();
+      // Not awaited: the picture shows while its copy is stored.
+      void (async () => {
+        const cache = await caches.open(PHOTOS);
+        await cache.delete(request.url);
+        await cache.put(request.url, copy);
+        const keys = await cache.keys();
+        for (const old of keys.slice(0, Math.max(0, keys.length - PHOTO_LIMIT)))
+          await cache.delete(old);
+      })().catch(() => {});
+    }
+    return response;
+  } catch (error) {
+    const kept = await caches
+      .open(PHOTOS)
+      .then((cache) => cache.match(request.url))
+      .catch(() => undefined);
+    if (kept) return kept;
+    throw error;
+  }
+}
