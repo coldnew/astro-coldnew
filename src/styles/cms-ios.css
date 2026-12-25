@@ -206,9 +206,20 @@
   /* Notes home in 帳本's look: white page, slim top bar, bold section heads, plain rows with dividers. */
   .cms-workspace-home { padding: 8px 16px 32px; }
   .cms-note-group .cms-recent-grid { border: 0; border-radius: 0; background: none; }
+  /* The home is a grey dashboard of white cards; the 頁面 list stays a plain white list. */
+  .cms-shell:has(.cms-workspace-home) :is(.cms-main, .cms-editor-pane) { background: var(--ios-grouped); }
+  .cms-workspace-home :is(.cms-home-stats, .cms-home-panel, .cms-home-tile) { border: 0; background: var(--ios-cell); }
+  .cms-workspace-home .cms-home-stats { margin-top: 12px; }
+  .cms-workspace-home .cms-home-stats dt { color: var(--ios-label-2); }
+  .cms-workspace-home .cms-home-dated { min-height: 60px; }
+  .cms-workspace-home .cms-home-dated + .cms-home-dated { border-top: 0; box-shadow: inset 66px 1px 0 var(--ios-cell), inset 0 1px 0 var(--ios-separator); }
+  .cms-workspace-home .cms-home-dated time { background: var(--ios-fill); }
+  .cms-workspace-home .cms-home-dated time small, .cms-workspace-home .cms-home-tile small { color: var(--ios-label-2); }
+  .cms-workspace-home :is(.cms-home-dated, .cms-home-tile):active { background: var(--ios-fill); }
+  .cms-workspace-home .cms-home-tiles { grid-template-columns: 1fr 1fr; }
   /* 繼續寫 cards: the white rounded boxes of 帳本's 淨資產 card. */
   .cms-workspace-home .cms-home-cards { margin: 0 -16px; padding: 2px 16px 6px; scroll-padding: 0 16px; }
-  .cms-workspace-home .cms-home-card { flex-basis: 150px; border-color: var(--ios-separator); border-radius: 12px; background: var(--ios-cell); }
+  .cms-workspace-home .cms-home-card { flex-basis: 150px; border: 0; border-radius: 12px; background: var(--ios-cell); }
   .cms-workspace-home .cms-home-card:active { background: var(--ios-fill); }
   .cms-workspace-home .cms-home-all { min-height: 44px; font-size: 16px; color: var(--ios-tint); }
   .cms-note-row {

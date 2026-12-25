@@ -42,4 +42,5 @@ it('splits a blog into drafts, waiting posts, series and the newest public posts
   ]);
   expect(home.recent.map((p) => p.id)).toEqual(['edited', 'live-b']);
   expect([home.published, home.thisYear]).toEqual([6, 2]);
+  expect(home.draftCount).toBe(2);
 });

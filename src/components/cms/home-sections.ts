@@ -10,6 +10,8 @@ export type HomeSections = {
   /** Newest public posts by the date the site shows. */
   recent: PostSummary[];
   published: number;
+  /** Every unpublished draft, not only the ones shown. */
+  draftCount: number;
   thisYear: number;
 };
 
@@ -28,11 +30,12 @@ export function homeSections(
   const byEdit = (a: PostSummary, b: PostSummary) =>
     b.modifiedAt.localeCompare(a.modifiedAt);
   const posts = live.filter((page) => !isSeries(page) && publications[page.id]);
+  const drafts = live
+    .filter((page) => !isSeries(page) && !publications[page.id])
+    .sort(byEdit);
   return {
-    drafts: live
-      .filter((page) => !isSeries(page) && !publications[page.id])
-      .sort(byEdit)
-      .slice(0, limits.drafts),
+    drafts: drafts.slice(0, limits.drafts),
+    draftCount: drafts.length,
     waiting: posts
       .filter((page) => WAITING.has(publications[page.id].state))
       .sort(byEdit),

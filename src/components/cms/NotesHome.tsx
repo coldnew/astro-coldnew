@@ -227,7 +227,8 @@ export function NotesHome({
           </ul>
         </section>
       )}
-      {!phone && recentlyOpened.length > 0 && (
+      {/* Blog: 繼續寫 already holds what you were working on. */}
+      {!phone && !publishingEnabled && recentlyOpened.length > 0 && (
         <>
           <h2>最近開啟</h2>
           <div className="cms-recent-grid">
@@ -259,6 +260,29 @@ export function NotesHome({
       {catalog.status === 'ready' && live.length === 0 && (
         <p>這個工作區還沒有筆記。可建立新筆記，或從其他工作區移入頁面。</p>
       )}
+      {publishingEnabled && catalog.status === 'ready' && (
+        <dl className="cms-home-stats" aria-label="寫作概況">
+          <div>
+            <dt>已發表</dt>
+            <dd>
+              {desk.published}
+              <small> 篇</small>
+            </dd>
+          </div>
+          <div>
+            <dt>今年</dt>
+            <dd>{desk.thisYear}</dd>
+          </div>
+          <div>
+            <dt>草稿</dt>
+            <dd>{desk.draftCount}</dd>
+          </div>
+          <div>
+            <dt>系列</dt>
+            <dd>{desk.series.length}</dd>
+          </div>
+        </dl>
+      )}
       {cards.length > 0 && (
         <section className="cms-note-group" aria-label="繼續寫">
           <h2>繼續寫</h2>
@@ -289,20 +313,29 @@ export function NotesHome({
       )}
       {publishingEnabled && desk.recent.length > 0 && (
         <section className="cms-note-group" aria-label="最近發表">
-          <h2>
-            最近發表
-            {desk.thisYear > 0 && <small>今年 {desk.thisYear} 篇</small>}
-          </h2>
-          <div className="cms-recent-grid">
-            {desk.recent.map((page) => (
-              <NoteRow
-                key={page.id}
-                page={page}
-                at={publications[page.id]?.date || page.modifiedAt}
-                today={false}
-                onOpen={onOpen}
-              />
-            ))}
+          <h2>最近發表</h2>
+          <div className="cms-home-panel">
+            {desk.recent.map((page) => {
+              const at = new Date(
+                publications[page.id]?.date || page.modifiedAt
+              );
+              return (
+                <button
+                  key={page.id}
+                  type="button"
+                  className="cms-home-dated"
+                  onClick={() => onOpen(page.path)}
+                >
+                  <time dateTime={at.toISOString()}>
+                    <b>
+                      {at.getMonth() + 1}/{at.getDate()}
+                    </b>
+                    <small>{at.getFullYear()}</small>
+                  </time>
+                  <strong>{page.title}</strong>
+                </button>
+              );
+            })}
           </div>
           {all}
         </section>
@@ -310,19 +343,23 @@ export function NotesHome({
       {publishingEnabled && desk.series.length > 0 && (
         <section className="cms-note-group" aria-label="系列">
           <h2>系列</h2>
-          <div className="cms-recent-grid">
-            {desk.series.slice(0, 5).map(({ page, chapters, latest }) => (
-              <NoteRow
+          <div className="cms-home-tiles">
+            {desk.series.slice(0, 6).map(({ page, chapters, latest }) => (
+              <button
                 key={page.id}
-                page={page}
-                at={latest || page.modifiedAt}
-                today={false}
-                onOpen={onOpen}
-                chapters={chapters}
-              />
+                type="button"
+                className="cms-home-tile"
+                onClick={() => onOpen(page.path)}
+              >
+                <strong>{page.title}</strong>
+                <small>
+                  {chapters} 篇
+                  {latest && ` · ${new Date(latest).getFullYear()}`}
+                </small>
+              </button>
             ))}
           </div>
-          {desk.series.length > 5 && (
+          {desk.series.length > 6 && (
             <button type="button" className="cms-home-all" onClick={onPages}>
               全部 {desk.series.length} 個系列 ›
             </button>

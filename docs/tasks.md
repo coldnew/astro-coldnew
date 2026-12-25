@@ -3834,3 +3834,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] 修正：桌面版清單列的日期改為 `<time>` 後失去小字樣式。
 - 驗證：Carryseed iPhone 與 1440px 桌面目視；Chromium 跑 mobile-topbar、series、workspace-features、catalog、publication、library；catalog 與 publication 改為也接受 `.cms-home-card`。test:fast 1755 通過。
 - Tag 決策：minor（使用者可見的首頁改版）。
+- [x] HOME01 補充（使用者：首頁和頁面還是差不多）：首頁改成灰底白卡片的概況頁（`cms-home-stats` 概況卡、`cms-home-dated` 日期方塊時間軸、`cms-home-tiles` 兩欄系列方塊），頁面清單維持白底清單；發布工作區不顯示重複的「最近開啟」。驗證：Carryseed iPhone、1440px 桌面、test:fast 1755、mobile-topbar/series/catalog/publication/library/workspace-features/quick-search 通過；verify-notes-history 一次全過、一次卡在第 153 行（首頁之前的既有不穩定步驟）。
