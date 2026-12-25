@@ -279,6 +279,8 @@ export function PasswordSettings() {
                 <option value={1}>閒置 1 分鐘</option>
                 <option value={5}>閒置 5 分鐘</option>
                 <option value={15}>閒置 15 分鐘</option>
+                <option value={30}>閒置 30 分鐘</option>
+                <option value={60}>閒置 1 小時</option>
               </select>
             </PreferenceRow>
           )}

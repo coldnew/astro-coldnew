@@ -22,7 +22,7 @@ const MIN_LENGTH = 8;
 const LOCK_AFTER = 5;
 const LOCK_MS = 15 * 60 * 1000;
 /** App 鎖定 choices, in minutes (0 = off). */
-const APP_LOCK_MINUTES = [0, 1, 5, 15];
+const APP_LOCK_MINUTES = [0, 1, 5, 15, 30, 60];
 /** Unset: 5 minutes once Face ID is set up, else off. */
 const appLockMinutes = (/** @type {AuthState} */ state) =>
   state.lockMinutes ?? (state.passkeys?.length ? 5 : 0);

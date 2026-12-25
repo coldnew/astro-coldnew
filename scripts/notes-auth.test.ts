@@ -148,6 +148,17 @@ test('App 鎖定 signs a device out after idle time or a restart; use keeps it o
       cookie: set.cookie,
     });
     expect(bad.status).toBe(400);
+    // 30 minutes and an hour are allowed too.
+    for (const minutes of [30, 60])
+      expect(
+        (
+          await call(auth, '/api/auth/lock', {
+            method: 'POST',
+            body: { minutes },
+            cookie: set.cookie,
+          })
+        ).status
+      ).toBe(200);
     const on = await call(auth, '/api/auth/lock', {
       method: 'POST',
       body: { minutes: 1 },

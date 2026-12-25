@@ -6,6 +6,7 @@
 .notes-settings-layout nav span { background: var(--cms-c-ebebe8); border-radius: 5px; padding: 7px 10px; font-size: 14px; }
 .notes-settings-layout nav small { color: var(--cms-text-muted); line-height: 1.7; }
 .notes-settings-content { padding: 30px 36px; min-width: 0; }
+.notes-settings-close-done { display: none; }
 .notes-settings-content header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .notes-settings-content h1 { font-size: 24px; margin: 0; }
 .notes-settings-content p, .notes-settings-content footer { color: var(--cms-text-muted); font-size: 13px; line-height: 1.7; }
