@@ -3931,3 +3931,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - Tag 決策：patch。
 
 - [x] DIARY-TAG02 日記標籤自動完成：日記編輯器輸入 `#`（行首、空白或標點後）時，重用 `[[`／`@`／`:` 的選單列出 `/api/workspace/daily/tags` 的標籤與天數，篩選前綴，選取後插入 `#標籤 `。筆記不開（標籤分開的決定）。沒有相符標籤時當一般文字。驗證：page-link-trigger 單元測試、verify-notes-diary（輸入 `#旅` 選 `#旅行` 並存檔）、emoji／mentions／page-links 檢查、Carryseed iPhone 暫存工作區。Tag 決定：minor（新功能）。
+
+- [x] DIARY-ICON02 日記圖示重新設計：`notes/icons/diary.svg` 從年輪改成珊瑚色漸層上的日記本（書背、書籤、照片、文字線），與筆記、帳本同樣扁平風格；`node scripts/notes-icons.mjs` 重新產生 PNG 與 tab SVG，maskable 安全區檢查通過。驗證：/app 啟動器截圖、test:fast、verify-notes-pwa-settings。Tag 決定：patch（外觀）。

@@ -1,12 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9824f"/><stop offset="1" stop-color="#8a5a33"/></linearGradient></defs>
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a5d"/><stop offset="1" stop-color="#d4574e"/></linearGradient></defs>
   <rect width="1024" height="1024" fill="url(#bg)"/>
-  <circle cx="512" cy="512" r="330" fill="#f6e7cf"/>
-  <g fill="none" stroke="#c99464" stroke-width="22">
-    <circle cx="512" cy="512" r="270"/>
-    <circle cx="520" cy="506" r="205"/>
-    <circle cx="526" cy="500" r="142"/>
-    <circle cx="530" cy="496" r="82"/>
+  <g transform="translate(512 512) scale(1.1) translate(-512 -512)">
+  <rect x="292" y="232" width="460" height="560" rx="56" fill="#ffffff"/>
+  <rect x="292" y="232" width="92" height="560" rx="46" fill="#fbd9c8"/>
+  <rect x="352" y="232" width="32" height="560" fill="#fbd9c8"/>
+  <path d="M640 232h56v136l-28-24-28 24z" fill="#d4574e"/>
+  <rect x="440" y="400" width="252" height="184" rx="28" fill="#fde7dc"/>
+  <circle cx="500" cy="452" r="26" fill="#f2a36f"/>
+  <path d="M440 556l76-80 56 56 44-40 76 64a28 28 0 0 1-28 28H468a28 28 0 0 1-28-28z" fill="#e0715a"/>
+  <rect x="440" y="628" width="252" height="32" rx="16" fill="#f3c2ad"/>
+  <rect x="440" y="696" width="168" height="32" rx="16" fill="#f3c2ad"/>
   </g>
-  <circle cx="532" cy="494" r="26" fill="#8a5a33"/>
 </svg>
