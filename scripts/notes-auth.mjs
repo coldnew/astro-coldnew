@@ -195,7 +195,8 @@ export function createNotesAuth(file) {
       }
     ));
   const save = async (/** @type {AuthState} */ state) => {
-    const temporary = `${file}.${process.pid}.tmp`;
+    // Unique per save: two saves sharing one temp name can interleave and leave a damaged file.
+    const temporary = `${file}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
     await writeFile(temporary, `${JSON.stringify(state, null, 2)}\n`, {
       mode: 0o600,
     });

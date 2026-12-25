@@ -448,3 +448,31 @@ test('public PWA manifest and icons remain accessible before sign-in', async () 
     'name="apple-mobile-web-app-title" content="筆記"'
   );
 });
+
+test('sign-ins at the same moment leave auth.json readable', async () => {
+  const auth = createNotesAuth(file);
+  await call(auth, '/api/auth/password', {
+    method: 'POST',
+    body: { next: 'correct horse' },
+  });
+  const logins = await Promise.all(
+    Array.from({ length: 12 }, () =>
+      call(auth, '/api/auth/login', {
+        method: 'POST',
+        body: { password: 'correct horse' },
+      })
+    )
+  );
+  expect(logins.every((login) => login.status === 200)).toBe(true);
+  const saved = JSON.parse(await readFile(file, 'utf8'));
+  expect(saved.sessions.length).toBeGreaterThan(0);
+  // A fresh server reading the file still lets a signed-in phone through.
+  const restarted = createNotesAuth(file);
+  expect(
+    (
+      await call(restarted, '/api/workspace/pages', {
+        cookie: logins.at(-1)?.cookie,
+      })
+    ).status
+  ).not.toBe(500);
+});
