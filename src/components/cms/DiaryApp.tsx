@@ -1,4 +1,4 @@
-import { CalendarDays, ImagePlus, NotebookPen, Search } from 'lucide-react';
+import { CalendarDays, ImagePlus, Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { dayString, isValidDay } from '../../lib/date-mention';
 import { ChatMarkdown } from './ChatMarkdown';
@@ -394,13 +394,19 @@ export function DiaryTabBar({
 }) {
   return (
     <nav className="cms-tabbar" aria-label="日記">
-      <button type="button" aria-pressed={tab === 'today'} onClick={onToday}>
-        <NotebookPen size={22} aria-hidden="true" />
-        <span>今天</span>
-      </button>
       <button type="button" aria-pressed={tab === 'home'} onClick={onHome}>
         <CalendarDays size={22} aria-hidden="true" />
         <span>年輪</span>
+      </button>
+      {/* Writing today is the main action, raised in the middle as in 帳本. */}
+      <button
+        type="button"
+        className="cms-tabbar-add"
+        aria-pressed={tab === 'today'}
+        onClick={onToday}
+      >
+        <Plus size={26} aria-hidden="true" />
+        <span>今天</span>
       </button>
       <button type="button" aria-pressed={tab === 'search'} onClick={onSearch}>
         <Search size={22} aria-hidden="true" />
