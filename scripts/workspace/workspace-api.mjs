@@ -2,7 +2,10 @@
 
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import { createWriteStream } from 'node:fs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -76,6 +79,10 @@ import { createReliableNoteSave } from '../content/reliable-note-save.mjs';
 import { createTrashOperations } from '../content/trash-operations.mjs';
 import { createTrashRecovery } from '../content/trash-recovery.mjs';
 import { createTrashReview } from '../content/trash-review.mjs';
+import {
+  TRANSCODE_EXTENSIONS,
+  transcodeVideo,
+} from '../content/video-transcode.mjs';
 import { createFinanceApi } from '../finance/finance-api.mjs';
 import { createBookmarkService } from '../integrations/bookmark-service.mjs';
 import { createGitHubService } from '../integrations/github-service.mjs';
@@ -165,6 +172,8 @@ export function createWorkspaceApi({
   const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
   // Attachments are versioned with the notes; keep the repository small.
   const MAX_FILE_BYTES = 50 * 1024 * 1024;
+  // iPhone videos are large before conversion; what is stored is much smaller.
+  const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
 
   /** @type {RouteServices['sendJson']} */
   function sendJson(res, status, payload) {
@@ -1104,19 +1113,46 @@ export function createWorkspaceApi({
         `不支援的檔案類型${extension ? `（${extension}）` : ''}`,
         415
       );
+    const video = TRANSCODE_EXTENSIONS.has(extension);
+    const limit = video ? MAX_VIDEO_BYTES : MAX_FILE_BYTES;
     /** @type {Buffer[]} */
     const chunks = [];
     let size = 0;
-    for await (const chunk of req) {
-      size += chunk.length;
-      if (size > MAX_FILE_BYTES)
-        throw new ContentError(
-          `檔案超過 ${MAX_FILE_BYTES / 1024 / 1024} MB 上限`,
-          413
-        );
-      chunks.push(chunk);
+    // Videos go to a temporary file for ffmpeg instead of staying in memory.
+    const temp = video
+      ? await mkdtemp(path.join(os.tmpdir(), 'notes-upload-'))
+      : undefined;
+    const tempFile = temp && path.join(temp, `in${extension}`);
+    let body;
+    try {
+      const out = tempFile ? createWriteStream(tempFile) : undefined;
+      try {
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > limit)
+            throw new ContentError(
+              `檔案超過 ${limit / 1024 / 1024} MB 上限`,
+              413
+            );
+          if (out) {
+            if (!out.write(chunk)) await once(out, 'drain');
+          } else chunks.push(chunk);
+        }
+      } finally {
+        if (out) await new Promise((done) => out.end(done));
+      }
+      if (!size) throw new ContentError('檔案是空的', 400);
+      const converted = tempFile && (await transcodeVideo(tempFile, extension));
+      body = converted
+        ? { bytes: converted, extension: '.mp4' }
+        : {
+            bytes: tempFile ? await readFile(tempFile) : Buffer.concat(chunks),
+            extension,
+          };
+    } finally {
+      if (temp) await rm(temp, { recursive: true, force: true });
     }
-    if (!size) throw new ContentError('檔案是空的', 400);
+    const { bytes, extension: stored } = body;
     return withSource(async () => {
       payload = await withAttachmentNote(payload);
       const { assetDir, markdownPrefix } = getAssetLocation(payload);
@@ -1125,15 +1161,19 @@ export function createWorkspaceApi({
       const fileName = await writeAttachment(
         BLOG_DIR,
         assetDir,
-        sanitizeAssetFileName(payload.name, extension, 'file'),
-        Buffer.concat(chunks)
+        sanitizeAssetFileName(
+          String(payload.name).replace(/\.[^.]+$/, stored),
+          stored,
+          'file'
+        ),
+        bytes
       );
       const fullPath = path.join(assetDir, fileName);
       return {
         fileName,
         name: String(payload.name),
-        size,
-        kind: attachmentKind(extension),
+        size: bytes.length,
+        kind: attachmentKind(stored),
         url: `${markdownPrefix}${fileName}`,
         path: path.relative(BLOG_DIR, fullPath).split(path.sep).join('/'),
       };

@@ -3,12 +3,14 @@ import {
   CalendarPlus,
   ImagePlus,
   PenLine,
+  Play,
   Plus,
   Search,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { dayString, isValidDay } from '../../lib/date-mention';
+import { isVideoSrc } from '../../lib/image-files';
 import { ChatMarkdown } from './ChatMarkdown';
 import { noteImageUrl } from './page-context';
 import { fetchJson } from './request-utils';
@@ -136,7 +138,9 @@ function PhotoViewer({
     const node = dialog.current;
     if (!node) return;
     node.showModal();
-    node.querySelectorAll('img')[start]?.scrollIntoView({ inline: 'start' });
+    node
+      .querySelector('.diary-viewer-track')
+      ?.children[start]?.scrollIntoView({ inline: 'start' });
   }, [start]);
   return (
     <dialog
@@ -154,9 +158,25 @@ function PhotoViewer({
         <X size={22} aria-hidden="true" />
       </button>
       <div className="diary-viewer-track">
-        {urls.map((src, n) => (
-          <img key={src} src={src} alt={`${label} ${n + 1}／${urls.length}`} />
-        ))}
+        {urls.map((src, n) =>
+          isVideoSrc(src) ? (
+            // biome-ignore lint/a11y/useMediaCaption: personal videos have no captions
+            <video
+              key={src}
+              src={`${src}#t=0.1`}
+              aria-label={`${label} ${n + 1}／${urls.length}`}
+              controls
+              playsInline
+              preload="metadata"
+            />
+          ) : (
+            <img
+              key={src}
+              src={src}
+              alt={`${label} ${n + 1}／${urls.length}`}
+            />
+          )
+        )}
       </div>
     </dialog>
   );
@@ -183,7 +203,24 @@ function TapPhotos({
           aria-label={`放大${label} ${n + 1}`}
           onClick={() => setOpen(n)}
         >
-          <img src={src} alt={`${label} ${n + 1}`} loading="lazy" />
+          {isVideoSrc(src) ? (
+            <>
+              {/* #t=0.1 makes iOS show the first frame as the thumbnail. */}
+              {/* biome-ignore lint/a11y/useMediaCaption: personal videos have no captions */}
+              <video
+                src={`${src}#t=0.1`}
+                aria-label={`${label} ${n + 1}`}
+                muted
+                playsInline
+                preload="metadata"
+              />
+              <span className="diary-video-badge" aria-hidden="true">
+                <Play size={16} fill="currentColor" />
+              </span>
+            </>
+          ) : (
+            <img src={src} alt={`${label} ${n + 1}`} loading="lazy" />
+          )}
         </button>
       ))}
       {open !== undefined && (

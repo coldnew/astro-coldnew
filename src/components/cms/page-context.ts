@@ -14,6 +14,8 @@ export const ImageBlockFilesContext = createContext<
 export type UploadedFile = {
   url: string;
   name: string;
+  fileName: string;
+  path: string;
   size: number;
   kind: 'pdf' | 'audio' | 'image' | 'file';
 };

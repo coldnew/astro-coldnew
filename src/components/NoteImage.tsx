@@ -1,4 +1,5 @@
 /** Shared public/private MDX rendering for authored image layout. */
+import { isVideoSrc } from '../lib/image-files';
 import { captionIncludesCredit, InlineLinks } from './InlineLinks';
 
 export function NoteImage({
@@ -38,18 +39,37 @@ export function NoteImage({
               : '1.5em auto',
       }}
     >
-      <img
-        src={src}
-        alt={alt}
-        title={title}
-        loading="lazy"
-        style={{
-          display: 'block',
-          width: width ? '100%' : undefined,
-          maxWidth: '100%',
-          height: 'auto',
-        }}
-      />
+      {isVideoSrc(src) ? (
+        // biome-ignore lint/a11y/useMediaCaption: personal videos have no captions
+        <video
+          // #t=0.1: iOS shows the first frame instead of a black box.
+          src={`${src}#t=0.1`}
+          title={title || alt || undefined}
+          aria-label={alt || title || '影片'}
+          controls
+          playsInline
+          preload="metadata"
+          style={{
+            display: 'block',
+            width: width ? '100%' : undefined,
+            maxWidth: '100%',
+            height: 'auto',
+          }}
+        />
+      ) : (
+        <img
+          src={src}
+          alt={alt}
+          title={title}
+          loading="lazy"
+          style={{
+            display: 'block',
+            width: width ? '100%' : undefined,
+            maxWidth: '100%',
+            height: 'auto',
+          }}
+        />
+      )}
       {(caption || credit) && (
         <figcaption
           style={{

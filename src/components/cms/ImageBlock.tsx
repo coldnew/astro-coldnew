@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { IMAGE_PICKER_ACCEPT } from '../../lib/image-files';
+import { IMAGE_PICKER_ACCEPT, isVideoSrc } from '../../lib/image-files';
 import {
   captionIncludesCredit,
   InlineLinks,
@@ -267,7 +267,20 @@ export function ImageBlock({
             className="cms-image-frame"
             aria-busy={busy || (!loaded && !failed && Boolean(props.src))}
           >
-            {src && !failed ? (
+            {src && !failed && isVideoSrc(src) ? (
+              // biome-ignore lint/a11y/useMediaCaption: personal videos have no captions
+              <video
+                key={`${src}-${retry}`}
+                src={`${src}#t=0.1`}
+                aria-label={props.alt || '影片'}
+                controls
+                playsInline
+                preload="metadata"
+                onLoadedMetadata={() => setLoaded(true)}
+                onError={() => setFailed(true)}
+                style={{ width: width ? '100%' : undefined, maxWidth: '100%' }}
+              />
+            ) : src && !failed ? (
               <button
                 type="button"
                 className="cms-image-open"

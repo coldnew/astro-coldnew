@@ -2,6 +2,7 @@ import {
   type ImageCarouselVariant,
   imageCarouselVariant,
 } from '../../lib/image-carousel';
+import { isVideoSrc } from '../../lib/image-files';
 import { printKnowledge } from '../../lib/knowledge-syntax';
 
 export function imageProps(src = '', alt = '', title = '') {
@@ -100,7 +101,13 @@ export function writeImage(props: Record<string, any>, format: 'md' | 'mdx') {
     align = 'center',
   } = props;
   const advanced = Boolean(
-    caption || credit || creditUrl || width !== undefined || align !== 'center'
+    caption ||
+      credit ||
+      creditUrl ||
+      width !== undefined ||
+      align !== 'center' ||
+      // Markdown image syntax would render a video as a broken <img>.
+      (format === 'mdx' && isVideoSrc(src))
   );
   if (!advanced)
     return printKnowledge([

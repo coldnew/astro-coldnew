@@ -6,7 +6,7 @@ import {
 } from '@yoopta/editor';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { imageCarouselVariant } from '../../lib/image-carousel';
-import { IMAGE_PICKER_ACCEPT } from '../../lib/image-files';
+import { MEDIA_PICKER_ACCEPT } from '../../lib/image-files';
 import { ImageBlock } from './ImageBlock';
 import { imageProps } from './image-model';
 import { ImageUploadContext } from './page-context';
@@ -191,7 +191,7 @@ function ImageCarouselBlock({
               ref={fileInput}
               type="file"
               aria-label="輪播新增圖片"
-              accept={IMAGE_PICKER_ACCEPT}
+              accept={MEDIA_PICKER_ACCEPT}
               multiple
               hidden
               onChange={(event) => handleFiles(event.target.files)}

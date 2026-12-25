@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -352,11 +360,52 @@ try {
     assert(markdown.indexOf('block-3') < markdown.indexOf('slash-1'));
     assert(!/!\[[^\]]*\]\(\)/.test(markdown), 'no empty image is left');
 
+    // A photo plus an iPhone .mov: the video is stored as mp4, written as
+    // <NoteImage>, and plays in the carousel.
+    const clip = path.join(root, 'clip.mov');
+    execFileSync('ffmpeg', [
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=size=640x360:rate=30:duration=1',
+      '-c:v',
+      'libx264',
+      clip,
+    ]);
+    await page.evaluate(() => {
+      const node = [...document.querySelectorAll('[data-slate-string]')].find(
+        (item) => item.textContent === '開頭'
+      )?.firstChild;
+      if (node) window.getSelection()?.setBaseAndExtent(node, 2, node, 2);
+    });
+    await page
+      .locator('input.cms-file-input[accept*="video/*"]')
+      .setInputFiles([
+        { name: 'still.png', mimeType: 'image/png', buffer: pngs[0] },
+        {
+          name: 'IMG_0001.MOV',
+          mimeType: 'video/quicktime',
+          buffer: await readFile(clip),
+        },
+      ]);
+    markdown = await disk((text) =>
+      /<NoteImage src="[^"]*img[_ ]0001[^"]*\.mp4"/i.test(text)
+    );
+    const video = page.locator('.cms-image-carousel video').first();
+    await video.waitFor();
+    await page.waitForFunction(
+      () =>
+        (document.querySelector('.cms-image-carousel video')?.readyState ??
+          0) >= 1
+    );
+
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: several uploaded images become one carousel; preview arrows, dots, keys and 390px work; one image can be removed; 「/輪播」 inserts one from the picker; several files in a /圖片 block become a carousel.`
+      `${name}: several uploaded images become one carousel; preview arrows, dots, keys and 390px work; one image can be removed; 「/輪播」 inserts one from the picker; several files in a /圖片 block become a carousel; an iPhone .mov becomes a playable mp4 slide.`
     );
   }
 } finally {

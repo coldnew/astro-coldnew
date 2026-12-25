@@ -17,9 +17,10 @@ import {
 } from '../../lib/emoji-search';
 import { excerptBoundary } from '../../lib/excerpt-boundary';
 import {
-  IMAGE_PICKER_ACCEPT,
   imageFileMime,
   isImageFile,
+  isVideoFile,
+  MEDIA_PICKER_ACCEPT,
 } from '../../lib/image-files';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 import { getMarkdownStats, getTextStats } from '../../lib/markdown-stats';
@@ -5692,6 +5693,8 @@ export function CmsApp() {
   };
 
   const uploadImage = async (file: File): Promise<UploadedImage> => {
+    // A video goes in as a slide too; the server converts it to mp4.
+    if (isVideoFile(file)) return uploadFile(file);
     if (!isServingOffline())
       try {
         const data = await fileToBase64(file);
@@ -5724,9 +5727,10 @@ export function CmsApp() {
 
   /** Any attachment, sent as raw bytes, into this page's folder. */
   const uploadFile = async (file: File) => {
-    // Same limit as the server; checked first so large files fail fast.
-    if (file.size > 50 * 1024 * 1024)
-      throw new Error(`「${file.name}」超過 50 MB 上限`);
+    // Same limits as the server; checked first so large files fail fast.
+    const limit = isVideoFile(file) ? 1024 : 50;
+    if (file.size > limit * 1024 * 1024)
+      throw new Error(`「${file.name}」超過 ${limit} MB 上限`);
     const query = new URLSearchParams({
       postPath: selectedPath,
       title: form.title,
@@ -5797,7 +5801,9 @@ export function CmsApp() {
   };
   /** `replace`: an empty image block the new images take the place of. */
   const handleImageFiles = async (files: File[], replace?: string) => {
-    const images = files.filter(isImageFile);
+    const images = files.filter(
+      (file) => isImageFile(file) || isVideoFile(file)
+    );
     if (
       !images.length ||
       uploadingRef.current ||
@@ -6075,7 +6081,8 @@ export function CmsApp() {
   };
 
   const handleImageInputChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const images = getImageFiles(event.currentTarget.files);
+    // The picker also takes videos (handleImageFiles keeps both).
+    const images = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = '';
     handleImageFiles(images);
   };
@@ -9549,7 +9556,7 @@ export function CmsApp() {
               <input
                 ref={imageInputRef}
                 type="file"
-                accept={IMAGE_PICKER_ACCEPT}
+                accept={MEDIA_PICKER_ACCEPT}
                 aria-label="上傳圖片"
                 multiple
                 className="cms-file-input"

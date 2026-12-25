@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { isVideoSrc } from '../../lib/image-files';
 import {
   diaryDateLine,
   diaryMonths,
@@ -109,4 +110,16 @@ test('a day reads as words and photo groups in written order', () => {
     { kind: 'text', text: '很好吃' },
     { kind: 'photos', urls: [asset('c.jpg')] },
   ]);
+});
+
+test('a video slide is kept with the photos and recognised as video', () => {
+  const [photos] = diarySegments('<NoteImage src="clip.mp4" />', 'd/a.mdx');
+  expect(photos).toEqual({
+    kind: 'photos',
+    urls: [`/api/workspace/assets?path=${encodeURIComponent('d/clip.mp4')}`],
+  });
+  expect(
+    photos.kind === 'photos' && photos.urls.every((url) => isVideoSrc(url))
+  ).toBe(true);
+  expect(isVideoSrc('a.jpg')).toBe(false);
 });

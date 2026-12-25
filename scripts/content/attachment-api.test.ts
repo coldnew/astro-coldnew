@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   mkdir,
   mkdtemp,
@@ -246,3 +247,42 @@ test('transfer API identifies partial preparation and leaves the source page and
     'other'
   );
 });
+
+test.skipIf(
+  (() => {
+    try {
+      execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+      return false;
+    } catch {
+      return true;
+    }
+  })()
+)(
+  'an uploaded iPhone .mov is stored as an mp4',
+  async () => {
+    const { origin, pages } = await setup();
+    await writeFile(path.join(pages, 'note.mdx'), '# Note\n');
+    const clip = path.join(pages, '..', 'clip.mov');
+    execFileSync('ffmpeg', [
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=size=640x360:rate=30:duration=1',
+      '-c:v',
+      'libx264',
+      clip,
+    ]);
+    const response = await fetch(
+      `${origin}/api/workspace/upload/file?postPath=note.mdx&name=IMG_0001.MOV`,
+      { method: 'POST', body: await readFile(clip) }
+    );
+    expect(response.status).toBe(200);
+    const { file } = await response.json();
+    expect(file.fileName).toMatch(/\.mp4$/);
+    const stored = await readFile(path.join(pages, file.path));
+    expect(stored.subarray(4, 8).toString()).toBe('ftyp');
+  },
+  120_000
+);

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { writeImage } from './image-model';
 import { loadMdx, saveMdx } from './mdx-adapter';
 import { noteImageUrl } from './page-context';
 
@@ -196,4 +197,11 @@ test('side-by-side images render as a static row, not a carousel', async () => {
   expect(html).toContain('data-variant="side-by-side"');
   expect(html).not.toContain('data-carousel');
   expect(html).not.toContain('note-carousel-arrow');
+});
+
+test('a video slide is written as NoteImage in MDX, never as a markdown image', () => {
+  expect(writeImage({ src: 'clip.mp4', alt: '海' }, 'mdx')).toBe(
+    '<NoteImage src="clip.mp4" alt="海" />'
+  );
+  expect(writeImage({ src: 'a.png', alt: '' }, 'mdx')).toBe('![](a.png)');
 });

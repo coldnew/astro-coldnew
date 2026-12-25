@@ -148,6 +148,7 @@ export const COVERED = [
   'scripts/content/trash-review.mjs',
   'scripts/integrations/twitter-service.mjs',
   'scripts/content/unlinked-mentions.mjs',
+  'scripts/content/video-transcode.mjs',
   'scripts/workspace/workspace-api.mjs',
   'scripts/workspace/workspace-backup.mjs',
   'scripts/workspace/workspace-blueprints.mjs',
