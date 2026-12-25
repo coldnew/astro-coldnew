@@ -3907,3 +3907,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] 精選改成清單列（照片、#標籤、最近日期、天數、取消釘選）；日曆的月／年回顧改成格子下方的清單列。
 - 驗證：diary-app 單元測試（`diaryPeriods`）、verify-notes-diary、verify-notes-mobile-topbar（Chromium）、Carryseed iPhone 暫存工作區。test:fast 1785 通過。
 - Tag 決策：minor（使用者可見的版面變更）。
+- 2026-12-25 修正：使用者覺得回顧首頁原本的照片卡片比較好。拿掉總覽卡、恢復週卡片（照片格子），保留週／月／年切換（月、年也用照片卡片），隨機一天回到標題旁。精選與日曆的清單列保留。
