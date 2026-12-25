@@ -219,9 +219,13 @@ try {
       .getByRole('button', { name: new RegExp(`^${year - 3} 年`) })
       .waitFor();
     await page.getByRole('radio', { name: '週' }).click();
-    // A week card plays that week; 開啟這天 opens the day for reading, and
-    // 編輯 makes it editable.
-    await page.locator('.diary-week button').last().click();
+    // A week card opens its entries to read (no story); 播放限動 plays it,
+    // 開啟這天 opens the day for reading, and 編輯 makes it editable.
+    const lastWeek = page.locator('.diary-week').last();
+    await lastWeek.locator('> button').click();
+    await lastWeek.getByText('三年前的今天。').waitFor();
+    assert.equal(await page.getByRole('dialog').count(), 0, 'no story on tap');
+    await lastWeek.getByRole('button', { name: '播放限動' }).click();
     await page.getByRole('button', { name: '開啟這天' }).click();
     const edit = page.getByRole('button', { name: '編輯', exact: true });
     await edit.waitFor();

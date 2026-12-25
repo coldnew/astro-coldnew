@@ -677,10 +677,18 @@ const statsTail = (entries: DiaryEntry[]) =>
 /** A week, month or year as a Retro-style card of its photos. */
 function DiaryPeriodCard({
   period,
+  open,
+  onToggle,
   onPlay,
+  onOpenDay,
+  onOpenPage,
 }: {
   period: DiaryPeriod;
+  open: boolean;
+  onToggle: () => void;
   onPlay: () => void;
+  onOpenDay: (day: string) => void;
+  onOpenPage: (id: string) => void;
 }) {
   const photos = period.entries.flatMap((entry) =>
     diaryPhotos(entry.markdown, entry.path).filter((url) => !isVideoSrc(url))
@@ -688,7 +696,8 @@ function DiaryPeriodCard({
   const shown = photos.slice(0, 6);
   return (
     <article className="diary-week">
-      <button type="button" onClick={onPlay}>
+      {/* A tap reads the entries; the story player is its own button. */}
+      <button type="button" aria-expanded={open} onClick={onToggle}>
         <header>
           <strong>{period.title}</strong>
           <span>{reviewStats(period.entries)}</span>
@@ -713,6 +722,25 @@ function DiaryPeriodCard({
           </span>
         )}
       </button>
+      {open && (
+        <div className="diary-week-open">
+          <button type="button" className="diary-week-play" onClick={onPlay}>
+            <Play size={15} aria-hidden="true" /> 播放限動
+          </button>
+          {period.entries.map((entry) => (
+            <article key={entry.path} className="diary-week-entry">
+              <button
+                type="button"
+                className="diary-week-day"
+                onClick={() => onOpenDay(entry.day)}
+              >
+                {diaryDateLine(entry.day)}
+              </button>
+              <DiaryEntryBody entry={entry} onOpenPage={onOpenPage} />
+            </article>
+          ))}
+        </div>
+      )}
     </article>
   );
 }
@@ -726,6 +754,7 @@ export function DiaryHome({
   days,
   highlights,
   onOpenDay,
+  onOpenPage,
 }: {
   workspaceId: string;
   days: string[];
@@ -740,6 +769,7 @@ export function DiaryHome({
   const [entries, setEntries] = useState<DiaryEntry[]>();
   const [by, setBy] = useState<DiaryPeriodKind>('week');
   const [shown, setShown] = useState(8);
+  const [open, setOpen] = useState<string>();
   const [seen, setSeen] = useState(readSeen);
   const [story, setStory] = useState<{
     label: string;
@@ -851,6 +881,12 @@ export function DiaryHome({
                     <DiaryPeriodCard
                       key={period.key}
                       period={period}
+                      open={open === period.key}
+                      onToggle={() =>
+                        setOpen(open === period.key ? undefined : period.key)
+                      }
+                      onOpenDay={onOpenDay}
+                      onOpenPage={onOpenPage}
                       onPlay={() =>
                         setStory({
                           label:

@@ -3935,3 +3935,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] DIARY-ICON02 日記圖示重新設計：`notes/icons/diary.svg` 從年輪改成珊瑚色漸層上的日記本（書背、書籤、照片、文字線），與筆記、帳本同樣扁平風格；`node scripts/notes-icons.mjs` 重新產生 PNG 與 tab SVG，maskable 安全區檢查通過。驗證：/app 啟動器截圖、test:fast、verify-notes-pwa-settings。Tag 決定：patch（外觀）。
 
 - [x] APPLOCK01 App 鎖定（Face ID）：`notes-auth.mjs` 記錄每個 session 最後使用時間（記憶體），閒置超過 `lockMinutes`（auth.json；未設定時有通行密鑰就 5 分鐘，否則關閉）或伺服器重啟後未知時，結束該 session，裝置回到登入頁用 Face ID／密碼。`/api/auth/status` 回 `lockMinutes`，新增 `POST /api/auth/lock`（需登入，0/1/5/15）。前端 `app-lock.ts`：畫面可見時每分鐘 status 打卡、回到前景立即檢查、背景時模糊。設定 → 密碼新增「App 鎖定」選單。登入頁有 Face ID 時不自動跳鍵盤。loopback 不受影響。驗證：notes-auth 測試（閒置、使用續期、重啟、本機、權限、參數）、app-lock 單元測試、verify-notes-pwa-settings、verify-notes-diary。verify-notes-mobile-topbar 在此變更前就失敗（`.cms-note-row` 手機長標題測試），另案處理。Tag 決定：minor（新功能）。
+
+- [x] DIARY-REVIEW03 回顧卡片點了先閱讀：使用者反映點回顧怎樣都跳到限動。`DiaryPeriodCard` 改成點一下展開該期間的每天（日期按鈕開那天、`DiaryEntryBody` 照片與文字），展開區有「播放限動」按鈕。驗證：verify-notes-diary（點卡片看到內容且沒開限動，再按播放限動）、Carryseed iPhone 暫存工作區。Tag 決定：patch（修正行為）。

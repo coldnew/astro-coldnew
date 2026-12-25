@@ -405,3 +405,7 @@
 .diary-tag-list small { color: var(--cms-text-muted); }
 .diary-story-foot[hidden] { display: none; }
 
+.diary-week-open { display: grid; gap: 1rem; padding: 0.75rem 0.25rem 0; }
+.diary-week-play { justify-self: start; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.8rem; border: 0; border-radius: 999px; background: var(--cms-accent-soft, rgb(0 122 255 / 12%)); color: var(--cms-accent, #007aff); font: inherit; font-size: 0.875rem; }
+.diary-week-entry { display: grid; gap: 0.5rem; }
+.diary-week-day { justify-self: start; padding: 0; border: 0; background: none; color: var(--cms-text); font: inherit; font-weight: 600; text-align: left; }
