@@ -282,6 +282,24 @@ function TapPhotos({
   onSetCover?: (url: string) => void;
 }) {
   const [open, setOpen] = useState<number>();
+  // A day's only video plays in place at its own shape (a portrait reel too).
+  if (
+    className === 'diary-reader-photo' &&
+    urls.length === 1 &&
+    isVideoSrc(urls[0])
+  )
+    return (
+      <div className={className}>
+        {/* biome-ignore lint/a11y/useMediaCaption: personal videos have no captions */}
+        <video
+          src={`${urls[0]}#t=0.1`}
+          aria-label={label}
+          controls
+          playsInline
+          preload="metadata"
+        />
+      </div>
+    );
   return (
     <div className={className}>
       {urls.map((src, n) => (

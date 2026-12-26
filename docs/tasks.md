@@ -4031,3 +4031,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   Release decision: patch（修正）。
 - [x] CI-BROWSER01 CI 瀏覽器檢查失敗調查（2026-12-26）：macOS runner 上 12 個檢查失敗。本機 Chromium 重現 6 個並修正：每日筆記日期選單被頁面清單蓋住（`.cms-daily-picker` 的 transform 自成堆疊，`[open]` 加 z-index）；返回時捲動位置在頂部狀態列收起後偏 21px（`restoreScroll` 在 1.5 秒內跟著頂部列高度修正，使用者一捲動就停）；verify 腳本過時：peek 連結改為 `/notes`、template-scope 只看理財那一列、cms-knowledge 與 tab-ownership 在桌面頂部列隱藏目前模式按鈕時不再等它。其餘 6 個（deletion、save-state、git-commit、toc、diary、publication-recovery）本機 Chromium 通過，失敗在 CI 的 Firefox 或較慢的 runner，尚未處理。
   Release decision: patch（兩個介面修正）。
+- [x] DIARY-REEL01 日記直式影片（2026-12-26）：閱讀畫面一天只有一段影片時改為原地播放的 `<video controls playsInline>`，依影片比例顯示、最高 80vh；編輯器的 `.cms-image-frame > video` 也限制 80vh。桌面以 agent-browser 確認 1080×1920 影片顯示為 405×720 並有控制列；iPhone（Carryseed，Safari 測試伺服器與測試影片）確認可在頁面內播放。verify-notes-diary、verify-notes-images 通過。
+  Release decision: patch（介面修正）。

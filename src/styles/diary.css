@@ -296,6 +296,7 @@
 .diary-reader { font-size: 1.0625rem; line-height: 1.75; }
 .diary-reader > * + * { margin-top: 1rem; }
 .diary-reader-photo > .diary-photo-button :is(img, video) { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px; background: var(--cms-surface-muted); }
+.diary-reader-photo > video { display: block; max-width: 100%; max-height: 80vh; margin-inline: auto; border-radius: 12px; background: #000; }
 /* Reading: photos large enough to look at; a group scrolls sideways. */
 .diary-reader .diary-photos { scroll-snap-type: x mandatory; }
 .diary-reader .diary-photos > .diary-photo-button { width: min(78%, 22rem); scroll-snap-align: start; }
