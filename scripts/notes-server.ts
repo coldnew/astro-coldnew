@@ -239,6 +239,8 @@ if (process.env.NOTES_FINANCE_AUTOSYNC !== '0') {
   setTimeout(sync, 5 * 60 * 1000).unref();
   setInterval(sync, 30 * 60 * 1000).unref();
 }
+// Workspace backups on the schedule chosen in Settings → 備份.
+if (process.env.NOTES_BACKUP !== '0') api.backups.start();
 for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.on(signal, () => {
     // Event streams never end on their own; close them so the server can.

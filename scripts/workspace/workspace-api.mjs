@@ -26,6 +26,7 @@ import { createNoteTools, resolveInside } from '../ai/chat-note-tools.mjs';
 import { createChatStore } from '../ai/chat-store.mjs';
 import { createAiRoutes } from '../api/ai-routes.mjs';
 import { createAssetRoutes } from '../api/asset-routes.mjs';
+import { createBackupRoutes } from '../api/backup-routes.mjs';
 import { createCardRoutes } from '../api/card-routes.mjs';
 import { createChatRoutes } from '../api/chat-routes.mjs';
 import { createDailyRoutes } from '../api/daily-routes.mjs';
@@ -94,6 +95,7 @@ import { timeNotePhase } from '../lib/note-timing.mjs';
 import { createBlogDeployer } from '../publish/blog-deploy.mjs';
 import { createPublicationStore } from '../publish/publication-store.mjs';
 import { createRepoCache, createRepoTools } from '../repo-access.mjs';
+import { createBackupService } from './backup-schedule.mjs';
 import { createBlueprintService } from './workspace-blueprints.mjs';
 import { createWorkspaceGit } from './workspace-git.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
@@ -1371,6 +1373,25 @@ export function createWorkspaceApi({
     sendJson,
   });
   const moveRoutes = createMoveRoutes({ store, getRequestBody, sendJson });
+  // Scheduled copies of the whole workspace (Settings → 備份); notes-server
+  // starts the schedule, other hosts of this API only answer the routes.
+  const backups = createBackupService({
+    workspace: path.dirname(BLOG_DIR),
+    publications: publicationsRoot,
+    onError: (message) =>
+      errorLog.add({
+        source: 'server',
+        status: 500,
+        method: 'BACKUP',
+        path: '/api/cms/backup',
+        message,
+      }),
+  });
+  const backupRoutes = createBackupRoutes({
+    backups,
+    getRequestBody,
+    sendJson,
+  });
   // Temporary iOS IME diagnostics (src/components/cms/key-trace.ts): the
   // opted-in client's key events go to this server's log.
   const keyTraceRoutes = [
@@ -1510,6 +1531,8 @@ export function createWorkspaceApi({
 
       if (await dispatchRoutes(trashRoutes, { req, res, url })) return;
 
+      if (await dispatchRoutes(backupRoutes, { req, res, url })) return;
+
       if (await dispatchRoutes(moveRoutes, { req, res, url })) return;
 
       if (await dispatchRoutes(uploadRoutes, { req, res, url })) return;
@@ -1543,6 +1566,7 @@ export function createWorkspaceApi({
     store,
     publications,
     workspaces,
+    backups,
     finance: {
       autoSync: async (
         /** @type {Parameters<typeof finance.autoSync>[0]} */ options = {}
@@ -1555,6 +1579,7 @@ export function createWorkspaceApi({
     closeEvents,
     close: () => {
       closeEvents();
+      backups.stop();
       return finance.close();
     },
     html: getCmsHtml,

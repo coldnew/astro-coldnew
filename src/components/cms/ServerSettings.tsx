@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { NotePreferences } from '../../lib/note-preferences';
 import { type AiPublicSettings, describeAiStatus } from './ai-status';
+import { BackupSettings } from './BackupSettings';
 import { CardCacheSettings } from './CardCacheSettings';
 import { DeploySettings } from './DeploySettings';
 import { ErrorLogSettings } from './ErrorLogSettings';
@@ -165,6 +166,7 @@ export type SettingsPage =
   | 'market'
   | 'password'
   | 'deploy'
+  | 'backup'
   | 'errors'
   | 'pwa'
   | 'about';
@@ -178,6 +180,7 @@ const PAGE_TITLES: Record<SettingsPage, string> = {
   market: '行情',
   password: '密碼',
   deploy: 'Blog 部署',
+  backup: '備份',
   errors: '錯誤紀錄',
   pwa: '主畫面 App',
   about: '關於',
@@ -325,6 +328,7 @@ export function ServerSettings({
                   'market',
                   'password',
                   'deploy',
+                  'backup',
                   'errors',
                 ] as const,
               ],
@@ -422,6 +426,8 @@ export function ServerSettings({
             <PasswordSettings />
           ) : page === 'deploy' ? (
             <DeploySettings />
+          ) : page === 'backup' ? (
+            <BackupSettings />
           ) : page === 'errors' ? (
             <ErrorLogSettings />
           ) : (

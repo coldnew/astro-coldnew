@@ -40,6 +40,8 @@ const WORKSPACE_DIRECTORIES = new Set([
   'finance',
   'operations',
   'backups',
+  // The publication directory now defaults to workspace/publications/blog.
+  'publications',
 ]);
 const PUBLICATION_DIRECTORIES = new Set(['snapshots', 'assets']);
 const POLICY = 'offline-sources-v1';
@@ -85,6 +87,12 @@ function excluded(value) {
     name === '.DS_Store' ||
     name === 'server-settings.json' ||
     name === 'market-settings.json' ||
+    // Password hash, passkeys and sessions: secrets, never in a backup.
+    value === 'workspace/auth.json' ||
+    // Rebuildable caches and the error log.
+    value === 'workspace/card-cache.json' ||
+    value === 'workspace/logs' ||
+    value.startsWith('workspace/logs/') ||
     // Runtime record of which commit the notes server ran (SRV01).
     value === 'workspace/.server-version.json' ||
     /^\.env(?:\.|$)/.test(name) ||
@@ -107,7 +115,11 @@ function covered(value, directory = false) {
   if (space === 'workspace')
     return (
       (WORKSPACE_DIRECTORIES.has(first) && (directory || rest.length > 0)) ||
-      (!directory && first === 'workspaces.json' && rest.length === 0)
+      (!directory &&
+        ['workspaces.json', 'backup-settings.json', '.gitignore'].includes(
+          first
+        ) &&
+        rest.length === 0)
     );
   if (space === 'publications')
     return (
@@ -213,7 +225,10 @@ async function sourceInventory(workspace, publications) {
   const pages = await optionalInfo(path.join(roots.workspace, 'pages'));
   if (!pages?.isDirectory() || pages.isSymbolicLink())
     throw error('BACKUP_SOURCE_INVALID', '工作區必須包含一般 pages 目錄');
-  if (await optionalInfo(publications))
+  if (
+    (await optionalInfo(publications)) &&
+    !inside(roots.workspace, await realpath(publications))
+  )
     roots.publications = await realpath(publications);
   for (const [namespace, root] of Object.entries(roots)) {
     await walk(root, async (key, entry) => {
@@ -302,6 +317,15 @@ async function configuredPath(value) {
     current = parent;
   }
   return path.join(await realpath(current), ...tail);
+}
+/**
+ * Whether `child` is `parent` or inside it.
+ * @param {string} parent
+ * @param {string} child
+ */
+function inside(parent, child) {
+  const value = path.relative(folded(parent), folded(child));
+  return !value.startsWith('..') && !path.isAbsolute(value);
 }
 /** @param {string} destination */
 async function targetPath(destination) {
@@ -429,6 +453,7 @@ export async function inventoryWorkspace({ workspace, publications }) {
  *   publications: string,
  *   destination: string,
  *   offline?: unknown,
+ *   serving?: boolean,
  *   beforeVerify?: () => unknown,
  * }} options
  */
@@ -437,15 +462,19 @@ export async function createWorkspaceBackup({
   publications,
   destination,
   offline,
+  serving,
   beforeVerify,
 }) {
-  offlineRequired(offline);
+  // serving: the notes server backs itself up; the copy only counts when
+  // every file is unchanged afterwards (BACKUP_SOURCE_CHANGED otherwise).
+  if (serving !== true) offlineRequired(offline);
   workspace = path.resolve(workspace);
   publications = path.resolve(publications);
   const inventory = await sourceInventory(workspace, publications);
   const output = await targetPath(destination);
   for (const root of Object.values(inventory.locations)) disjoint(root, output);
-  disjoint(inventory.locations.workspace, inventory.locations.publications);
+  if (!inside(inventory.locations.workspace, inventory.locations.publications))
+    disjoint(inventory.locations.workspace, inventory.locations.publications);
   await claim(output);
   let confirmed = 0;
   try {
@@ -474,7 +503,7 @@ export async function createWorkspaceBackup({
       format: FORMAT,
       version: 1,
       policy: POLICY,
-      consistency: 'offline',
+      consistency: serving === true ? 'unchanged' : 'offline',
       createdAt: new Date().toISOString(),
       files: inventory.files,
       directories: inventory.directories,
@@ -521,7 +550,7 @@ export async function verifyWorkspaceBackup(directory) {
     manifest.format !== FORMAT ||
     manifest.version !== 1 ||
     manifest.policy !== POLICY ||
-    manifest.consistency !== 'offline'
+    !['offline', 'unchanged'].includes(manifest.consistency)
   )
     throw error('BACKUP_INVALID', '不支援的備份格式或政策版本');
   validatePaths(manifest.files, manifest.directories);
@@ -689,6 +718,28 @@ async function main() {
       options[key] = args[++at];
     }
   }
+  // `list` and `--from latest` use the folder chosen in Settings → 備份.
+  if (action === 'list' || options['--from'] === 'latest') {
+    const { listBackups, normalizeBackupSettings } = await import(
+      './backup-schedule.mjs'
+    );
+    const { destination } = normalizeBackupSettings(
+      JSON.parse(
+        await readFile(
+          path.join(workspaceDir(), 'backup-settings.json'),
+          'utf8'
+        ).catch(() => '{}')
+      )
+    );
+    const backups = await listBackups(destination);
+    if (action === 'list') {
+      console.log(JSON.stringify({ destination, backups }, null, 2));
+      return;
+    }
+    if (!backups[0])
+      throw error('BACKUP_NOT_FOUND', `${destination} 裡沒有完成的備份`);
+    options['--from'] = path.join(destination, backups[0].name);
+  }
   let result;
   if (action === 'create' && options['--to'] && !options['--from'])
     result = await createWorkspaceBackup({
@@ -718,7 +769,7 @@ async function main() {
   else
     throw error(
       'BACKUP_USAGE',
-      'Usage: workspace:backup create --to <new-dir> --offline | verify --from <backup> | restore --from <backup> --to <new-dir> --offline | verify-restored --from <backup> --to <restored-dir>'
+      'Usage: workspace:backup list | create --to <new-dir> --offline | verify --from <backup|latest> | restore --from <backup|latest> --to <new-dir> --offline | verify-restored --from <backup|latest> --to <restored-dir>'
     );
   console.log(JSON.stringify(result, null, 2));
 }

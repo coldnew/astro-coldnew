@@ -2,11 +2,30 @@
 
 備份把來源逐檔複製到私人目錄，保存 SHA-256、大小與修改時間；`backup.json` 是最後寫入的完成清冊。這是離線工具，不能提供服務運行中的跨檔案快照。先等筆記顯示已儲存，再停止筆記服務、遷移及其他會寫入來源的程式；`--offline` 表示已完成這一步，不是自動停止服務。
 
-## 建立與核對
+## 自動備份到 NAS（設定 → 備份）
+
+筆記伺服器開著時，會依「設定 → 伺服器 → 備份」的頻率（關閉、每 6 小時、每天、每週）自己做一份新備份，預設放到 `~/SynologyDrive/私人/notes-backups/notes-YYYY-MM-DD-HHMMSS/`，Synology Drive 再同步到 NAS。設定存在 `workspace/backup-settings.json`：
+
+```json
+{ "frequency": "daily", "keep": 7, "destination": "/Users/<you>/SynologyDrive/私人/notes-backups" }
+```
+
+- 伺服器每 10 分鐘檢查一次；最新一份完成備份比頻率還舊時才做新的，重開伺服器不會重複備份。
+- 伺服器運作中備份時不停止服務：複製完後再逐檔核對雜湊，期間只要有任何檔案變動（例如剛好存了筆記）就丟掉這份、30 秒後重試，最多 3 次。完成清冊標示 `consistency: "unchanged"`。
+- 每份都用 `verify` 核對過才算完成；超過「保留份數」的最舊完成備份會刪除（NAS 的資源回收筒仍會保留一段時間）。沒有 `backup.json` 的半套資料夾不會被當成備份，也不會被自動刪除以外的流程使用。
+- 備份資料夾必須已經存在；找不到時不會自己建立，失敗會寫進「錯誤紀錄」並顯示在備份頁。
+- `NOTES_BACKUP=0` 可讓某台伺服器不跑自動備份。
+
+列出設定裡那個資料夾的完成備份：
+
+```sh
+rtk npm run workspace:backup -- list
+```
+
 
 讀取 `workspace/` 與發布目錄，沿用 `WORKSPACE_DIR`／`PUBLICATION_DIR`。
 
-> 已知問題（2026-12-26）：發布目錄的預設值已改為 `workspace/publications/blog`，位於工作區裡面，會被下面的「不能互相包含」擋下；真實工作區還有 `auth.json`、`card-cache.json`、`logs/` 等尚未分類的位置。所以目前對真實工作區執行 `create` 會失敗，要等工具更新；檢查 `verify:workspace-backup` 用的是分開的暫存目錄，所以仍會通過。目的地的父目錄須已存在，目的地本身須不存在，且不能與兩個來源互相包含。
+發布目錄若在工作區裡面（預設 `workspace/publications/blog`），只隨工作區備份一次。目的地的父目錄須已存在，目的地本身須不存在，且不能與來源互相包含。
 
 ```sh
 rtk npm run workspace:backup -- create --to /secure-backups/notes-2026-11-10 --offline
@@ -38,6 +57,15 @@ rtk proxy env WORKSPACE_DIR=/data/notes PUBLICATION_DIR=/data/publications rtk n
 
 ## 還原到全新目錄
 
+`--from latest` 會用備份頁設定的資料夾裡最新的一份完成備份：
+
+```sh
+rtk npm run workspace:backup -- restore --from latest --to ~/notes-restored --offline
+rtk npm run workspace:backup -- verify-restored --from latest --to ~/notes-restored
+```
+
+也可以指定某一份：
+
 ```sh
 rtk npm run workspace:backup -- restore --from /secure-backups/notes-2026-11-10 --to /data/recovered-notes --offline
 rtk npm run workspace:backup -- verify-restored --from /secure-backups/notes-2026-11-10 --to /data/recovered-notes
@@ -55,6 +83,9 @@ recovered-notes/
 來源的 bytes、穩定 ID、父子／頁面連結、舊路徑索引與公開版本選擇都原樣保留；目錄使用 0700、檔案使用 0600。`restore.json` 是最後寫入的確認標記。`verify-restored` 是獨立唯讀核對：檢查確認標記與來源清冊、雜湊、修改時間一致；後續已有編輯時會報告不再等同原備份，不會覆寫目前內容。確認成功後，用相同版本的程式啟動還原來源：
 
 ```sh
+# 發布目錄在工作區裡（現在的預設）：
+rtk proxy env WORKSPACE_DIR=~/notes-restored/workspace PUBLICATION_DIR=~/notes-restored/workspace/publications/blog rtk npm run notes:start
+# 舊備份的發布目錄在外面：
 rtk proxy env WORKSPACE_DIR=/data/recovered-notes/workspace PUBLICATION_DIR=/data/recovered-notes/publications rtk npm run notes:start
 ```
 

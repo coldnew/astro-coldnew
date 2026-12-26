@@ -4033,3 +4033,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   Release decision: patch（兩個介面修正）。
 - [x] DIARY-REEL01 日記直式影片（2026-12-26）：閱讀畫面一天只有一段影片時改為原地播放的 `<video controls playsInline>`，依影片比例顯示、最高 80vh；編輯器的 `.cms-image-frame > video` 也限制 80vh。桌面以 agent-browser 確認 1080×1920 影片顯示為 405×720 並有控制列；iPhone（Carryseed，Safari 測試伺服器與測試影片）確認可在頁面內播放。verify-notes-diary、verify-notes-images 通過。
   Release decision: patch（介面修正）。
+- [x] BACKUP-NAS01 自動備份到 NAS（2026-12-26）：`scripts/workspace/backup-schedule.mjs` 由筆記伺服器每 10 分鐘檢查 `workspace/backup-settings.json`（頻率 off/6h/daily/weekly、保留 3/7/14/30 份、目的地預設 `~/SynologyDrive/私人/notes-backups`），到期就以 `serving` 模式建立 `notes-YYYY-MM-DD-HHMMSS/`：複製後重新清點並比對每檔雜湊，有變動就丟棄、30 秒後重試（最多 3 次），清冊標 `consistency: "unchanged"`，verify 後才刪最舊的備份。目的地不存在時不建立、失敗寫入錯誤紀錄。路由 `GET/PUT /api/cms/backup`、`POST /api/cms/backup/run`；設定頁新增「備份」。備份工具修正真實工作區：發布目錄在工作區內只算一次，排除 `auth.json`、`card-cache.json`、`logs/`，納入 `.gitignore` 與 `backup-settings.json`（真實工作區清點 7909 檔、1.03 GB）。CLI 新增 `list` 與 `--from latest`。docs/workspace-backup.md 移除已知問題、加上自動備份與還原步驟。backup-schedule.test.ts（排程、保留、還原、密碼不入備份、目的地不存在）、verify-workspace-backup 通過。
+  Release decision: minor（新功能）。
