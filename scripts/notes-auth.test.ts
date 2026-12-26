@@ -93,6 +93,14 @@ test('a password locks other devices out until they sign in; this machine stays 
     page.status,
     page.text.includes('autocomplete="current-password"'),
   ]).toEqual([401, true]);
+  // The login page keeps each app's home-screen manifest.
+  expect(page.text).toContain('href="/app.webmanifest"');
+  expect((await call(auth, '/diary', { accept: 'text/html' })).text).toContain(
+    'href="/diary.webmanifest"'
+  );
+  expect((await call(auth, '/notes', { accept: 'text/html' })).text).toContain(
+    'href="/manifest.webmanifest"'
+  );
   expect(
     (await call(auth, '/api/workspace/pages', { address: '127.0.0.1' })).passed
   ).toBe(true);

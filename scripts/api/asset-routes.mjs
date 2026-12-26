@@ -136,38 +136,38 @@ export function createAssetRoutes({
         // assembled on its own) the request goes on to the next handler.
         if (!htmlProvider) return PASS;
         const html = await htmlProvider();
-        // 帳本, 日記 and the bare /app launcher: the same app installed as
-        // its own home-screen icon. /app?… stays 筆記 for old links.
-        const [id, name] = url.pathname.startsWith('/finance')
-          ? ['finance', '帳本']
-          : /^\/(diary|journal)\/?$/.test(url.pathname)
-            ? ['diary', '日記']
-            : /^(\/app)?\/?$/.test(url.pathname) && !url.search
-              ? ['app', 'App']
-              : [];
-        sendHtml(
-          res,
-          200,
-          id
-            ? html
-                .replace('/manifest.webmanifest', `/${id}.webmanifest`)
-                .replace('<title>筆記工作區</title>', `<title>${name}</title>`)
-                .replace(
-                  'rel="icon" href="/icon.svg"',
-                  `rel="icon" href="/${id}-icon.svg"`
-                )
-                .replace(
-                  'rel="apple-touch-icon" href="/apple-touch-icon.png"',
-                  `rel="apple-touch-icon" href="/${id}-apple-touch-icon.png"`
-                )
-                .replace(
-                  'name="apple-mobile-web-app-title" content="筆記"',
-                  `name="apple-mobile-web-app-title" content="${name}"`
-                )
-            : html
-        );
+        sendHtml(res, 200, appPageHtml(html, url));
         return;
       },
     },
   ];
+}
+
+/**
+ * 帳本, 日記 and the bare /app launcher: the same page installed as its own
+ * home-screen icon. /app?… stays 筆記 for old links. The service worker
+ * rewrites its offline copy the same way (notes/service-worker.js).
+ * @param {string} html @param {URL} url
+ */
+export function appPageHtml(html, url) {
+  const [id, name] = url.pathname.startsWith('/finance')
+    ? ['finance', '帳本']
+    : /^\/(diary|journal)\/?$/.test(url.pathname)
+      ? ['diary', '日記']
+      : /^(\/app)?\/?$/.test(url.pathname) && !url.search
+        ? ['app', 'App']
+        : [];
+  if (!id) return html;
+  return html
+    .replace('/manifest.webmanifest', `/${id}.webmanifest`)
+    .replace('<title>筆記工作區</title>', `<title>${name}</title>`)
+    .replace('rel="icon" href="/icon.svg"', `rel="icon" href="/${id}-icon.svg"`)
+    .replace(
+      'rel="apple-touch-icon" href="/apple-touch-icon.png"',
+      `rel="apple-touch-icon" href="/${id}-apple-touch-icon.png"`
+    )
+    .replace(
+      'name="apple-mobile-web-app-title" content="筆記"',
+      `name="apple-mobile-web-app-title" content="${name}"`
+    );
 }

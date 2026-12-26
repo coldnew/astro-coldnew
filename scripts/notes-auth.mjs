@@ -9,6 +9,7 @@ import {
 } from 'node:crypto';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
+import { appPageHtml } from './api/asset-routes.mjs';
 
 const scrypt =
   /** @type {(password: string, salt: Buffer, length: number) => Promise<Buffer>} */ (
@@ -354,7 +355,8 @@ export function createNotesAuth(file) {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
       });
-      res.end(LOGIN_PAGE);
+      // Each app's own manifest, so 加入主畫面 here keeps its icon and address.
+      res.end(appPageHtml(LOGIN_PAGE, url));
     } else {
       res.writeHead(401, { 'Cache-Control': 'no-store' }).end();
     }

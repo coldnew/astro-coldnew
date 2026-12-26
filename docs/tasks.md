@@ -4000,3 +4000,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] APP-ICON02 Service worker 也給 `/app` 自己的圖示（2026-12-26）：iPhone 上 `/app` 由 service worker 的離線 app shell 回應，原本只替帳本與日記換 manifest，所以加入主畫面仍是筆記圖示。現在 shell 從 `/notes` 下載（APP-ICON01 之後 `/app` 的 HTML 帶 App 圖示，從那裡下載會讓筆記也變成 App 圖示），並在不帶查詢字串的 `/app`、`/` 換成 `app.webmanifest` 與 App 圖示。`verify-notes-pwa` 加一段：離線時 `/app`、`/notes`、`/diary` 各自的 manifest。
   Release decision: none（APP-ICON01 尚未發版，併入同一項）。
+
+- [x] APP-ICON03 登入頁也保留各 App 的主畫面圖示（2026-12-26）：未登入時 `/app`、`/diary`、`/finance` 回的是登入頁，而登入頁一律用筆記的 manifest（`start_url` `/notes`），所以從那裡加入主畫面會變成 `/notes`。把頁面換圖示的邏輯抽成 `appPageHtml`（`scripts/api/asset-routes.mjs`），工作區頁與登入頁共用；`/login` 本身不變。測試：notes-auth 加三項斷言、asset-routes、notes-pwa、test:fast、lint 通過。
+  Release decision: none（併入 APP-ICON01）。
