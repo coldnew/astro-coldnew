@@ -268,8 +268,8 @@ test('updates reuse hashed assets from an earlier shell and reload the rest', as
   expect(
     f.fetch.mock.calls.map(([request]) => (request as Request).url).sort()
   ).toEqual([
-    'https://notes.test/app',
     'https://notes.test/assets/new-456.js',
+    'https://notes.test/notes',
     'https://notes.test/notes-offline.html',
   ]);
   const cache = await f.cacheStorage.open('notes-shell-v1-test');
@@ -285,7 +285,7 @@ test('the app page is cached at install and opens from the device without the ne
   const network = f.fetch.getMockImplementation();
   f.fetch.mockImplementation(async (request) => {
     const url = typeof request === 'string' ? request : request.url;
-    if (!url.endsWith('/app')) return network?.(request) as Promise<Response>;
+    if (!url.endsWith('/notes')) return network?.(request) as Promise<Response>;
     const page = new Response('<div id="cms-root"></div>', {
       headers: { 'Content-Type': 'text/html; charset=utf-8' },
     });
