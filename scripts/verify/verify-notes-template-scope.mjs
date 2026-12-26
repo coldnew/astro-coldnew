@@ -101,7 +101,11 @@ try {
       .getByRole('status')
       .filter({ hasText: `已加入範本：${FINANCE.join('、')}` })
       .waitFor();
-    await dialog.getByRole('button', { name: '已全部加入' }).waitFor();
+    // Only the 理財 row: other features (日記) have their own template row.
+    await dialog
+      .locator('.notes-pref-row', { hasText: '理財範本' })
+      .getByRole('button', { name: '已全部加入' })
+      .waitFor();
     const added = (await listPages()).filter(
       (p) =>
         p.workspaceId === money && p.frontmatter.templateFeature === 'finance'

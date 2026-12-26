@@ -5,6 +5,8 @@
 .cms-side-row { position: relative; display: flex; align-items: center; }
 .cms-side-row > .cms-home-nav { flex: 1; min-width: 0; }
 .cms-daily-picker { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+/* The transform makes its own stack: lift the open calendar over the page list. */
+.cms-daily-picker[open] { z-index: 40; }
 .cms-daily-picker > summary {
   display: grid;
   place-items: center;

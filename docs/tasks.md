@@ -4029,3 +4029,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   Release decision: minor（新功能，進下一版）。
 - [x] PUB-DATE01 發表日期＝第一次發布時間（2026-12-26）：`publish()` 沒給 `settings.date` 時，第一次發布不用筆記 frontmatter 的建立日期，改由 `publishedAt`（完整時間）；之後的發布沿用上一版日期。發布面板「發表日期」第一次空白，重新發布時日期沒改就送回原本的完整時間（`blogCalendarDate` 以台灣日期顯示）。遷移腳本照舊明確傳日期。單元測試新增一個、調整一個；verify-notes-publication 與 -recovery 通過。已發布文章（例如 12/22 建立、12/24 發布的那篇）日期沒有改動。
   Release decision: patch（修正）。
+- [x] CI-BROWSER01 CI 瀏覽器檢查失敗調查（2026-12-26）：macOS runner 上 12 個檢查失敗。本機 Chromium 重現 6 個並修正：每日筆記日期選單被頁面清單蓋住（`.cms-daily-picker` 的 transform 自成堆疊，`[open]` 加 z-index）；返回時捲動位置在頂部狀態列收起後偏 21px（`restoreScroll` 在 1.5 秒內跟著頂部列高度修正，使用者一捲動就停）；verify 腳本過時：peek 連結改為 `/notes`、template-scope 只看理財那一列、cms-knowledge 與 tab-ownership 在桌面頂部列隱藏目前模式按鈕時不再等它。其餘 6 個（deletion、save-state、git-commit、toc、diary、publication-recovery）本機 Chromium 通過，失敗在 CI 的 Firefox 或較慢的 runner，尚未處理。
+  Release decision: patch（兩個介面修正）。

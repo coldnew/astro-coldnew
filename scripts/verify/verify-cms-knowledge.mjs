@@ -102,10 +102,10 @@ try {
     );
   };
   const visual = async () => {
-    const button = page
-      .getByRole('button', { name: '視覺編輯', exact: true })
-      .first();
-    if (await button.isEnabled()) await button.click();
+    // The desktop top bar hides the button for the mode already shown.
+    const button = page.locator('.cms-tabs button[title="視覺編輯"]');
+    if ((await button.getAttribute('aria-pressed')) !== 'true')
+      await button.click();
     await page.locator('[data-knowledge="callout"]').first().waitFor();
   };
 

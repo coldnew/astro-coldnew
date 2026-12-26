@@ -88,7 +88,7 @@ try {
       await peek
         .getByRole('link', { name: '在新分頁開啟' })
         .getAttribute('href'),
-      `/app?workspace=${home}&path=${encodeURIComponent(target.path).replaceAll('%2F', '%2F')}`
+      `/notes?workspace=${home}&path=${encodeURIComponent(target.path)}`
     );
     await page.keyboard.press('Escape');
     await peek.waitFor({ state: 'detached' });

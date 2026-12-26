@@ -49,8 +49,32 @@ export function restoreScroll(content: number) {
     const y = content > 0 ? content + topbarHeight() : 0;
     const reachable =
       document.documentElement.scrollHeight - window.innerHeight >= y;
-    if (reachable || frames++ > 30) window.scrollTo(0, y);
-    else requestAnimationFrame(step);
+    if (reachable || frames++ > 30) {
+      window.scrollTo(0, y);
+      if (content > 0) followTopbar(content);
+    } else requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
+}
+
+/**
+ * The top bar can still change height just after a restore (below 600px its
+ * status row goes away): keep the same content in view for a moment, until
+ * the reader scrolls.
+ */
+function followTopbar(content: number) {
+  const bar = document.querySelector('.cms-topbar');
+  if (!bar || typeof ResizeObserver === 'undefined') return;
+  const observer = new ResizeObserver(() =>
+    window.scrollTo(0, content + topbarHeight())
+  );
+  const stop = () => {
+    observer.disconnect();
+    for (const type of ['wheel', 'touchstart', 'keydown'] as const)
+      window.removeEventListener(type, stop);
+  };
+  for (const type of ['wheel', 'touchstart', 'keydown'] as const)
+    window.addEventListener(type, stop, { passive: true });
+  observer.observe(bar);
+  setTimeout(stop, 1500);
 }

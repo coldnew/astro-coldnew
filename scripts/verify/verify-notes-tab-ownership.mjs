@@ -104,9 +104,10 @@ try {
     const session = (page) =>
       page.evaluate(() => sessionStorage.getItem('notes-draft-session'));
     const edit = async (page, text) => {
-      await page
-        .getByRole('button', { name: 'MDX 原始碼', exact: true })
-        .click();
+      // The desktop top bar hides the button for the mode already shown.
+      const source = page.locator('.cms-tabs button[title="MDX 原始碼"]');
+      if ((await source.getAttribute('aria-pressed')) !== 'true')
+        await source.click();
       await page.getByLabel('MDX 原始碼', { exact: true }).fill(text);
     };
     const records = (page) =>
