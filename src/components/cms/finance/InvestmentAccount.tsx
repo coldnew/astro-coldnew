@@ -1,7 +1,6 @@
 import { ChevronLeft } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { dayText, money } from '../finance-app-model';
-import { monogram } from './account-list';
 import type { Shared } from './finance-types';
 import { type Holding, TRADE_LABELS, type Trade } from './InvestmentsTab';
 import {
@@ -17,7 +16,7 @@ import {
   seriesChange,
   signedPercent,
 } from './investment-account';
-import { StockLogo } from './StockLogo';
+import { AccountLogo, StockLogo } from './StockLogo';
 import { StockSheet } from './StockSheet';
 import { message } from './use-finance';
 
@@ -198,9 +197,7 @@ export function InvestmentAccount({
         <ChevronLeft size={18} aria-hidden="true" /> 帳戶
       </button>
       <header className="fin-broker-head">
-        <span className="fin-account-icon" aria-hidden="true">
-          {monogram(account.name)}
-        </span>
+        <AccountLogo workspace={workspace} account={account} />
         <div>
           <h2>{account.name}</h2>
           <strong className="fin-broker-total">{money(total, currency)}</strong>

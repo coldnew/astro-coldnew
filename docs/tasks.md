@@ -4037,3 +4037,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   Release decision: minor（新功能）。
 
 - [x] DIARY-YEAR01 日記年度回顧：每年一頁 `yearReview: YYYY`，放在每日筆記底下，`POST /api/cms/daily/year` 開啟或建立（不接受未來年份，同年同時請求只建一頁）；日記首頁限動下方列出有回顧的年份、今年，以及一月時的去年。驗證：diary-app 單元測試、verify-notes-diary、瀏覽器在測試工作區建立並開啟 2026 年度回顧。Release decision: minor（新功能）。
+
+- [x] FIN-LOGO01 帳戶標誌：帳戶新增 `logo`（網站或 https 圖片網址，空白時依名稱猜常見銀行／證券／支付網站），帳本來源格式 v15（v14 自動補 `logo: ''`）、資料庫 v17。`/api/cms/finance/logo?account=` 由伺服器從該網站首頁的 apple-touch-icon／icon（再退到 /apple-touch-icon.png、/favicon.ico，裸網域失敗時試 www）取一次並快取在 finance/logo-cache，不接受 SVG，失敗一週後再試。驗證：finance-logos 單元測試（猜測、來源正規化、圖示挑選、快取）、store surface、實際抓 16 家（14 家成功；中信與永豐首頁沒有可用圖示），示範帳本手機寬度截圖，verify-notes-finance／-app／-invest／-currency／-reconcile。Release decision: minor（新功能，帳本格式升版）。

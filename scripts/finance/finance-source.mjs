@@ -38,7 +38,7 @@ export const FINANCE_SOURCE_FORMAT = 'notes-finance';
  * v13: named account groups.
  * v14: open, high, low and volume with a close ('' when unknown).
  */
-export const FINANCE_SOURCE_VERSION = 14;
+export const FINANCE_SOURCE_VERSION = 15;
 export const RECEIPT_FILE = /^[a-f0-9]{64}\.(jpg|png|webp|gif|pdf)$/;
 export const TRADE_KINDS = ['buy', 'sell', 'dividend', 'split'];
 export const SCHEDULE_FREQUENCIES = ['day', 'week', 'month', 'year'];
@@ -70,6 +70,7 @@ export const FINANCE_TABLES = {
       'sort',
       'creditLimit',
       'groupName',
+      'logo',
     ],
     'id',
   ],
@@ -367,6 +368,16 @@ export function upgradeFinanceSource(input) {
         volume: '',
       })),
     };
+  // v14 → v15: accounts without a logo.
+  if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 14)
+    data = {
+      ...data,
+      version: 15,
+      accounts: (data.accounts ?? []).map((/** @type {any} */ row) => ({
+        ...row,
+        logo: '',
+      })),
+    };
   return data;
 }
 /**
@@ -467,6 +478,7 @@ export function validateFinanceSource(input) {
       !integer(row.creditLimit, 1e12) ||
       row.creditLimit < 0 ||
       !isText(row.groupName, 40) ||
+      !isText(row.logo, 300) ||
       accounts.has(row.id) ||
       names.has(key)
     )

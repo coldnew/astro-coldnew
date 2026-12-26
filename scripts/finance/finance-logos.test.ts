@@ -2,7 +2,15 @@ import { mkdtemp, readdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import { imageType, logoCandidates, readLogo } from './finance-logos.mjs';
+import {
+  guessLogoSite,
+  imageType,
+  logoCandidates,
+  logoSource,
+  readAccountLogo,
+  readLogo,
+  siteIconCandidates,
+} from './finance-logos.mjs';
 
 const PNG = Buffer.concat([
   Buffer.from('89504e470d0a1a0a', 'hex'),
@@ -55,4 +63,46 @@ it('fetches a logo once, tries listed then OTC, and remembers a miss', async () 
   expect(() => readLogo(dir, '../x', { fetchImpl })).toThrow('代號無效');
   expect(imageType(Buffer.from('ffd8ffe0', 'hex'))).toBe('jpg');
   expect(imageType(Buffer.from('<svg'))).toBe('');
+});
+
+it('account logos: guessed sites, typed sources and the bank site icon', async () => {
+  expect(guessLogoSite('玉山銀行 薪轉')).toBe('esunbank.com');
+  expect(guessLogoSite('現金')).toBe('');
+  expect(logoSource('')).toBe('');
+  expect(logoSource('https://www.esunbank.com/zh-tw/personal')).toBe(
+    'esunbank.com'
+  );
+  expect(logoSource('http://example.com/a/logo.PNG')).toBe(
+    'https://example.com/a/logo.PNG'
+  );
+  expect(() => logoSource('javascript:alert(1)')).toThrow();
+  expect(() => logoSource('localhost')).toThrow();
+  expect(
+    siteIconCandidates(
+      '<link rel="icon" href="/f.png" sizes="32x32"><link rel="apple-touch-icon" href="t.png"><link rel="icon" href="/x.svg">',
+      'https://bank.example/'
+    )
+  ).toEqual([
+    'https://bank.example/t.png',
+    'https://bank.example/f.png',
+    'https://bank.example/apple-touch-icon.png',
+    'https://bank.example/favicon.ico',
+  ]);
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'account-logo-'));
+  const calls: string[] = [];
+  const fetchImpl = (async (url: string) => {
+    calls.push(url);
+    if (url === 'https://bank.example/')
+      return new Response('<link rel="apple-touch-icon" href="/t.png">');
+    if (url === 'https://bank.example/t.png') return new Response(PNG);
+    return new Response('', { status: 404 });
+  }) as typeof fetch;
+  const logo = await readAccountLogo(dir, 'bank.example', { fetchImpl });
+  expect(logo.type).toBe('image/png');
+  await readAccountLogo(dir, 'bank.example', { fetchImpl });
+  expect(calls).toEqual([
+    'https://bank.example/',
+    'https://bank.example/t.png',
+  ]);
+  expect(() => readAccountLogo(dir, 'not a source', { fetchImpl })).toThrow();
 });

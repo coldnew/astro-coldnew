@@ -16,7 +16,6 @@ import {
   accountWorth,
   groupTotals,
   holdingGain,
-  monogram,
   movedOrder,
 } from './account-list';
 import { ask } from './ask';
@@ -24,9 +23,11 @@ import { creditUsage } from './credit';
 import type { Account, Shared } from './finance-types';
 import { RatesSection } from './RatesSection';
 import { ReconcileDialog } from './ReconcileDialog';
+import { AccountLogo } from './StockLogo';
 import { message } from './use-finance';
 
 export function AccountsTab({
+  workspace,
   overview,
   call,
   onSaved,
@@ -50,6 +51,7 @@ export function AccountsTab({
     opening: '',
     creditLimit: '',
     groupName: '',
+    logo: '',
   });
   const [reconciling, setReconciling] = useState<Account | null>(null);
   const create = async (event: FormEvent) => {
@@ -201,6 +203,15 @@ export function AccountsTab({
             setDraft({ ...draft, groupName: event.target.value })
           }
         />
+        <input
+          aria-label="標誌"
+          placeholder="標誌：銀行網站（esunbank.com）或圖片網址"
+          maxLength={300}
+          inputMode="url"
+          autoCapitalize="off"
+          value={draft.logo}
+          onChange={(event) => setDraft({ ...draft, logo: event.target.value })}
+        />
         {draft.type === 'credit' && (
           <input
             aria-label="信用額度"
@@ -259,9 +270,7 @@ export function AccountsTab({
           className="fin-account-main"
           onClick={() => onShowAccount(account.id)}
         >
-          <span className="fin-account-icon" aria-hidden="true">
-            {monogram(account.name)}
-          </span>
+          <AccountLogo workspace={workspace} account={account} />
           <span>
             <strong>{account.name}</strong>
             <small>
@@ -302,6 +311,7 @@ export function AccountsTab({
               type: account.type,
               opening: amountText(account.opening, account.currency),
               groupName: account.groupName ?? '',
+              logo: account.logo ?? '',
               creditLimit: account.creditLimit
                 ? amountText(account.creditLimit, account.currency)
                 : '',

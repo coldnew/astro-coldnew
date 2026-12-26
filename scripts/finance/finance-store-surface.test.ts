@@ -35,7 +35,7 @@ it('keeps the module exports', () => {
     'financeMonth',
     'moneyMinor',
   ]);
-  expect(financeStore.FINANCE_SCHEMA_VERSION).toBe(16);
+  expect(financeStore.FINANCE_SCHEMA_VERSION).toBe(17);
   expect(financeStore.financeMonth('2026-11')).toBe('2026-11');
   expect(() => financeStore.financeMonth('2026-13')).toThrow(
     '月份格式必須為 YYYY-MM'
@@ -83,6 +83,7 @@ it('keeps the store methods', () => {
     'addReceipt',
     'removeReceipt',
     'receiptIn',
+    'accountLogo',
     'commitImport',
     'undoImport',
     'importList',

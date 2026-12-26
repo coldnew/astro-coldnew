@@ -8,7 +8,7 @@ import { fail } from './values.mjs';
 
 /** @import { FinanceAtomic, FinanceRow } from '../finance-types' */
 
-export const FINANCE_SCHEMA_VERSION = 16;
+export const FINANCE_SCHEMA_VERSION = 17;
 
 /**
  * Opens data/finance.sqlite under the root, migrates it to the current
@@ -297,6 +297,21 @@ export async function openFinanceDatabase(root) {
           .user_version < 16
       )
         db.exec('PRAGMA user_version=16');
+      // v17: an account's logo source (a site like esunbank.com.tw or an image URL).
+      if (
+        !db
+          .prepare('PRAGMA table_info(accounts)')
+          .all()
+          .some((column) => /** @type {FinanceRow} */ (column).name === 'logo')
+      )
+        db.exec(
+          "ALTER TABLE accounts ADD COLUMN logo TEXT NOT NULL DEFAULT ''"
+        );
+      if (
+        /** @type {FinanceRow} */ (db.prepare('PRAGMA user_version').get())
+          .user_version < 17
+      )
+        db.exec('PRAGMA user_version=17');
     });
     const files = createFinanceSource(root);
     atomic(() => files.initialize(db, { legacy: version > 0 && version < 3 }));

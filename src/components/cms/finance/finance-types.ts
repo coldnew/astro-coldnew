@@ -13,6 +13,8 @@ export type Account = {
   creditLimit?: number;
   /** A named group such as 「美股帳戶」; '' is 未分組. */
   groupName?: string;
+  /** Logo source: a site such as esunbank.com or an image address; '' guesses from the name. */
+  logo?: string;
   balance: number;
   /** Market value of an investment account's holdings. */
   invested?: number;

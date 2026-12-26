@@ -1,4 +1,6 @@
 // @ts-check
+
+import { logoSource } from '../finance-logos.mjs';
 import { ACCOUNT_TYPES } from '../finance-source.mjs';
 import { currency, fail, moneyMinor, text, uuid } from './values.mjs';
 
@@ -73,6 +75,7 @@ export function createFinanceAccounts({ atomic, db }) {
     const opening = moneyMinor(payload.opening ?? '0', unit, true);
     const creditLimit = moneyMinor(payload.creditLimit ?? '0', unit);
     const groupName = text(payload.groupName ?? '', 40, '帳戶群組');
+    const logo = logoSource(payload.logo ?? '');
     return atomic(() => {
       const old = db.prepare('SELECT * FROM accounts WHERE id=?').get(id);
       if (old) {
@@ -99,7 +102,7 @@ export function createFinanceAccounts({ atomic, db }) {
             .get(workspace)
         ).sort ?? 0;
       db.prepare(
-        'INSERT INTO accounts(id,workspace,name,currency,opening,type,archived,sort,creditLimit,groupName) VALUES(?,?,?,?,?,?,0,?,?,?)'
+        'INSERT INTO accounts(id,workspace,name,currency,opening,type,archived,sort,creditLimit,groupName,logo) VALUES(?,?,?,?,?,?,0,?,?,?,?)'
       ).run(
         id,
         workspace,
@@ -109,7 +112,8 @@ export function createFinanceAccounts({ atomic, db }) {
         type,
         sort + 1,
         creditLimit,
-        groupName
+        groupName,
+        logo
       );
       return account(workspace, id);
     });
@@ -147,8 +151,9 @@ export function createFinanceAccounts({ atomic, db }) {
       if (payload.sort !== undefined) next.sort = order(payload.sort);
       if (payload.groupName !== undefined)
         next.groupName = text(payload.groupName, 40, '帳戶群組');
+      if (payload.logo !== undefined) next.logo = logoSource(payload.logo);
       db.prepare(
-        'UPDATE accounts SET name=?,type=?,opening=?,archived=?,sort=?,creditLimit=?,groupName=? WHERE id=?'
+        'UPDATE accounts SET name=?,type=?,opening=?,archived=?,sort=?,creditLimit=?,groupName=?,logo=? WHERE id=?'
       ).run(
         next.name,
         next.type,
@@ -157,6 +162,7 @@ export function createFinanceAccounts({ atomic, db }) {
         next.sort,
         next.creditLimit,
         next.groupName,
+        next.logo,
         row.id
       );
       return account(workspace, row.id);

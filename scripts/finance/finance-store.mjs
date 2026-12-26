@@ -1,5 +1,6 @@
 // @ts-check
 import { CURRENCIES } from './finance-currencies.mjs';
+import { guessLogoSite } from './finance-logos.mjs';
 import { createFinanceAccounts } from './finance-store/accounts.mjs';
 import { createFinanceBudgets } from './finance-store/budgets.mjs';
 import { createFinanceCategories } from './finance-store/categories.mjs';
@@ -221,6 +222,17 @@ export async function createFinanceStore(root) {
     addReceipt,
     removeReceipt,
     receiptIn,
+    /**
+     * Where an account's logo comes from: as set, else guessed from its name.
+     *
+     * @param {string} workspace
+     * @param {string} id
+     */
+    accountLogo: (workspace, id) =>
+      atomic(() => {
+        const row = account(workspace, id);
+        return String(row.logo || guessLogoSite(String(row.name)));
+      }, false),
     commitImport,
     undoImport,
     /** @type {typeof importList} */

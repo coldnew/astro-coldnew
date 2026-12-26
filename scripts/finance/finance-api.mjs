@@ -537,8 +537,18 @@ export function createFinanceApi(
      * @param {URL} url
      */
     async readLogo(url) {
-      await workspaces.require(url.searchParams.get('workspace') ?? '');
-      const { readLogo } = await import('./finance-logos.mjs');
+      const workspace = url.searchParams.get('workspace') ?? '';
+      await workspaces.require(workspace);
+      const { readAccountLogo, readLogo } = await import('./finance-logos.mjs');
+      const account = url.searchParams.get('account');
+      if (account) {
+        const source = (await store()).accountLogo(workspace, account);
+        if (!source) throw new ContentError('這個帳戶沒有標誌', 404);
+        return readAccountLogo(
+          path.join(root, 'finance', 'logo-cache'),
+          source
+        );
+      }
       return readLogo(
         path.join(root, 'finance', 'logo-cache'),
         url.searchParams.get('symbol') ?? ''
