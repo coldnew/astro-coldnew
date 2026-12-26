@@ -7773,6 +7773,20 @@ export function CmsApp() {
                       setTimeout(insertDiaryTime, 150);
                     return;
                   }
+                  // A time line left unwritten (from 編輯 or 時間) is dropped.
+                  const last = Object.values(editor.getEditorValue())
+                    .sort((x, y) => x.meta.order - y.meta.order)
+                    .at(-1);
+                  const slate = last && editor.blockEditorsMap[last.id];
+                  if (
+                    last &&
+                    slate &&
+                    /^\d{2}:\d{2}\s*$/.test(SlateEditor.string(slate, []))
+                  ) {
+                    editor.deleteBlock({ blockId: last.id, focus: false });
+                    // Let the change reach the saved text first.
+                    await new Promise((done) => setTimeout(done, 0));
+                  }
                   if (dirtyRef.current) await saveRef.current();
                   // Stay in the editor when the save did not go through.
                   if (!dirtyRef.current) setDiaryEditing(undefined);

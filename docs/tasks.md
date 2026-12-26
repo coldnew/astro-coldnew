@@ -4043,3 +4043,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] DIARY-YEAR02 年度回顧成為限動：今年或去年的年度回顧是日記首頁第一個金色圓圈，播放順序先影片與照片再文字（`reviewSlides`），結尾「開啟全文」以閱讀模式開啟；該年的「年度回顧」膠囊按鈕因此不再重複顯示。年輪尺與全部改回只在這個日期別的年份也寫過時出現。驗證：diary-app 單元測試、verify-notes-diary、瀏覽器在測試工作區播放並開啟全文。Release decision: minor（新功能）。
 
 - [x] DIARY-TIME02 自動時間：今天的日記距上次修改 30 分鐘以上時，按「編輯」會在結尾新增一行 `HH:MM `（`needsDiaryTime` + 既有 `insertDiaryTime`）。空白日、非今天不加。驗證：diary-app 單元測試、verify-notes-diary、瀏覽器在測試工作區看到時間行。Release decision: minor（新功能）。
+
+- [x] DIARY-TIME03 沒寫的時間行在按「完成」時拿掉：最後一個段落只有 `HH:MM` 時刪掉再存。驗證：測試工作區「編輯」→「完成」檔案不變、寫字後保留；verify-notes-diary。Release decision: minor（併入自動時間）。
