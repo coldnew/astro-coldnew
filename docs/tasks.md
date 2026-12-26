@@ -4045,3 +4045,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] DIARY-TIME02 自動時間：今天的日記距上次修改 30 分鐘以上時，按「編輯」會在結尾新增一行 `HH:MM `（`needsDiaryTime` + 既有 `insertDiaryTime`）。空白日、非今天不加。驗證：diary-app 單元測試、verify-notes-diary、瀏覽器在測試工作區看到時間行。Release decision: minor（新功能）。
 
 - [x] DIARY-TIME03 沒寫的時間行在按「完成」時拿掉：最後一個段落只有 `HH:MM` 時刪掉再存。驗證：測試工作區「編輯」→「完成」檔案不變、寫字後保留；verify-notes-diary。Release decision: minor（併入自動時間）。
+
+- [x] SET-BK02 備份設定頁 iPhone 版面：`.notes-prefs`／`.notes-passkeys` 格線改 `minmax(0, 1fr)`，路徑 `overflow-wrap: anywhere`，`pre` 自己橫向捲動。驗證：Carryseed iPhone Safari 測試伺服器（假備份資料夾）、verify-notes-page-settings、verify-notes-pwa-settings、verify-workspace-backup。Release decision: patch（修正）。

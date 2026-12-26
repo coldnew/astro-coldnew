@@ -161,3 +161,9 @@
 .notes-deploy-empty { margin: 0 12px 10px 40px; color: var(--cms-text-muted); font-size: 12px; }
 @keyframes notes-deploy-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .notes-deploy-steps [data-state='running'] .notes-deploy-mark { animation: none; } }
+
+/* Long paths and commands (備份) must not widen the page past a phone screen. */
+.notes-settings-content .notes-prefs,
+.notes-settings-content .notes-passkeys { grid-template-columns: minmax(0, 1fr); }
+.notes-settings-content .notes-pref-row small { overflow-wrap: anywhere; }
+.notes-settings-content .notes-passkeys pre { box-sizing: border-box; max-width: 100%; overflow-x: auto; padding: 8px 10px; border-radius: 8px; background: var(--cms-bg-subtle, rgb(127 127 127 / 0.1)); font-size: 12px; }
