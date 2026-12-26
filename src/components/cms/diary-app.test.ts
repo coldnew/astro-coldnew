@@ -6,6 +6,7 @@ import {
   diaryMonths,
   diaryPeriods,
   diaryPhotos,
+  diaryRuler,
   diarySegments,
   diaryText,
   diaryWeeks,
@@ -290,5 +291,23 @@ test('回顧 groups written days by month or year, newest first', () => {
     '2026',
     '2026',
     '2025',
+  ]);
+});
+
+test('diaryRuler lists this year and every earlier one with written and empty counts', () => {
+  const ruler = diaryRuler('2026-12-24', [
+    entry('2026-12-24'),
+    entry('2025-12-24'),
+    entry('2022-12-24'),
+  ]);
+  expect(ruler.rows.map((row) => [row.year, Boolean(row.entry)])).toEqual([
+    [2026, true],
+    [2025, true],
+    [2024, false],
+    [2023, false],
+    [2022, true],
+  ]);
+  expect([ruler.written, ruler.empty, ruler.from, ruler.to]).toEqual([
+    3, 2, 2022, 2026,
   ]);
 });

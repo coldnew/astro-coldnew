@@ -4020,3 +4020,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] DIARY-DESK04 日記不能寫還沒到的日子（2026-12-26）：寬螢幕週欄不再顯示「還沒到」，未來的日子不能點選；`openDaily` 在日記 App 拒絕今天之後的日期（網址、日曆或其他入口都一樣，不會建立檔案）。檢查：agent-browser 1440px（未來日按鈕停用、無「還沒到」、開 `path=…2026-12-30` 不建立檔案）、verify-notes-diary 通過。
   Release decision: patch（併入 Unreleased 的 DIARY-DESK01）。
+
+- [x] DIARY-RING01 日記的「全部」與「年輪尺」（2026-12-26，參考 Nenrin 官網）：打開一天時年份按鈕前加「全部」（往年的這一天疊在一起，空著的年份有「補寫這一年」）與「年輪尺」（今年到最早一年，每年一行，空著的標「空著」，底下「寫過 N 年 · 空著 M 年」）。新增 `diaryRuler` 與單元測試；verify-notes-diary 加一段。
+  Release decision: minor（新功能，進下一版；v1.9.0 發版 commit 已在前面）。

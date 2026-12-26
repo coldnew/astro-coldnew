@@ -72,6 +72,24 @@ export function pastYears(day: string, entries: DiaryEntry[]) {
   return years;
 }
 
+/**
+ * 年輪尺: this year and every earlier one back to the first written, newest
+ * first, with how many were written and how many left empty.
+ */
+export function diaryRuler(day: string, entries: DiaryEntry[]) {
+  const year = Number(day.slice(0, 4));
+  const now = entries.find((entry) => entry.day === day);
+  const rows = [{ year, day, entry: now }, ...pastYears(day, entries)];
+  const written = rows.filter((row) => row.entry).length;
+  return {
+    rows,
+    written,
+    empty: rows.length - written,
+    from: rows.at(-1)?.year ?? year,
+    to: year,
+  };
+}
+
 const PHOTO =
   /<NoteImage\b[^>]*?\bsrc="([^"]+)"[^>]*>|!\[[^\]]*\]\(([^)\s]+)[^)]*\)/g;
 
@@ -465,6 +483,39 @@ function useSameDay(workspaceId: string, monthDay: string, refresh: unknown) {
   return entries;
 }
 
+/** 年輪尺: one line per year, written or empty; a line opens that year. */
+function DiaryRuler({
+  day,
+  entries,
+  onOpenDay,
+}: {
+  day: string;
+  entries: DiaryEntry[];
+  onOpenDay: (day: string) => void;
+}) {
+  const ruler = diaryRuler(day, entries);
+  return (
+    <section className="diary-ruler" aria-label="年輪尺">
+      <ol>
+        {ruler.rows.map(({ year, day: other, entry }) => (
+          <li key={year} data-empty={entry ? undefined : true}>
+            <button type="button" onClick={() => onOpenDay(other)}>
+              <b>{year}</b>
+              <span>
+                {entry ? diaryExcerpt(entry.markdown) || '（照片）' : '空著'}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <p className="diary-muted">
+        {ruler.from} – {ruler.to}　寫過 {ruler.written} 年 · 空著 {ruler.empty}{' '}
+        年
+      </p>
+    </section>
+  );
+}
+
 /**
  * Above the day's editor: the same date in earlier years. A written year
  * opens read-only here; a missing year can be filled in.
@@ -490,7 +541,8 @@ export function DiaryYears({
 }) {
   const entries = useSameDay(workspaceId, day.slice(5), refresh);
   const years = pastYears(day, entries);
-  const [open, setOpen] = useState<number>();
+  // A year, every year stacked (全部), or one line per year (年輪尺).
+  const [open, setOpen] = useState<number | 'all' | 'ruler'>();
   // A different day closes the year that was open.
   const [openFor, setOpenFor] = useState(day);
   if (openFor !== day) {
@@ -528,6 +580,18 @@ export function DiaryYears({
       </div>
       {years.length > 0 && (
         <div className="diary-year-tabs">
+          {years.some((item) => item.entry) &&
+            (['all', 'ruler'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className="written diary-year-mode"
+                aria-pressed={open === mode}
+                onClick={() => setOpen(open === mode ? undefined : mode)}
+              >
+                {mode === 'all' ? '全部' : '年輪尺'}
+              </button>
+            ))}
           {years.map(({ year, day: other, entry }) => (
             <button
               key={year}
@@ -547,6 +611,38 @@ export function DiaryYears({
             </button>
           ))}
         </div>
+      )}
+      {open === 'all' && (
+        <div className="diary-all" aria-label="每一年的這一天">
+          {years.map(({ year, day: other, entry }) =>
+            entry ? (
+              <article
+                key={year}
+                className="diary-past"
+                aria-label={`${year} 年的這一天`}
+              >
+                <h3>
+                  {year}
+                  <small>{Number(day.slice(0, 4)) - year} 年前</small>
+                </h3>
+                <DiaryEntryBody entry={entry} onOpenPage={onOpenPage} />
+                <button type="button" onClick={() => onOpenDay(other)}>
+                  編輯 {year} 年
+                </button>
+              </article>
+            ) : (
+              <p key={year} className="diary-all-missing">
+                {year} 沒寫{' '}
+                <button type="button" onClick={() => onOpenDay(other)}>
+                  補寫這一年
+                </button>
+              </p>
+            )
+          )}
+        </div>
+      )}
+      {open === 'ruler' && (
+        <DiaryRuler day={day} entries={entries} onOpenDay={onOpenDay} />
       )}
       {shown?.entry && (
         <article className="diary-past" aria-label={`${shown.year} 年的這一天`}>

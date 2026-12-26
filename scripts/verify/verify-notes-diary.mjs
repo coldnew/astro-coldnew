@@ -163,6 +163,23 @@ try {
       .getByRole('button', { name: `${year - 1} 年`, exact: true })
       .click();
     await years.getByText('去年的今天。').waitFor();
+    // 全部: every earlier year stacked, the skipped one offering 補寫.
+    await years.getByRole('button', { name: '全部' }).click();
+    await years
+      .getByRole('article', { name: `${year - 1} 年的這一天` })
+      .getByText('去年的今天。')
+      .waitFor();
+    await years
+      .getByText(`${year - 2} 沒寫`)
+      .getByRole('button', { name: '補寫這一年' })
+      .waitFor();
+    // 年輪尺: one line per year, with what was written and what was left empty.
+    await years.getByRole('button', { name: '年輪尺' }).click();
+    await years
+      .getByRole('region', { name: '年輪尺' })
+      .getByText(/寫過 \d+ 年 · 空著 [1-9]\d* 年/)
+      .waitFor();
+    await years.getByRole('button', { name: '年輪尺' }).click();
     // Two years back was skipped: it can be filled in.
     await years
       .getByRole('button', { name: `${year - 2} 年（沒寫，點一下補寫）` })
