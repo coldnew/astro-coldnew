@@ -50,7 +50,7 @@ try {
       viewport: { width: 1180, height: 820 },
     });
     await page.goto(
-      origin + '/app?workspace=blog&path=' + encodeURIComponent(note.path)
+      `${origin}/app?workspace=blog&path=${encodeURIComponent(note.path)}`
     );
     const leaf = page
       .locator('[data-yoopta-block-id] [data-slate-string]')

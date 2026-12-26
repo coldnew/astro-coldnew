@@ -641,7 +641,7 @@ export async function runWasmSandbox({
         try {
           child.kill('SIGKILL');
         } catch {}
-        resolve({ code: 124, stdout, stderr: stderr + '\n編譯逾時' });
+        resolve({ code: 124, stdout, stderr: `${stderr}\n編譯逾時` });
       }, 15000);
       child.stdout.on('data', (d) => {
         stdout += d.toString();

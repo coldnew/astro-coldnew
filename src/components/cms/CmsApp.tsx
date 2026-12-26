@@ -555,6 +555,7 @@ export function CmsApp() {
     typeof localStorage === 'undefined' ? true : readSpaceTrigger(localStorage)
   );
   useEffect(() => installIosGestures(), []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the ref is read when sync runs, not when the effect runs
   useEffect(() => setOpenDraftPage(() => draftPageRef.current), []);
   useEffect(() => {
     const update = () => setSpaceTrigger(readSpaceTrigger(localStorage));
