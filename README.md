@@ -31,7 +31,18 @@
 
 ## 快速開始
 
-需要 Node.js 24。
+需要 Node.js 24 與 Git。其他系統套件依功能需要，缺了只影響那個功能：
+
+| 套件 | 用途 | 缺少時 |
+| --- | --- | --- |
+| `ffmpeg` | 把 iPhone 的 .mov 與大於 10 MB 的 mp4 轉成 1080p H.264 mp4 | 保留原檔，不轉檔 |
+| `sips`（macOS 內建） | HEIC 照片轉 JPEG（有 HEVC 的 libvips 時優先用 sharp） | 非 macOS 需要支援 HEVC 的 libvips |
+| `lego` | 以 DuckDNS DNS-01 申請 HTTPS 憑證（`scripts/notes-cert.sh`） | 自行準備憑證 |
+| `rg`、`rsync` | 部署 Blog（`scripts/deploy.sh` 啟動時檢查） | 無法部署 |
+| `python3`、`gcc`／`g++` | LeetCode 資料庫執行 Python、C、C++ 解答 | 該語言無法執行 |
+| `rustc`（加 `wasm32-wasip1` target）、`zig`、`wasmtime` | LeetCode 在 WebAssembly 沙箱編譯執行 Rust、C、C++ | 沙箱無法執行 |
+
+macOS 可用 `brew install ffmpeg lego ripgrep rsync zig wasmtime python`，Rust 用 [rustup](https://rustup.rs) 安裝後執行 `rustup target add wasm32-wasip1`。開發與檢查另需 Playwright 瀏覽器（見[開發](#開發)），代理工具另用 `rtk`（見 `AGENTS.md`）。`Dockerfile.production` 的映像只裝了 Git，影片不會轉檔。
 
 ```sh
 npm install

@@ -3982,3 +3982,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] DOCS-SYNC 文件對照目前實作（2026-12-26）：四個子代理逐份比對 53 份 docs 與程式碼，逐項核對後修正：帳本文件改寫為 `pages/<工作區>/.finance/` 純文字來源；PWA／離線文件改寫為各 App 離線開啟、鏡像回答 API、照片快取、「立即更新」、待同步清單、離線日記與 App 鎖定；HTTPS 文件補登入 cookie／Face ID／App 鎖定；舊計畫（sync-next、usability、notion-gap／roadmap、system-improvements、AI 設計、settings-review、yoopta 研究）加上狀態說明；ZeroTier 改為 Tailscale；release-plan 不再寫死版本號、REL05 標為完成；release-ci 說明 ci／browser 兩個 job；README 修正「SQLite 頁面索引」的錯誤說法（MEM01 決定不做，只有帳本有 SQLite）。另把 `verify-notes-diary` 與 `verify-notes-diary-offline-sync` 加入 `verify:notes` 清單。發現但未修：`workspace:backup create` 對真實工作區會失敗（發布目錄預設在工作區內、`auth.json` 等未分類），已記在 workspace-backup.md。
   Release decision: none（文件與檢查清單）。
+
+- [x] DOCS-SYSDEPS README 列出系統套件（2026-12-26）：依程式實際呼叫的外部程式整理：ffmpeg（影片轉 mp4，缺少時保留原檔）、sips（HEIC）、lego（憑證）、rg／rsync（deploy.sh）、python3／gcc／g++ 與 rustc（wasm32-wasip1）／zig／wasmtime（LeetCode 執行）。註明 Dockerfile.production 沒有 ffmpeg。
+  Release decision: none（文件）。
