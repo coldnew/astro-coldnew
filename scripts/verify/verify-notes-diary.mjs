@@ -225,7 +225,10 @@ try {
     // 開啟這天 opens the day for reading, and 編輯 makes it editable.
     const lastWeek = page.locator('.diary-week').last();
     await lastWeek.locator('> button').click();
-    await lastWeek.getByText('三年前的今天。').waitFor();
+    await lastWeek
+      .locator('.diary-week-open')
+      .getByText('三年前的今天。')
+      .waitFor();
     assert.equal(await page.getByRole('dialog').count(), 0, 'no story on tap');
     await lastWeek.getByRole('button', { name: '播放限動' }).click();
     await page.getByRole('button', { name: '開啟這天' }).click();
