@@ -4047,3 +4047,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] DIARY-TIME03 沒寫的時間行在按「完成」時拿掉：最後一個段落只有 `HH:MM` 時刪掉再存。驗證：測試工作區「編輯」→「完成」檔案不變、寫字後保留；verify-notes-diary。Release decision: minor（併入自動時間）。
 
 - [x] SET-BK02 備份設定頁 iPhone 版面：`.notes-prefs`／`.notes-passkeys` 格線改 `minmax(0, 1fr)`，路徑 `overflow-wrap: anywhere`，`pre` 自己橫向捲動。驗證：Carryseed iPhone Safari 測試伺服器（假備份資料夾）、verify-notes-page-settings、verify-notes-pwa-settings、verify-workspace-backup。Release decision: patch（修正）。
+
+- [x] REL-1.10 準備 v1.10.0：`release:prepare 1.10.0 --write`，Unreleased 收進 `v1.10.0 — 2026-12-26`（年度回顧、帳戶標誌、自動備份、歷年、全部／年輪尺、自動時間與多項修正）。Release decision: minor（多項新功能，無破壞性變更）。
