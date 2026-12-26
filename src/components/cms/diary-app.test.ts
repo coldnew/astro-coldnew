@@ -10,7 +10,9 @@ import {
   diarySegments,
   diaryText,
   diaryWeeks,
+  diaryYearGrid,
   highlightEntries,
+  latestDate,
   monthGrid,
   pastYears,
   randomDay,
@@ -310,4 +312,21 @@ test('diaryRuler lists this year and every earlier one with written and empty co
   expect([ruler.written, ruler.empty, ruler.from, ruler.to]).toEqual([
     3, 2, 2022, 2026,
   ]);
+});
+
+test('diaryYearGrid counts the years written on each date, up to today', () => {
+  const grid = diaryYearGrid(
+    ['2024-12-24', '2025-12-24', '2026-12-24', '2025-03-01', '2026-12-30'],
+    '2026-12-26'
+  );
+  expect(grid.years).toBe(3);
+  expect(grid.counts.get('12-24')).toBe(3);
+  expect(grid.counts.get('03-01')).toBe(1);
+  expect(grid.counts.has('12-30')).toBe(false);
+});
+
+test('latestDate picks the latest occurrence up to today', () => {
+  expect(latestDate('12-24', '2026-12-26')).toBe('2026-12-24');
+  expect(latestDate('12-30', '2026-12-26')).toBe('2025-12-30');
+  expect(latestDate('02-29', '2026-12-26')).toBe('2024-02-29');
 });

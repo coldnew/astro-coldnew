@@ -965,3 +965,19 @@ li[data-on] .diary-desk-date {
   cursor: default;
   opacity: 0.45;
 }
+
+/* 歷年: twelve month rows of day squares, darker for more years written. */
+.diary-year-grid { margin: 1.5rem 0 0; padding: 0 1rem 6rem; }
+.diary-year-grid h2 { margin: 0 0 0.25rem; font-size: 1.125rem; }
+/* On the desk the 歷年 tab already names it. */
+.diary-desk-main .diary-year-grid { margin-top: 0.5rem; padding: 0; }
+.diary-desk-main .diary-year-grid h2 { display: none; }
+.diary-year-grid-rows { display: grid; gap: 3px; margin-top: 0.5rem; }
+.diary-year-grid-row { display: grid; grid-template-columns: 2.25rem repeat(31, minmax(0, 1fr)); gap: 3px; align-items: center; }
+.diary-year-grid-month { color: var(--cms-text-muted); font-size: 0.6875rem; }
+.diary-year-grid-row button { aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 3px; background: var(--cms-surface-muted); }
+.diary-year-grid-row button[data-level='1'] { background: color-mix(in srgb, var(--cms-accent) 30%, var(--cms-surface-muted)); }
+.diary-year-grid-row button[data-level='2'] { background: color-mix(in srgb, var(--cms-accent) 55%, var(--cms-surface-muted)); }
+.diary-year-grid-row button[data-level='3'] { background: color-mix(in srgb, var(--cms-accent) 78%, var(--cms-surface-muted)); }
+.diary-year-grid-row button[data-level='4'] { background: var(--cms-accent); }
+.diary-year-grid-row button:focus-visible { outline: 2px solid var(--cms-accent); outline-offset: 1px; }

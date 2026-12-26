@@ -4025,3 +4025,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   Release decision: minor（新功能，進下一版；v1.9.0 發版 commit 已在前面）。
 - [x] DIARY-RING02 年輪尺每天都有（2026-12-26）：沒有往年紀錄的日子也顯示「年輪尺」（只有今年一行）；「全部」仍需至少一個往年寫過。`diary-all` 改成 `section`（lint）。
   Release decision: minor（併入 DIARY-RING01）。
+- [x] DIARY-YEARS01 日記「歷年」（2026-12-26，參考 Nenrin）：`DiaryYearGrid` 依 `diaryYearGrid(days, today)` 把 366 天依寫過的年份數分四級上色；點日期取 `latestDate`（今天以前最近一次，2/29 退到閏年）。桌面 desk 加「歷年」分頁（點日期回到那週），手機放在「日曆」月曆下方（點日期打開那天）。不需新 API，用既有日記清單。單元測試 2 個、verify-notes-diary 加一段。
+  Release decision: minor（新功能，進下一版）。

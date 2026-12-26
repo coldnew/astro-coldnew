@@ -1469,6 +1469,84 @@ const shiftMonth = (month: string, by: number) => {
 };
 
 /**
+ * 歷年: for every calendar date, how many years have an entry on it, out of the
+ * years from the first written to `today`'s.
+ */
+export function diaryYearGrid(days: string[], today: string) {
+  const thisYear = Number(today.slice(0, 4));
+  const first = Math.min(
+    thisYear,
+    ...days.map((day) => Number(day.slice(0, 4)))
+  );
+  const counts = new Map<string, number>();
+  for (const day of new Set(days))
+    if (day <= today)
+      counts.set(day.slice(5), (counts.get(day.slice(5)) ?? 0) + 1);
+  return { years: thisYear - first + 1, counts };
+}
+
+/** The latest `MM-DD` on or before today; 2 月 29 日 goes back to a leap year. */
+export function latestDate(monthDay: string, today: string) {
+  for (let year = Number(today.slice(0, 4)); ; year--) {
+    const day = `${year}-${monthDay}`;
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    if (day <= today && (monthDay !== '02-29' || leap)) return day;
+  }
+}
+
+const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/** 歷年: all 366 dates, each shaded by how many years were written on it. */
+export function DiaryYearGrid({
+  days,
+  onPick,
+}: {
+  /** Every written day (`YYYY-MM-DD`). */
+  days: string[];
+  /** A date was chosen, as its latest occurrence up to today. */
+  onPick: (day: string) => void;
+}) {
+  const today = dayString(new Date());
+  const { years, counts } = diaryYearGrid(days, today);
+  const covered = counts.size;
+  return (
+    <section className="diary-year-grid" aria-label="歷年">
+      <h2>歷年</h2>
+      <p className="diary-muted">
+        {years} 年來，366 天裡有 {covered}{' '}
+        天寫過。顏色越深，寫過的年份越多；點空白的日子可以補寫。
+      </p>
+      <div className="diary-year-grid-rows">
+        {MONTH_DAYS.map((length, m) => {
+          const month = String(m + 1).padStart(2, '0');
+          return (
+            <div key={month} className="diary-year-grid-row">
+              <span className="diary-year-grid-month">{m + 1}月</span>
+              {Array.from({ length }, (_, d) => {
+                const monthDay = `${month}-${String(d + 1).padStart(2, '0')}`;
+                const count = counts.get(monthDay) ?? 0;
+                return (
+                  <button
+                    key={monthDay}
+                    type="button"
+                    data-level={
+                      count ? Math.min(4, Math.ceil((count / years) * 4)) : 0
+                    }
+                    aria-label={`${m + 1} 月 ${d + 1} 日，${count ? `寫過 ${count} 年` : '沒寫過'}`}
+                    title={`${m + 1}/${d + 1}　${count ? `寫過 ${count} 年` : '沒寫過'}`}
+                    onClick={() => onPick(latestDate(monthDay, today))}
+                  />
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/**
  * 日曆: a month per page with each written day's photo (or a dot). Tapping a
  * past day opens it, writing it if empty; swipe or the arrows change month.
  */

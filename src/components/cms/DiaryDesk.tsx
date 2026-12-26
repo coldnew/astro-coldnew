@@ -4,6 +4,7 @@ import { dayString } from '../../lib/date-mention';
 import {
   DiaryCalendar,
   type DiaryEntry,
+  DiaryYearGrid,
   diaryCover,
   diaryExcerpt,
   diaryText,
@@ -200,7 +201,7 @@ export function DiaryMiniCalendar({
   );
 }
 
-type DeskMode = 'week' | 'month';
+type DeskMode = 'week' | 'month' | 'years';
 
 /**
  * 日記 on a wide screen: the chosen week in every year (one row per year)
@@ -269,6 +270,7 @@ export function DiaryDesk({
             [
               ['week', '週'],
               ['month', '月'],
+              ['years', '歷年'],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -284,6 +286,14 @@ export function DiaryDesk({
         </div>
         {mode === 'month' ? (
           <DiaryCalendar workspaceId={workspaceId} onOpenDay={onOpenDay} />
+        ) : mode === 'years' ? (
+          <DiaryYearGrid
+            days={entries.map((entry) => entry.day)}
+            onPick={(day) => {
+              onFocus(day);
+              setMode('week');
+            }}
+          />
         ) : (
           <>
             <header className="diary-desk-head">

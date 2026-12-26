@@ -85,6 +85,7 @@ import {
   DiarySidebar,
   type DiaryTab,
   DiaryTabBar,
+  DiaryYearGrid,
   DiaryYears,
 } from './DiaryApp';
 import { DiaryDesk, DiaryMiniCalendar } from './DiaryDesk';
@@ -8250,10 +8251,16 @@ export function CmsApp() {
               onOpenDay={(day) => void openDaily(day)}
             />
           ) : diaryPane === 'calendar' ? (
-            <DiaryCalendar
-              workspaceId={workspaceId}
-              onOpenDay={(day) => void openDaily(day)}
-            />
+            <>
+              <DiaryCalendar
+                workspaceId={workspaceId}
+                onOpenDay={(day) => void openDaily(day)}
+              />
+              <DiaryYearGrid
+                days={diaryDays}
+                onPick={(day) => void openDaily(day)}
+              />
+            </>
           ) : wideDiary ? (
             <DiaryDesk
               workspaceId={workspaceId}
