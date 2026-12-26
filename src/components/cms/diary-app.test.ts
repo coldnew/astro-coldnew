@@ -22,7 +22,7 @@ import {
   weekStart,
   yearReviewYears,
 } from './DiaryApp';
-import { recapSlides } from './DiaryStory';
+import { recapSlides, reviewSlides } from './DiaryStory';
 
 const entry = (day: string) => ({
   day,
@@ -336,4 +336,21 @@ test('年度回顧 buttons: years with one, this year, and last year in January'
   expect(yearReviewYears([2024], '2026-12-26')).toEqual([2026, 2024]);
   expect(yearReviewYears([2026], '2026-12-26')).toEqual([2026]);
   expect(yearReviewYears([], '2027-01-03')).toEqual([2027, 2026]);
+});
+
+test('a 年度回顧 story plays its videos and photos first, then its words', () => {
+  const slides = reviewSlides({
+    day: '',
+    id: 'r',
+    path: 'ws/2026-年度回顧.mdx',
+    markdown:
+      '今年很忙。\n\n<NoteImage src="2026-年度回顧/a.jpg" alt="" />\n\n最後一段。\n\n<NoteImage src="2026-年度回顧/reel.mp4" alt="" />',
+  });
+  expect(slides.map((slide) => slide.kind)).toEqual([
+    'photo',
+    'video',
+    'text',
+    'text',
+  ]);
+  expect(slides.every((slide) => slide.day === '')).toBe(true);
 });

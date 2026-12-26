@@ -1018,3 +1018,7 @@ li[data-on] .diary-desk-date {
   color: var(--cms-accent);
   font-size: 0.8125rem;
 }
+
+/* The 年度回顧 circle: gold, so it reads as the year's highlight. */
+.diary-ring-review:not(.seen) .diary-ring { background: conic-gradient(#f5c542, #f08a24, #f5c542); }
+.diary-ring-review .diary-ring b { color: #f08a24; }

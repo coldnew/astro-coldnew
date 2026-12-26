@@ -71,6 +71,18 @@ export function recapSlides(given: DiaryEntry[], title: string): StorySlide[] {
   ];
 }
 
+/**
+ * A 年度回顧 as a story: its videos and photos first (the reel is the point),
+ * then its passages. No day: the header shows the story's name.
+ */
+export function reviewSlides(entry: DiaryEntry): StorySlide[] {
+  const all = storySlides([entry]).map((slide) => ({ ...slide, day: '' }));
+  return [
+    ...all.filter((slide) => slide.kind !== 'text'),
+    ...all.filter((slide) => slide.kind === 'text'),
+  ];
+}
+
 /** How long a slide stays: 5 s for a photo, longer for more words (4–10 s). */
 export function slideDuration(slide: StorySlide) {
   if (slide.kind !== 'text') return 5000;
@@ -85,6 +97,8 @@ export function DiaryStory({
   entries,
   label,
   recap,
+  given,
+  onOpenPage,
   onOpenDay,
   onClose,
 }: {
@@ -92,11 +106,15 @@ export function DiaryStory({
   label: string;
   /** A recap title: play a summary, then one slide per day. */
   recap?: string;
+  /** Slides made elsewhere (a 年度回顧). */
+  given?: StorySlide[];
+  /** Slides without a day open this page instead (開啟年度回顧). */
+  onOpenPage?: () => void;
   onOpenDay: (day: string) => void;
   onClose: () => void;
 }) {
-  const [slides] = useState(() =>
-    recap ? recapSlides(entries, recap) : storySlides(entries)
+  const [slides] = useState(
+    () => given ?? (recap ? recapSlides(entries, recap) : storySlides(entries))
   );
   const [index, setIndex] = useState(0);
   const [progress, setProgress] = useState(0);
@@ -268,15 +286,16 @@ export function DiaryStory({
           />
         )}
       </div>
-      <footer className="diary-story-foot" hidden={!slide.day}>
+      <footer className="diary-story-foot" hidden={!slide.day && !onOpenPage}>
         <button
           type="button"
           onClick={() => {
-            onOpenDay(slide.day);
+            if (slide.day) onOpenDay(slide.day);
+            else onOpenPage?.();
             dialog.current?.close();
           }}
         >
-          開啟這天
+          {slide.day ? '開啟這天' : '開啟全文'}
         </button>
       </footer>
     </dialog>

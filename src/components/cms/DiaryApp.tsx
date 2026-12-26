@@ -19,7 +19,7 @@ import { dayString, isValidDay } from '../../lib/date-mention';
 import { diaryTags, linkDiaryTags } from '../../lib/diary-tags';
 import { isVideoSrc } from '../../lib/image-files';
 import { ChatMarkdown } from './ChatMarkdown';
-import { DiaryStory } from './DiaryStory';
+import { DiaryStory, reviewSlides, type StorySlide } from './DiaryStory';
 import { noteImageUrl } from './page-context';
 import { fetchJson } from './request-utils';
 import '../../styles/diary.css';
@@ -601,11 +601,11 @@ export function DiaryYears({
           </button>
         )}
       </div>
-      {/* 年輪尺 on every day, even the first year; 全部 once an earlier year was written. */}
+      {/* 全部 and 年輪尺 only once another year was written: one year has nothing to compare. */}
       <div className="diary-year-tabs">
         {(years.some((item) => item.entry)
           ? (['all', 'ruler'] as const)
-          : (['ruler'] as const)
+          : []
         ).map((mode) => (
           <button
             key={mode}
@@ -726,14 +726,41 @@ function DiaryRings({
   rings,
   seen,
   onPlay,
+  review,
 }: {
   rings: Ring[];
   seen: string[];
   onPlay: (from: number) => void;
+  /** The 年度回顧, first and on its own: it plays only itself. */
+  review?: {
+    key: string;
+    label: string;
+    entry: DiaryEntry;
+    onPlay: () => void;
+  };
 }) {
-  if (!rings.length) return null;
+  if (!rings.length && !review) return null;
+  const reviewCover = review && diaryCover(review.entry);
   return (
     <section aria-label="限動" className="diary-rings">
+      {review && (
+        <button
+          type="button"
+          className={`diary-ring-review${seen.includes(review.key) ? ' seen' : ''}`}
+          onClick={review.onPlay}
+        >
+          <span className="diary-ring">
+            {reviewCover ? (
+              <img src={reviewCover} alt="" />
+            ) : (
+              <b>
+                <Sparkles size={26} aria-hidden="true" />
+              </b>
+            )}
+          </span>
+          {review.label}
+        </button>
+      )}
       {rings.map((ring, index) => {
         const newest = ring.entries.at(-1);
         const cover = newest && diaryCover(newest);
@@ -908,8 +935,8 @@ export function DiaryHome({
   highlights: string[];
   onOpenDay: (day: string) => void;
   onOpenPage: (id: string) => void;
-  /** Years with a 年度回顧 page. */
-  reviews?: number[];
+  /** The 年度回顧 pages, by year. */
+  reviews?: { year: number; id: string }[];
   onOpenYear?: (year: number) => void;
   /** Wide screens: just the 限動 circles; the desk shows the rest. */
   storiesOnly?: boolean;
@@ -928,7 +955,39 @@ export function DiaryHome({
     recap?: string;
     entries: DiaryEntry[];
     keys: string[];
+    given?: StorySlide[];
+    pageId?: string;
   }>();
+  // This year's 年度回顧 (or last year's) plays as the first circle.
+  const thisYear = Number(today.slice(0, 4));
+  const featured = reviews
+    .filter((item) => item.year >= thisYear - 1)
+    .sort((a, b) => b.year - a.year)[0];
+  const featuredId = featured?.id;
+  const [review, setReview] = useState<DiaryEntry>();
+  useEffect(() => {
+    if (!featuredId) return setReview(undefined);
+    let live = true;
+    fetchJson<{
+      post: { path: string; markdown?: string; updatedAt?: string };
+    }>(`/api/workspace/page?id=${encodeURIComponent(featuredId)}`)
+      .then(
+        ({ post }) =>
+          live &&
+          setReview({
+            day: '',
+            id: featuredId,
+            path: post.path,
+            markdown: post.markdown ?? '',
+            updatedAt: post.updatedAt,
+          })
+      )
+      .catch(() => live && setReview(undefined));
+    return () => {
+      live = false;
+    };
+  }, [featuredId]);
+  const reviewStory = review && featured ? reviewSlides(review) : [];
   useEffect(() => {
     let live = true;
     fetchJson<{ entries: DiaryEntry[] }>(
@@ -983,16 +1042,41 @@ export function DiaryHome({
         rings={rings}
         seen={seen}
         onPlay={(from) => play('限動', rings.slice(from))}
+        review={
+          review && featured && reviewStory.length
+            ? {
+                key: `review:${featured.year}:${review.updatedAt ?? ''}`,
+                label: `${featured.year} 回顧`,
+                entry: review,
+                onPlay: () =>
+                  setStory({
+                    label: `${featured.year} 年度回顧`,
+                    entries: [],
+                    keys: [`review:${featured.year}:${review.updatedAt ?? ''}`],
+                    given: reviewStory,
+                    pageId: featured.id,
+                  }),
+              }
+            : undefined
+        }
       />
       {onOpenYear && (
         <nav className="diary-year-reviews" aria-label="年度回顧">
-          {yearReviewYears(reviews, today).map((year) => (
-            <button key={year} type="button" onClick={() => onOpenYear(year)}>
-              <Sparkles size={15} aria-hidden="true" />
-              {year} 年度回顧
-              {!reviews.includes(year) && <small>寫</small>}
-            </button>
-          ))}
+          {yearReviewYears(
+            reviews.map((item) => item.year),
+            today
+          )
+            // The featured one is the circle above; tap it, then 開啟.
+            .filter((year) => !(reviewStory.length && year === featured?.year))
+            .map((year) => (
+              <button key={year} type="button" onClick={() => onOpenYear(year)}>
+                <Sparkles size={15} aria-hidden="true" />
+                {year} 年度回顧
+                {!reviews.some((item) => item.year === year) && (
+                  <small>寫</small>
+                )}
+              </button>
+            ))}
         </nav>
       )}
       {!storiesOnly && (
@@ -1100,6 +1184,10 @@ export function DiaryHome({
           entries={story.entries}
           label={story.label}
           recap={story.recap}
+          given={story.given}
+          onOpenPage={
+            story.pageId ? () => onOpenPage(story.pageId as string) : undefined
+          }
           onOpenDay={onOpenDay}
           onClose={() => {
             // shortcut: marks every ring in the run as seen even if closed early.

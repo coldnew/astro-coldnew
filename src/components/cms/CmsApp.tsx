@@ -6634,7 +6634,7 @@ export function CmsApp() {
     page.workspaceId === workspaceId &&
     !page.deletedAt &&
     typeof page.frontmatter?.yearReview === 'number'
-      ? [page.frontmatter.yearReview]
+      ? [{ year: page.frontmatter.yearReview, id: page.id }]
       : []
   );
   // 日記: swipe sideways across a day being read to the next or earlier day.
