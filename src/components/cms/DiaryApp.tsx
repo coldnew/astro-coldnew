@@ -578,42 +578,41 @@ export function DiaryYears({
           </button>
         )}
       </div>
-      {years.length > 0 && (
-        <div className="diary-year-tabs">
-          {years.some((item) => item.entry) &&
-            (['all', 'ruler'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                className="written diary-year-mode"
-                aria-pressed={open === mode}
-                onClick={() => setOpen(open === mode ? undefined : mode)}
-              >
-                {mode === 'all' ? '全部' : '年輪尺'}
-              </button>
-            ))}
-          {years.map(({ year, day: other, entry }) => (
-            <button
-              key={year}
-              type="button"
-              className={entry ? 'written' : 'missing'}
-              aria-pressed={open === year}
-              aria-label={
-                entry ? `${year} 年` : `${year} 年（沒寫，點一下補寫）`
-              }
-              onClick={() =>
-                entry
-                  ? setOpen(open === year ? undefined : year)
-                  : onOpenDay(other)
-              }
-            >
-              {year}
-            </button>
-          ))}
-        </div>
-      )}
+      {/* 年輪尺 on every day, even the first year; 全部 once an earlier year was written. */}
+      <div className="diary-year-tabs">
+        {(years.some((item) => item.entry)
+          ? (['all', 'ruler'] as const)
+          : (['ruler'] as const)
+        ).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            className="written diary-year-mode"
+            aria-pressed={open === mode}
+            onClick={() => setOpen(open === mode ? undefined : mode)}
+          >
+            {mode === 'all' ? '全部' : '年輪尺'}
+          </button>
+        ))}
+        {years.map(({ year, day: other, entry }) => (
+          <button
+            key={year}
+            type="button"
+            className={entry ? 'written' : 'missing'}
+            aria-pressed={open === year}
+            aria-label={entry ? `${year} 年` : `${year} 年（沒寫，點一下補寫）`}
+            onClick={() =>
+              entry
+                ? setOpen(open === year ? undefined : year)
+                : onOpenDay(other)
+            }
+          >
+            {year}
+          </button>
+        ))}
+      </div>
       {open === 'all' && (
-        <div className="diary-all" aria-label="每一年的這一天">
+        <section className="diary-all" aria-label="每一年的這一天">
           {years.map(({ year, day: other, entry }) =>
             entry ? (
               <article
@@ -639,7 +638,7 @@ export function DiaryYears({
               </p>
             )
           )}
-        </div>
+        </section>
       )}
       {open === 'ruler' && (
         <DiaryRuler day={day} entries={entries} onOpenDay={onOpenDay} />

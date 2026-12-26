@@ -4023,3 +4023,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] DIARY-RING01 日記的「全部」與「年輪尺」（2026-12-26，參考 Nenrin 官網）：打開一天時年份按鈕前加「全部」（往年的這一天疊在一起，空著的年份有「補寫這一年」）與「年輪尺」（今年到最早一年，每年一行，空著的標「空著」，底下「寫過 N 年 · 空著 M 年」）。新增 `diaryRuler` 與單元測試；verify-notes-diary 加一段。
   Release decision: minor（新功能，進下一版；v1.9.0 發版 commit 已在前面）。
+- [x] DIARY-RING02 年輪尺每天都有（2026-12-26）：沒有往年紀錄的日子也顯示「年輪尺」（只有今年一行）；「全部」仍需至少一個往年寫過。`diary-all` 改成 `section`（lint）。
+  Release decision: minor（併入 DIARY-RING01）。
