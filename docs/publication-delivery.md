@@ -1,12 +1,12 @@
 # 完整發布流程：公開快照、自動部署與固定網址
 
-2026-11-07，新增規劃；尚未實作自動部署或設定頁。現有手動 GitHub Pages 部署持續可用。
+2026-11-07 的設計。之後已實作：發布會排入持久部署佇列，網站回應這次的 build-info 後才確認上線（見文末「PUB01 稽核」）。部署目標仍寫死在 `deploy.sh`，沒有設定頁。下文「需求與現況」描述的是 2026-11 的狀態。
 
 ## 需求與現況
 
 使用者在文章上按「發布／更新發布版本」，預期的是選定版本最後能到 GitHub Pages，而不是只更新本機快照。系統必須能設定 GitHub Pages repo Git URL、部署分支與網站網址，並持續追蹤每篇文章發布到哪裡；MDX 檔案或標題改名不能改掉既有公開網址。
 
-目前 `publication-store.mjs` 已做一部分：以穩定 pageId 找前次公開／撤稿記錄，優先沿用原 exportPath，manifest 保存 sourcePath、snapshot、exportPath 與 url。改名安全性不是從零建立；缺少的是完整操作驗證、可設定部署目標、持久部署工作與每頁「已在線上確認的版本／位置」。`deploy.sh` 仍硬編碼 repo／master 且由人另外執行；現有 publication status 只比較本機快照，不能代表 GitHub 已上線。
+目前 `publication-store.mjs` 已做一部分：以穩定 pageId 找前次公開／撤稿記錄，優先沿用原 exportPath，manifest 保存 sourcePath、snapshot、exportPath 與 url。改名安全性不是從零建立；缺少的是完整操作驗證、可設定部署目標、持久部署工作與每頁「已在線上確認的版本／位置」。`deploy.sh` 仍硬編碼 repo／master 且由人另外執行；現有 publication status 只比較本機快照，不能代表 GitHub 已上線。（之後：發布呼叫 `deployer.request()` 排入部署佇列，狀態由 `deployer.pages()` 讀取網站實際上線的版本，見 `publication-routes.mjs`。）
 
 第一版範圍是單人、一個 Blog 對應一個設定好的 GitHub Pages 目標。資料以 siteId 設計，方便未來延伸，但不先開放一頁同時發布多站，也不支援任意 shell 部署指令。
 

@@ -6,7 +6,7 @@
 
 ## 設計原則
 
-- **檔案就是資料。** 筆記、日記與附件都是 `workspace/` 裡的 MDX 與圖片，可以直接用編輯器打開、交給 Git 管理。SQLite 只是加速用的索引，刪掉會自動重建。不認得的 frontmatter 與 MDX 片段會原樣保留。
+- **檔案就是資料。** 筆記、日記與附件都是 `workspace/` 裡的 MDX 與圖片，可以直接用編輯器打開、交給 Git 管理。搜尋、反向連結等都是讀檔案時算出來的；帳本另有可重建的 SQLite 查詢索引，刪掉會自動重建。不認得的 frontmatter 與 MDX 片段會原樣保留。
 - **一個工作區，多個 App。** App 是同一份資料的不同介面，共用元件：筆記裡可以放理財圖表，日記也是一頁頁筆記。
 - **預設私人，發布另外按。** 儲存、標示可公開、部署是三個分開的動作。只有 Blog 工作區能發布；帳本永遠不會出現在網站上。
 - **手機上要像原生 App。** 每個 App 都能加到 iPhone 主畫面，沒有訊號時照樣能讀能寫，連線後自動同步。
@@ -144,7 +144,7 @@ AI 端點、Git 遠端與部署狀態存在 `workspace/` 裡不進版本控制�
 | `src/components/cms/` | 筆記、日記、帳本的 React 介面 |
 | `src/pages/`、`src/layouts/`、`astro/mdx/` | Blog 的路由、版型與 MDX 編譯 |
 | `scripts/notes-server.ts`、`scripts/api/` | 筆記伺服器與 API 路由 |
-| `scripts/content/` | 原子儲存、revision、日記與 SQLite 索引 |
+| `scripts/content/` | 原子儲存、revision、頁面索引與日記 |
 | `scripts/finance/` | 帳本的儲存與 API |
 | `scripts/publish/`、`scripts/export-blog.mjs` | 發布快照、Blog 建置輸入、SEO 與 IndexNow |
 | `scripts/deploy.sh` | 部署流程 |

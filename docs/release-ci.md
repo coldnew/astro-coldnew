@@ -6,11 +6,11 @@ notes server 的 `/build-info.json` 回傳所服務 bundle 的資訊，使用 no
 
 ## Workflow
 
-`.github/workflows/ci.yml` 監看 master push、對 master 的 PR 與 `v*` tag；tag 格式另由程式嚴格驗證。所有 job 使用 Node 24，透過無 shell bootstrap 安裝固定 rtk 0.30.1，核對官方 Linux musl archive 的固定 SHA-256，再將所有 CLI 明確交由 rtk 執行。下載來源與摘要見 `.github/scripts/install-rtk.cjs`；更新 rtk 必須同步重新核對版本與摘要。
+`.github/workflows/ci.yml` 監看 master push、對 master 的 PR 與 `v*` tag；tag 格式另由程式嚴格驗證。所有 job 使用 Node 24，透過無 shell bootstrap 安裝固定 rtk 0.30.1，依平台核對官方 archive（linux-x64 musl、darwin-arm64）的固定 SHA-256，再將所有 CLI 明確交由 rtk 執行。下載來源與摘要見 `.github/scripts/install-rtk.cjs`；更新 rtk 必須同步重新核對版本與摘要。
 
-Blog 建置與靜態驗收先以 `notes:import` 從已提交 `src/content/blog` 建立 runner.temp 下的隔離工作區／公開快照，兩步使用相同路徑；不讀取開發者未追蹤的 workspace。舊網址驗收明確設定 `STATIC_CORPUS=committed-fixtures`，要求文章短碼／文章別名／分類／tag 四類轉址與 taxonomy 實際導航，並回報未包含的歷史文章數；未設定時仍使用完整舊站的嚴格別名與歧義驗收，不自動因缺資料跳過。新匯入的四份未發布草稿仍逐一驗證 manifest／正文產物／路由／全文索引皆不外洩；只有明確 fixture 模式容許沒有歷史撤稿收據，完整語料模式仍要求撤稿紀錄。正式 artifact 仍只包含經公開篩選的 dist。
+Blog 建置與靜態驗收先以 `notes:import`（`BLOG_IMPORT_ROOT=fixtures/blog`）從已提交的 `fixtures/blog` 建立 runner.temp 下的隔離工作區／公開快照，兩步使用相同路徑；不讀取開發者未追蹤的 workspace。舊網址驗收明確設定 `STATIC_CORPUS=committed-fixtures`，要求文章短碼／文章別名／分類／tag 四類轉址與 taxonomy 實際導航，並回報未包含的歷史文章數；未設定時仍使用完整舊站的嚴格別名與歧義驗收，不自動因缺資料跳過。新匯入的四份未發布草稿仍逐一驗證 manifest／正文產物／路由／全文索引皆不外洩；只有明確 fixture 模式容許沒有歷史撤稿收據，完整語料模式仍要求撤稿紀錄。正式 artifact 仍只包含經公開篩選的 dist。
 
-- 一般 CI 只有 contents:read，執行 lockfile 安裝、lint、format、型別、全單元測試、notes 整合、PWA／離線瀏覽器回歸、兩份建置及靜態網站驗收。PR 不持有 release write token。
+- 一般 CI 只有 contents:read，`ci` job（Ubuntu）執行 lockfile 安裝、lint、format、型別、全單元測試、兩份建置及靜態網站驗收，負責把關發版。另有 `browser` job（macOS）以 `verify-all.mjs --keep-going` 跑 notes 與 PWA／離線瀏覽器回歸，失敗以 annotation 標出但不阻擋發版。PR 不持有 release write token。
 - tag checkout 使用完整歷史，先核對 exact annotated tag、版本／changelog 與來源屬於 origin/master 歷史。嚴格 `RELEASE_TAG` 傳入建置，不符合就失敗；不使用最近 tag 推測正式版。
 - tag 建置完成後，核對兩份 build-info，封裝 Blog 與 notes UI 壓縮檔。manifest 記錄 commit、tag object SHA、版本、原始 changelog 文字、兩份建置資訊、大小與 SHA-256。只封裝 dist／dist-notes，不打包工作區、設定、金鑰或 publications 原始資料。
 - manifest 與壓縮檔作為 GitHub Actions artifact 保留 30 天。獨立 release job 必須等待 CI 成功，只有此 job 取得 contents:write，下載同一次 run／SHA 的產物後再次核對 checksum 及壓縮檔內的 build-info。

@@ -1,6 +1,6 @@
 # 筆記 AI 助手重設計
 
-狀態：已完成 Notion 式對話、局部編輯與明確引用筆記；下列設計仍包含後續規劃。互動原型見 [ai-assistant.html](prototypes/ai-assistant.html)，使用固定範例，不連線模型。
+狀態（2026-12-26）：除了語意檢索（241），下文的規劃都已完成。現在的入口是 `InlineAi.tsx`（區塊／選取）與 `ChatView.tsx`（對話）：對話逐字串流，存成 `workspace/chats/` 的 MDX（`/api/cms/chats`），模型清單由 `/api/cms/ai/models` 讀取，輸入 `@` 加入頁面，對話代理可用工具讀寫筆記。「已重現的故障」「現行互動的問題」「實作次序」描述的是已移除的舊 `AiAssistant.tsx`。互動原型見 [ai-assistant.html](prototypes/ai-assistant.html)，使用固定範例，不連線模型。
 
 ## 已實作（tasks 167–172）
 

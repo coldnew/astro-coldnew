@@ -20,7 +20,7 @@ MDX 是唯一持久化正文來源，Yoopta value 是編輯投影。採用選定
 5. 沿用 frontmatter、revision、原子儲存與衝突處理；status 不取代 published。
 6. 原文映射屬於 editor session；來源重新載入才重建。打字時不重新 setEditorValue，以保留 selection 與 undo。
 
-## 階段
+## 階段（歷史規劃，已完成）
 
 - 30：本文件與任務規劃。
 - 31：AST adapter、保留原文、局部來源區塊與有效性檢查。

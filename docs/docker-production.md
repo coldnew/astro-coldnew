@@ -19,12 +19,12 @@
 ## 啟動
 
 1. 從乾淨的 checkout 建置（工作區中未提交的修改會進入映像）：`git clone`／`git worktree add` 到指定 tag 或 commit。
-2. `cp .env.production.example .env.production`，填入隨機 `AGENT_WORKER_TOKEN` 與 `NOTES_ALLOW_FROM`。要從 ZeroTier 存取時把 `NOTES_BIND` 設為 `0.0.0.0`。
+2. `cp .env.production.example .env.production`，填入隨機 `AGENT_WORKER_TOKEN` 與 `NOTES_ALLOW_FROM`。要從 Tailscale 存取時把 `NOTES_BIND` 設為 `0.0.0.0`。
 3. 既有筆記：把目前的 `workspace/` 複製進 volume，或以 `NOTES_DATA=/srv/notes-data` 指向含 `workspace/` 子目錄的主機路徑（擁有者需為 UID 1000）。
 4. `docker compose -f compose.production.yml --env-file .env.production up -d --build`
 5. 檢查：`docker compose -f compose.production.yml ps` 三個服務 healthy；`curl http://127.0.0.1:4321/api/workspace/pages`。
 
-Linux 主機的 port 轉送保留來源 IP，`NOTES_ALLOW_FROM` 可直接比對 ZeroTier 用戶端；Docker Desktop（macOS）會把來源改成閘道位址，需另外調整允許範圍。
+Linux 主機的 port 轉送保留來源 IP，`NOTES_ALLOW_FROM` 可直接比對 Tailscale 用戶端；Docker Desktop（macOS）會把來源改成閘道位址，需另外調整允許範圍。
 
 ## 金鑰
 

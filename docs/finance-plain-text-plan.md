@@ -1,8 +1,8 @@
-# 帳本改存到各工作區的純文字檔（規劃）
+# 帳本的純文字格式
 
-狀態：已實作（2026-12-23）。使用者的帳本已用 `npm run finance:split` 搬入各工作區；`npm run finance:join` 可搬回。
+狀態：已實作（2026-12-23）。帳本的來源是各工作區的 `pages/<工作區>/.finance/`；`workspace/finance/manifest.json` 為 `source: "split"`。`npm run finance:join` 可搬回單一 `ledger.json`，`finance:split` 再搬出。寫入、當機復原與檢查指令見 [finance-storage](finance-storage.md)。
 
-## 現況
+## 搬遷前（2026-12-23 以前）
 
 - 來源檔是 `workspace/finance/ledger.json`（約 400 KB）：所有工作區的帳混在同一個 JSON，以每列的 `workspace` 欄位區分。`manifest.json` 記錄格式（`notes-finance`，來源版本 14）。
 - `data/finance.sqlite` 只是快取：`finance-source.mjs` 用 SHA-256 比對來源檔，變了就整份重新匯入；每次寫入把整個資料庫 dump 成 JSON、原子寫回（`persist`）。寫入前會確認來源檔沒有在期間被改過。
@@ -26,7 +26,7 @@ pages/<工作區>/.finance/
   rules.jsonl  budgets.jsonl  goals.jsonl  schedules.jsonl  …（其他小表）
   transactions/2026-12.jsonl  一行一筆交易，postings 與 splits 放在同一行
   trades.jsonl
-  prices/2330.csv          date,open,high,low,close,volume,source
+  prices/2330.csv          date,price,open,high,low,volume,source
   watchlist.jsonl
   rates.jsonl
   sync.json                市場同步時間（每天變動，與帳目分開）

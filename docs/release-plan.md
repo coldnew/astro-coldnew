@@ -2,15 +2,13 @@
 
 以推送到 `master` 的完整版本建立 annotated Git tag，`v0.1.0` 是第一個基準。後續一般 commit 先累積到 `Unreleased`，選定發版時才建立下一個 tag。Git tag 表示軟體來源版本；筆記 revision、儲存 requestId 與公開部署仍各自獨立。
 
-REL01–REL04 已完成：版本準備、共用 build-info、CI、首次切版，以及「設定 › 關於」唯讀顯示版本與更新紀錄。正式 tag 從 `v0.1.0`（2026-11-18）起，最新為 `v1.4.0`（2026-12-22）；完整清單以 `git tag --sort=-v:refname` 與 GitHub Releases 為準。REL05（任務完成的發版評估工具）尚未實作，目前由代理依本文件評估並記錄於 `docs/tasks.md`。
+REL01–REL04 已完成：版本準備、共用 build-info、CI、首次切版，以及「設定 › 關於」唯讀顯示版本與更新紀錄。正式 tag 從 `v0.1.0`（2026-11-18）起；目前版本以 `git tag --sort=-v:refname | head -1` 與 GitHub Releases 為準，本文件不記錄版本號。REL05 也已完成：`rtk npm run release:check` 依 commit 建議版本，代理仍把發版評估記錄在 `docs/tasks.md`。
 
 ## 目前狀態
 
-（2026-12-23 核對；發版後更新本段，或以 `git tag --sort=-v:refname | head -1` 確認。）
-
-- 最新正式版本為 `v1.4.0`，指向 `chore(release): v1.4.0`（`316e29a8`）；`package.json`／`package-lock.json` 根版本為 `1.4.0`。
-- GitHub Release：`v1.1.0`、`v1.2.0`、`v1.3.0` 與 `v1.4.0` 已發布（各含 `blog-vX.Y.Z.tar.gz`、`notes-ui-vX.Y.Z.tar.gz` 與 `release-manifest.json`）。`v1.0.1` 以前的 tag 因 release job 的上傳錯誤（見下方「發版注意事項」）沒有 Release，未補建。
-- `CHANGELOG.md` 的 `Unreleased` 已累積新功能（理財等），下一版為 minor `v1.5.0`；若發版前只有相容修復才是 patch `v1.4.1`。
+- 最新版本：`git tag --sort=-v:refname | head -1`；`package.json`／`package-lock.json` 的根版本與它相同。
+- GitHub Release：`v1.1.0` 起每個 tag 都有 Release（含 `blog-vX.Y.Z.tar.gz`、`notes-ui-vX.Y.Z.tar.gz` 與 `release-manifest.json`）。`v1.0.1` 以前的 tag 因 release job 的上傳錯誤（見下方「發版注意事項」）沒有 Release，未補建。
+- 下一版：看 `CHANGELOG.md` 的 `Unreleased` 並執行 `rtk npm run release:check`。
 - 首次 `v0.1.0` 的範圍界定（截至 INC06 的 `0299802`）保留在 git 歷史與 `docs/tasks.md`，不再於此重複。
 
 ## 版本規則
@@ -77,9 +75,9 @@ GitHub Release 使用該版本同一段文字；未來若在筆記工作區顯�
 | REL02 建置資訊與 master／tag CI | Astro／notes 共用 build-info，兩份正式產物核對同版同 SHA；修正舊 astro 分支觸發與 Node 22，對齊 Node 24 並準備 rtk；master／PR 驗證，tag 執行來源與版本檢查、建置及 Release；不得觸發網站部署；驗證歷史查核與工作重跑 |
 | REL03 v0.1.0 正式切版（已完成） | 納入截至 INC06 的 commit 與已完成 REL01／REL02；乾淨來源通過驗證後建立 tag、atomic push 至 master＋指定 tag、建立 Release；查核遠端 peeled tag SHA 等於指定發版 commit |
 | REL04 介面版本與更新紀錄（已完成） | 工作區唯讀顯示目前版本／commit 與各版 changelog；使用同一 build-info 與 CHANGELOG 產生資料，不另寫一份內容；離線可讀，開發版不能冒充正式版 |
-| REL05 任務完成的發版評估 | 根據任務／SHA、相對正式 tag 的累積變更與驗收，輸出不發版／patch／minor／major、理由、候選版本與缺項；重入不重複記錄，不把未完成或已發版任務納入；評估不隱含 tag、push 或部署 |
+| REL05 任務完成的發版評估（已完成） | 根據任務／SHA、相對正式 tag 的累積變更與驗收，輸出不發版／patch／minor／major、理由、候選版本與缺項；重入不重複記錄，不把未完成或已發版任務納入；評估不隱含 tag、push 或部署 |
 
-REL01–REL04 已依序完成；REL05 尚未實作，會沿用 REL01 的共用版本規則。工具完成前，代理依上述規則評估並記錄。實作時優先沿用既有 build-info，不另外導入一套自動發版服務。
+REL01–REL05 已依序完成；REL05 的 `release:check` 沿用 REL01 的共用版本規則，不另外導入自動發版服務。
 
 ## 發版注意事項（v1.1.0 的經驗）
 

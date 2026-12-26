@@ -8,7 +8,7 @@ Git 同步以整個 repository 為範圍。面板只列出允許的筆記來源�
 
 ## 遠端操作預覽
 
-`workspace-git-remote-plans.mjs` 提供 prepare／check／cancel／list；fetch 與 push 分別提供明確執行與結果核對。開啟面板不會自動建立預覽。API 使用 `/api/workspace/git/remote/prepare`、`check`、`cancel`、`fetch`、`recover-fetch`、`push`、`recover-push`、`review-push`，以及 GET `plans`；dev API 亦沿用 `/api/cms` 對應路由。pull 尚無執行入口。
+`workspace-git-remote-plans.mjs` 提供 prepare／check／cancel／list；fetch 與 push 分別提供明確執行與結果核對。開啟面板不會自動建立預覽。API 使用 `/api/workspace/git/remote/prepare`、`check`、`cancel`、`fetch`、`recover-fetch`、`push`、`recover-push`、`review-push`、`pull`、`recover-pull`，以及 GET `plans`；dev API 亦沿用 `/api/cms` 對應路由。pull 以快轉方式執行，見下文。
 
 每份預覽固定以下資料：
 
@@ -52,9 +52,9 @@ fetch／push 共用 `GitRemoteControls` 的預覽、取消、紀錄重讀及結�
 
 推送規則依據：[git-push 的明確 refspec、快轉檢查與選項](https://git-scm.com/docs/git-push)。
 
-## pull 的來源切換保護（第一步）
+## pull 的來源切換保護（第一步，歷史）
 
-`workspace-transition.mjs` 先建立工作區目錄模式筆記的來源保護，尚未執行 Git checkout／快轉，也沒有網頁 pull 執行入口。它沿用 `.workspace-writer.sqlite` 的 OS 鎖，另以 `.workspace-transition.json` 原子持久化工作 ID、token、canonical root、開始時間與真正 worker group；不存筆記正文或憑證。標記與暫存檔不納入 Git。
+`workspace-transition.mjs` 先建立工作區目錄模式筆記的來源保護。（當時尚未執行快轉；現在的快轉 pull 見下文，介面是「確認快轉到候選版本」。）它沿用 `.workspace-writer.sqlite` 的 OS 鎖，另以 `.workspace-transition.json` 原子持久化工作 ID、token、canonical root、開始時間與真正 worker group；不存筆記正文或憑證。標記與暫存檔不納入 Git。
 
 `runWorkspaceTransition` 要求目前程序屬於宣告的獨立群組，先寫標記，再執行來源切換；擁有者的獨立驗證函式必須明確證明完成，才會重新核對相同標記並解除保護。失敗、例外或程序中斷都留下標記。未知版本／欄位、損壞、超大、symlink 或 hardlink 紀錄都不會被忽略或刪除。
 

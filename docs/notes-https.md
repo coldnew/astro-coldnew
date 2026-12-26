@@ -61,7 +61,7 @@ rtk proxy env NOTES_HOST=0.0.0.0 NOTES_PORT=8443 NOTES_ALLOW_FROM=100.64.0.0/10 
 | `NOTES_ALSO_HTTP_PORT` | 有 TLS 時，同一行程另開一個一般 HTTP port，提供完整筆記與 API（不轉址），用於保留舊網址。 |
 | `NOTES_HOST`／`NOTES_ALLOW_FROM` | 監聽介面與允許的來源；HTTPS 和轉址均適用。 |
 
-僅開 HTTPS 時，同時省略 `NOTES_HTTP_PORT` 與 `NOTES_HTTPS_ORIGIN`。憑證缺一、無法讀取、PEM 無效或 key 不相符，會停止啟動，不降回 HTTP。最低 TLS 1.2；使用 [Node 官方 HTTPS API](https://nodejs.org/api/https.html#httpscreateserveroptions-requestlistener)。本專案目前採 IP 來源限制，沒有登入 cookie，因此沒有虛構 cookie 的 Secure 驗收；未來加入認證時另驗。
+僅開 HTTPS 時，同時省略 `NOTES_HTTP_PORT` 與 `NOTES_HTTPS_ORIGIN`。憑證缺一、無法讀取、PEM 無效或 key 不相符，會停止啟動，不降回 HTTP。最低 TLS 1.2；使用 [Node 官方 HTTPS API](https://nodejs.org/api/https.html#httpscreateserveroptions-requestlistener)。除了 IP 來源限制，`scripts/notes-auth.mjs` 還有密碼與 Face ID（passkey）登入：登入後設 `notes_session` cookie（HttpOnly、SameSite=Lax、400 天，TLS 上加 `Secure`）。另有 iOS 捷徑用的權杖，以及 App 鎖定（1／5／15／30／60 分鐘，存在 `auth.json` 的 `lockMinutes`，離線時由 `src/components/cms/app-lock.ts` 處理）。
 
 若需回到原 HTTP，停止 TLS 服務，以沒有上述四個 TLS／redirect 變數的環境重新啟動原 `NOTES_PORT`。可回原 origin 檢查尚未送出的草稿；不要用清除瀏覽資料作為遷移方式。HTTPS 轉址使用 no-store，沒有設定 HSTS。
 
@@ -79,8 +79,8 @@ rtk npx astro check
 
 在 iPad 直／橫向、Safari／主畫面入口實測：憑證沒有警告、能開啟筆記、編輯並儲存重載、圖片與事件更新正常；確認原 HTTP 只轉址，未允許的來源仍被拒絕。記錄實際 TLS 啟動與重新整理時間。主畫面捷徑若仍指向舊 HTTP origin，改從新 HTTPS 網址重新加入。
 
-本步只交付可選 TLS 與驗證流程，**尚未切換使用中的服務、安裝 iPad 憑證或啟用 service worker**。SEC02 實機驗收與 PWA01b 另行完成。
+（歷史，2026-11）本步當時只交付可選 TLS 與驗證流程。現在 `https://coldnew.duckdns.org`（443）是日常入口，見上方啟動方式。
 
-2026-11-15：PWA01b 的軟體已支援安全環境下自動註冊介面 worker，詳見 [PWA 範圍與更新](./notes-pwa.md)。目前使用中的 ZeroTier HTTP 4321 仍未切換 HTTPS；完成可信憑證與新 origin 的實機驗收後，才可在該入口使用離線提示，不能把 localhost 測試成功當作 iPad 已可離線。
+2026-11-15：PWA01b 的軟體已支援安全環境下自動註冊介面 worker，詳見 [PWA 範圍與更新](./notes-pwa.md)。（之後已改用 DuckDNS 的可信憑證走 HTTPS，見 SEC03。）
 
-2026-12-25：VPN 從 ZeroTier 換成 Tailscale。Mac 的位址改為 `100.126.116.103`，`NOTES_ALLOW_FROM` 改允許 Tailscale 的 `100.64.0.0/10`；`coldnew.duckdns.org` 必須改指向新位址，Face ID 登入才會正常。
+2026-12-25：VPN 從 ZeroTier 換成 Tailscale。Mac 的位址改為 `100.126.116.103`，`NOTES_ALLOW_FROM` 改允許 Tailscale 的 `100.64.0.0/10`；`coldnew.duckdns.org` 已改指向新位址（Face ID 登入需要這個網域）。

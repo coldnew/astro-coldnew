@@ -45,7 +45,7 @@ save-actions ◄── mdx-adapter（MDX ↔ Yoopta 區塊）◄── Yoopta �
 
 ## App 與工作區功能
 
-一個建置（`dist-notes`）服務多個主畫面 App：`/app`（入口）、`/notes`（`/note`）、`/finance`、`/diary`（`/journal`）。`notes-history.ts` 依網址決定 `FINANCE_APP`／`DIARY_APP`；`asset-routes.mjs` 為每個 App 提供各自的 manifest 與圖示。
+一個建置（`dist-notes`）服務多個主畫面 App：`/app`（入口）、`/notes`（`/note`）、`/finance`、`/diary`（`/journal`）。`notes-history.ts` 依網址決定 `LAUNCHER`／`FINANCE_APP`／`DIARY_APP`；`asset-routes.mjs` 為每個 App 提供各自的 manifest 與圖示。
 
 工作區功能（`src/lib/workspace-features.ts`：刷題、理財、日記）決定 `/` 選單顯示哪些區塊、哪些 App 列出這個工作區。`PRIVATE_FEATURES` 中的功能會讓工作區永遠私人，具發布能力的 Blog 不能開啟。
 

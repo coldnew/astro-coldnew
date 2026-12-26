@@ -48,7 +48,7 @@ rtk proxy npx --yes --package=node@24 -c 'rtk proxy node --import tsx scripts/co
 
 功能驗收與已知限制見 `docs/tasks.md` 的 INC01–INC04 紀錄。
 
-## INC07 精簡儲存確認（2026-12-28）
+## INC07 精簡儲存確認（2026-12-24）
 
 同一 fixture（500 段、100,390 bytes，改第 250 段一個詞語），`benchmark-note-sync.mjs` 新增回應大小：
 

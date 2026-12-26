@@ -3979,3 +3979,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] DIARY-PAIR 日記閱讀兩張照片並排（2026-12-26）：使用者截圖顯示並排的兩張照片在閱讀模式變成橫向捲動，第二張被切掉。閱讀模式兩張一組改為兩欄格線（3:4 裁切），三張以上維持橫向捲動。Carryseed（測試工作區）確認兩張完整並排；verify-notes-diary 通過。Release decision: patch。
 
 - [x] DIARY-CARD-TEXT 回顧卡片顯示文字（2026-12-26）：使用者希望回顧不要只顯示圖片。日／週／月／年卡片先顯示第一則有字的內容（去掉連結網址、標題符號，換行合併，最多三行），有文字時照片只排一列三張，沒文字時維持六張。Carryseed（測試工作區）確認；verify-notes-diary 通過。Release decision: patch。
+
+- [x] DOCS-SYNC 文件對照目前實作（2026-12-26）：四個子代理逐份比對 53 份 docs 與程式碼，逐項核對後修正：帳本文件改寫為 `pages/<工作區>/.finance/` 純文字來源；PWA／離線文件改寫為各 App 離線開啟、鏡像回答 API、照片快取、「立即更新」、待同步清單、離線日記與 App 鎖定；HTTPS 文件補登入 cookie／Face ID／App 鎖定；舊計畫（sync-next、usability、notion-gap／roadmap、system-improvements、AI 設計、settings-review、yoopta 研究）加上狀態說明；ZeroTier 改為 Tailscale；release-plan 不再寫死版本號、REL05 標為完成；release-ci 說明 ci／browser 兩個 job；README 修正「SQLite 頁面索引」的錯誤說法（MEM01 決定不做，只有帳本有 SQLite）。另把 `verify-notes-diary` 與 `verify-notes-diary-offline-sync` 加入 `verify:notes` 清單。發現但未修：`workspace:backup create` 對真實工作區會失敗（發布目錄預設在工作區內、`auth.json` 等未分類），已記在 workspace-backup.md。
+  Release decision: none（文件與檢查清單）。

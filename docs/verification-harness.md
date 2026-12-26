@@ -1,6 +1,6 @@
 # 撰寫筆記工作區驗收
 
-新驗收先用 `scripts/lib/notes-harness.mjs`；不要另複製暫存目錄、選埠、server 啟動、輪詢與清理。RF01 目前先遷移 multi-browser、source、ai-edit 三支，完整至少十支遷移與 verify-all 尚未結案。
+新驗收先用 `scripts/lib/notes-harness.mjs`；不要另複製暫存目錄、選埠、server 啟動、輪詢與清理。`scripts/verify` 裡多數檢查已改用它，`verify-all.mjs` 依 `scripts/lib/verify-manifest.mjs` 的清單執行。
 
 ## 執行
 
@@ -16,7 +16,7 @@ rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify/verify-m
 ```js
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { withNotesHarness, endOfParagraph, waitSaved } from './lib/notes-harness.mjs';
+import { withNotesHarness, endOfParagraph, waitSaved } from '../lib/notes-harness.mjs';
 
 await withNotesHarness({ prefix: 'notes-my-check-' }, async (fixture) => {
   const { post } = await fixture.api('page', {
@@ -71,7 +71,7 @@ rtk proxy node scripts/verify/verify-all.mjs --jobs 4 --keep-going
 - 清單中以 `alone(...)` 標記的步驟（`serial: true`）在平行的部分結束後才逐一單獨執行；用於在負載下會逾時的檢查（目前是 source、workspace-paths）。
 - `--keep-going` 失敗後仍跑完其餘檢查並列出全部失敗；build 失敗時一律停止。在 GitHub Actions 中，失敗會輸出 `::error` annotation（CI 以 `--keep-going` 一次一步執行）。
 - `--group <name>` 與 `--only <text>` 都可重複；同一選項的多個值是「任一符合」，兩個選項同時出現則須都符合。`--only` 比對整行指令，所以 `firefox` 可選出所有 Firefox 步驟。
-- 目前的 group：build、writing、media、publication、ai、finance、storage、navigation、git、appearance、workflow、database。打錯 group 或篩不到任何步驟時以狀態 2 結束，不會靜默跑空清單。
+- 目前的 group：build、writing、media、publication、ai、finance、storage、navigation、git、appearance、workflow、database、mobile。打錯 group 或篩不到任何步驟時以狀態 2 結束，不會靜默跑空清單。
 - 篩選時仍會先跑標為 `prerequisite` 的 `npm run notes:build`，因為瀏覽器驗收讀的是 `dist-notes`；確定產物是新的才加 `--skip-build`。
 - 原本開頭的 `npm run verify:cms` 在清單中展開為 `npm run notes:build` 與 `node scripts/verify/verify-cms-knowledge.mjs` 兩步，執行內容相同。
 

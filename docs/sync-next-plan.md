@@ -1,5 +1,7 @@
 # 多連線同步：下一階段改善計畫
 
+> 歷史計畫（2026-11）：INC06、INC07（`confirm: 'digest-v1'`，見 [增量同步](./incremental-note-sync.md)）都已完成；儲存相關程式現在在 `scripts/api/page-routes.mjs`。下文的行號已過時。
+
 先讓切換裝置與重連更順，再依端到端量測優化速度。延用 INC01–INC04、本機 server 與唯一 MDX 來源，不重做已完成的同步，也不降低儲存確認與復原保障。
 
 已完成 RF01 最小工具、INC05 本機／模擬基線與 [INC06 安全草稿續作](./draft-continuation.md)，下一項為 INC07。完整 RF01 與實體環境驗收仍待完成，詳見 [同步延遲基線](./reviews/sync-latency-baseline.md)。

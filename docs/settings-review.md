@@ -1,5 +1,7 @@
 # 設定系統盤點與改進方向
 
+> 狀態（2026-12-26）：「結論」到第一張表格是 2026-11-07 的盤點，當時還沒有登入；現在已有密碼與 Face ID 登入，設定對話框有 11 頁。SET01–SET06、SET08 已完成，SET07、SET09 未完成；現況見下方 SET04／SET08 段落。手機上從主畫面的 ⚙︎ 開啟設定，以頂端固定的「完成」離開。
+
 2026-11-07，僅分析與規劃，未修改設定、服務或網站。依據 `ServerSettings.tsx`、`ai-service.mjs`、`workspace-api.mjs`、`workspace-paths.mjs`、主題與瀏覽器偏好相關程式；未讀取真實 server-settings.json 或金鑰。
 
 ## 結論
@@ -57,7 +59,7 @@
 | 個人 | 偏好設定 | `workspace/workspaces.json` 的 `preferences`；外觀（主題）在此瀏覽器 localStorage | 編輯偏好跨裝置共用、儲存即生效；主題只套用此裝置 |
 | 工作區 | 一般、功能 | `workspace/workspaces.json` 中該工作區的紀錄 | 只影響這個工作區；不改既有頁面 |
 | 單頁 | 頁面設定（不在設定對話框） | 該頁 MDX frontmatter | 只影響該頁；私人介面屬性不進公開快照 |
-| 伺服器 | AI、卡片快取、行情、密碼、Blog 部署 | `server-settings.json`、`card-cache.json`、`market-settings.json`、`auth.json`；部署目標寫在 `deploy.sh`（PUB01 缺口） | 所有工作區與裝置共用；金鑰不回傳、不進 Git；儲存即生效，部署要另外按 |
+| 伺服器 | AI、卡片快取、行情、密碼（含 App 鎖定）、Blog 部署、錯誤紀錄 | `server-settings.json`、`card-cache.json`、`market-settings.json`、`auth.json`（App 鎖定時間是 `lockMinutes`）、`logs/errors.jsonl`；部署目標是 `BLOG_PAGES_REPO`／`BLOG_SITE_URL`（`blog-deploy.mjs`），分支寫在 `deploy.sh` | 所有工作區與裝置共用；金鑰不回傳、不進 Git；儲存即生效，部署要另外按 |
 | 此裝置 | 主畫面 App | 瀏覽器 service worker 與 localStorage | 只此瀏覽器 |
 | 筆記 App | 關於 | 建置資訊與伺服器啟動參數（SET05） | 唯讀；啟動參數重啟才改變 |
 | 公開網站 | 網址、作者、分享預設 | 建置時設定（`astro.config`、`src/consts`） | 下次建置才生效，目前不在設定裡編輯（SET08） |

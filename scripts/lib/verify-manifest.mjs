@@ -126,6 +126,8 @@ export const verifyNotesSteps = Object.freeze([
   check('database', 'verify-notes-leetcode', firefox('TEST_BROWSER')),
   check('mobile', 'verify-notes-mobile-topbar'),
   check('mobile', 'verify-notes-ios-selection'),
+  check('writing', 'verify-notes-diary'),
+  check('writing', 'verify-notes-diary-offline-sync'),
 ]);
 
 /** Group names in first-appearance order. */

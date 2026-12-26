@@ -98,7 +98,7 @@ annotations:
 
 ## 原型與已驗證範圍
 
-- [原型來源](./prototypes/annotations-v2.html)；本機預覽：`http://10.147.20.143:4324/prototypes/annotations-v2.html`。
+- [原型來源](./prototypes/annotations-v2.html)；本機預覽：筆記伺服器的 `/prototypes/annotations-v2.html`。
 - [桌面畫面](./reviews/assets/annotations-v2-desktop.png)、[手機 composer 畫面](./reviews/assets/annotations-v2-mobile.png)。畫面均為示意資料。
 - Chromium 實際走過：選字開 composer／儲存私人卡片、完成與重新開啟、原文失效後保留／重新連結、集中挑選導出／讀者示意不含未選筆記、失效引用阻止原型預覽、手機取消不增加紀錄／關閉鈕與水平寬度。
 - 閱讀模式的卡片 textarea 數為 0；只在新增／編輯時出現。

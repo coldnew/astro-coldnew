@@ -15,19 +15,19 @@
 
 ## 儲存配置
 
-`workspace/pages` 是預設私人資料目錄，透過 `WORKSPACE_DIR` 可改位置，與應用程式碼／公開輸出分離，不納入公開站點或程式碼 commit。MDX 是唯一可編輯正文來源。
+`workspace/`（可用 `WORKSPACE_DIR` 改位置）下的 `pages/` 是私人資料目錄，與應用程式碼／公開輸出分離，不納入公開站點或程式碼 commit。MDX 是唯一可編輯正文來源。
 
 `publications/blog` 保存可版本控制的公開 manifest、MDX 快照及內容定址附件。這些是明確發布的歷史版本，不是第二份可獨立編輯的筆記。
 
-`.generated/content/blog` 是可重建的 Astro 輸入，禁止手動編輯。原本 `src/content/blog` 留作一次性遷移來源，不再是日常筆記儲存位置。
+`.generated/content/blog` 是可重建的 Astro 輸入，禁止手動編輯。原本的 `src/content/blog` 是一次性遷移來源，已移除。
 
 ## Workspace 歸屬與相容性
 
 預設提供 `personal`（個人筆記）及 `blog`（Blog），可建立其他筆記 workspace。定義在私人 `workspace/workspaces.json`，未建立 registry 時使用相同的內建預設；建立自訂 workspace 後原子保存。Blog 定義的 `publication: "blog"` 對應現有靜態輸出目標，本階段沒有多網站建置。
 
-頁面 frontmatter 的 `workspaceId` 記錄歸屬，不以資料夾位置分類。既有未填的文件相容歸入 Blog，以保留原本頁面樹，首次儲存才寫入明確歸屬；新筆記使用目前 workspace，API 未指定的新根頁預設個人筆記。資料不需搬動或重寫。
+頁面依 `pages/<workspaceId>/<標題>.mdx` 存放（`.layout.json` 啟用 workspace-title 配置，用 `npm run notes:layout:migrate` 搬遷），frontmatter 的 `workspaceId` 與資料夾一致。未填 workspaceId 的舊文件讀取時歸入 Blog；新筆記使用目前 workspace，API 未指定的新根頁預設個人筆記。
 
-跨 workspace 移動是 revision 保護的明確操作，保留 ID、正文、檔名、相對附件與公開快照，並重設父頁面及排序。本階段以單頁為單位，有子頁面時需先移動子頁面，避免多檔寫入出現部分完成；一般儲存不能繞過這個操作。
+跨 workspace 移動是 revision 保護的明確操作，保留 ID、正文、公開快照與網址；檔案移到目標工作區資料夾，附件複製過去，相對連結隨之改寫，並重設父頁面及排序。本階段以單頁為單位，有子頁面時需先移動子頁面，避免多檔寫入出現部分完成；一般儲存不能繞過這個操作。
 
 移入 Blog 不會發布；移出也不會自動撤下已發布版本。公開版本與網址獨立存在，需明確撤下後重建／部署才從網站移除。移出的頁面不能更新公開版本，移回 Blog 後才可更新。
 
@@ -35,7 +35,7 @@
 
 筆記 API／儲存核心不依賴 Vite。正式筆記 server 提供已建置的 Yoopta UI、筆記 API、私人附件及筆記預覽。Astro dev 僅是 Blog 開發工具，並可重用同一核心作相容入口。
 
-UI 先選擇 workspace，再進入其首頁、頁面樹、搜尋、收藏、最近編輯及垃圾桶。一般筆記 workspace 不顯示 Blog 操作；Blog workspace 的頁面才提供建立／更新發布版本。移出但仍有公開快照的頁面保留撤下入口。筆記預覽與 Blog 輸出預覽分開。
+UI 從 `/app` 選擇 App（筆記、日記、帳本），再選擇 workspace，進入其首頁、頁面樹、搜尋、收藏、最近編輯及垃圾桶。一般筆記 workspace 不顯示 Blog 操作；Blog workspace 的頁面才提供建立／更新發布版本。移出但仍有公開快照的頁面保留撤下入口。筆記預覽與 Blog 輸出預覽分開。
 
 ## 發布邊界
 

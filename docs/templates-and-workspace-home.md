@@ -90,7 +90,9 @@ templateConfig:
 - 第三批：TP07–TP09＋HM07–HM08。組合包、初始私人範本、可攜套件與選用動態 widgets。
 - TP10 週期範本屬條件式後續：先確認需求，再接持久排程；時區／夏令時間／離線補跑／重試去重／取消需定義。不默認啟用，第一版不做雲端範本商店、團隊權限或背景 AI 自動寫作。
 
-## 可擴充工作區藍圖（Workspace Blueprints，WT01–WT04）
+## 可擴充工作區藍圖（Workspace Blueprints，已實作 WT01–WT07）
+
+> 實作在 `src/lib/workspace-blueprints.ts` 與 `scripts/workspace/workspace-blueprints.mjs`，內建 7 個藍圖：blank、leetcode、knowledge-base、reading-notes、project-planner、finance、diary。型別與下文草案的差異：欄位是 `pinnedKeys`；`databases`、`templates`、`pages` 都是選填；另有 `features`。
 
 為了讓不同用途的工作區（例如「LeetCode 刷題與複習」、「技術研究／RFC」、「閱讀書單」）能像 Notion Template 一樣一鍵建立且可自由擴充，工作區範本不建立另一套儲存引擎，而是將「工作區設定（`workspaces.json`）＋資料庫根頁（`database` frontmatter）＋列範本（`template: true`）＋自訂首頁（`<DatabaseView />`）」組合成宣告式的 **Workspace Blueprint**：
 

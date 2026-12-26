@@ -4,7 +4,9 @@
 
 ## 建立與核對
 
-預設讀取 `workspace/` 與 `publications/blog/`，沿用 `WORKSPACE_DIR`／`PUBLICATION_DIR`。目的地的父目錄須已存在，目的地本身須不存在，且不能與兩個來源互相包含。
+讀取 `workspace/` 與發布目錄，沿用 `WORKSPACE_DIR`／`PUBLICATION_DIR`。
+
+> 已知問題（2026-12-26）：發布目錄的預設值已改為 `workspace/publications/blog`，位於工作區裡面，會被下面的「不能互相包含」擋下；真實工作區還有 `auth.json`、`card-cache.json`、`logs/` 等尚未分類的位置。所以目前對真實工作區執行 `create` 會失敗，要等工具更新；檢查 `verify:workspace-backup` 用的是分開的暫存目錄，所以仍會通過。目的地的父目錄須已存在，目的地本身須不存在，且不能與兩個來源互相包含。
 
 ```sh
 rtk npm run workspace:backup -- create --to /secure-backups/notes-2026-11-10 --offline
@@ -24,7 +26,7 @@ rtk proxy env WORKSPACE_DIR=/data/notes PUBLICATION_DIR=/data/publications rtk n
 | `workspace/pages/` | 正文、未知 MDX／frontmatter、所有附件、`meta.json`、`.layout.json`、`.paths.json`、匯入標記及移動日誌 |
 | `workspace/history/` | 完整私人版本檢查點，包括無法由目前正文重建的舊內容 |
 | `workspace/chats/` | 對話及 `.deleted/` 中的已刪對話 |
-| `workspace/finance/` | ledger、manifest、收據及其他現存來源 |
+| `workspace/finance/` | manifest、`ledger.json.migrated`、收據及其他現存來源（帳本本身已搬到 `pages/<工作區>/.finance/`，隨 `pages/` 備份） |
 | `workspace/workspaces.json` | 工作區 ID、名稱與發布設定 |
 | `workspace/operations/` | 儲存、垃圾桶、資料庫及改名連結的恢復紀錄與逐次收據，和相同版本的來源一起保存 |
 | `workspace/backups/` | 原有遷移與移動恢復副本，避免遺失只存在副本中的內容 |

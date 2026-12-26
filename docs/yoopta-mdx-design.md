@@ -1,6 +1,6 @@
 # Yoopta 前端與 MDX 儲存：可行性研究
 
-研究日期：2026-11-04。此文件為架構提案，尚未實作 MDX adapter。
+研究日期：2026-11-04。歷史研究：adapter 已實作於 `src/components/cms/mdx-adapter.ts`，以下「查證與現況」描述當時狀態（例如 `src/content/blog` 已移除，`UNSUPPORTED_SYNTAX_PATTERNS` 已不存在）。
 
 ## 結論
 

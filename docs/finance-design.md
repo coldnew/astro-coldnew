@@ -1,6 +1,8 @@
 # 筆記內的財務資料
 
-正文與檢視設定繼續存 MDX；帳戶、交易、分錄、行情與同步紀錄以私人 `workspace/finance/ledger.json` 為來源，依 workspace ID 隔離。JSON 與 MDX／附件可進 Git；`workspace/data/finance.sqlite` 僅為可重建索引，不進 Git。單台 Node 24 筆記伺服器持有索引，瀏覽器只使用伺服器 API。完整寫入／遷移／復原規則見 [finance-storage.md](finance-storage.md)。
+> 第一版設計（2026-11）。資料與一致性、公開邊界兩節仍是現行規則；其餘描述第一版範圍，之後已擴充：帳本是獨立的 `/finance` App（見 [理財重新設計](finance-redesign.md)），來源改存各工作區的 `.finance/`（見 [帳本的純文字格式](finance-plain-text-plan.md)），交易可直接編輯，並有每日自動同步、價格歷史、持股與 TPEx／美股行情。
+
+正文與檢視設定繼續存 MDX；帳戶、交易、分錄、行情與同步紀錄以私人的 `workspace/pages/<工作區>/.finance/` 為來源，依工作區隔離。JSON 與 MDX／附件可進 Git；`workspace/data/finance.sqlite` 僅為可重建索引，不進 Git。單台 Node 24 筆記伺服器持有索引，瀏覽器只使用伺服器 API。完整寫入／遷移／復原規則見 [finance-storage.md](finance-storage.md)。
 
 第一批交付 146–151：同幣收支與轉帳、月度分類圖、連回筆記、JSON 匯出／SQLite 備份、台股觀察清單與手動盤後同步。不是完整 MoneyWiz：CSV 匯入、週期帳單、投資成本與背景排程另依 152–156 實作。
 
@@ -16,7 +18,7 @@ PRAGMA user_version 管理順序遷移，拒絕未支援的較新版本。使用
 
 ## 筆記與公開邊界
 
-MDX `<FinanceView month="2026-11" />` 是私人資料檢視，不複製收支到每篇筆記。Yoopta 共用檢視與圖表，私人預覽只讀；未知／動態屬性維持來源。第一版禁止包含 FinanceView 的文章發布，直到 156 有明確選取與快照機制；靜態渲染元件不得讀 SQLite、呼叫私人 API 或帶上私人紀錄。
+MDX `<FinanceView month="2026-11" />` 是私人資料檢視，不複製收支到每篇筆記。Yoopta 共用檢視與圖表，私人預覽只讀；未知／動態屬性維持來源。包含任何 `Finance*` 區塊的文章都禁止發布（`publication-store.mjs` 的 `assertNoFinanceBlocks`，`export-blog.mjs` 也檢查）；靜態渲染元件不得讀 SQLite、呼叫私人 API 或帶上私人紀錄。
 
 ## 行情
 

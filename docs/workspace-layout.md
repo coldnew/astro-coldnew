@@ -11,6 +11,8 @@ workspace/pages/
   blog/
     我的文章.mdx
   _twitter/                 # 共用的已下載公開頭像
+  _bookmarks/、_github/     # 書籤卡與 GitHub 卡片的已下載圖片
+  <工作區>/.finance/        # 該工作區的帳本純文字檔（見 finance-storage）
 ```
 
 其他工作區使用穩定的 workspace ID 作為目錄名。頁面階層仍使用 parentId，不隨資料夾層級或檔名改變。
