@@ -677,6 +677,13 @@ export function createPublicationStore(
         ? (await snapshot(previous)).metadata
         : {};
       const metadata = projectMetadata(page, settings, previousMetadata);
+      // A first publish is dated when it goes public, not when the note was
+      // created: the note's own `date` is ignored unless a date was given.
+      // Later publishes keep the first date unless a new one is given.
+      if (!settings.date) {
+        if (previousMetadata.date) metadata.date = previousMetadata.date;
+        else delete metadata.date;
+      }
       if (!metadata.title) throw new ContentError('Blog title is required');
       assertNoFinanceBlocks(page.markdown);
       let stage = '附件準備';

@@ -4027,3 +4027,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   Release decision: minor（併入 DIARY-RING01）。
 - [x] DIARY-YEARS01 日記「歷年」（2026-12-26，參考 Nenrin）：`DiaryYearGrid` 依 `diaryYearGrid(days, today)` 把 366 天依寫過的年份數分四級上色；點日期取 `latestDate`（今天以前最近一次，2/29 退到閏年）。桌面 desk 加「歷年」分頁（點日期回到那週），手機放在「日曆」月曆下方（點日期打開那天）。不需新 API，用既有日記清單。單元測試 2 個、verify-notes-diary 加一段。
   Release decision: minor（新功能，進下一版）。
+- [x] PUB-DATE01 發表日期＝第一次發布時間（2026-12-26）：`publish()` 沒給 `settings.date` 時，第一次發布不用筆記 frontmatter 的建立日期，改由 `publishedAt`（完整時間）；之後的發布沿用上一版日期。發布面板「發表日期」第一次空白，重新發布時日期沒改就送回原本的完整時間（`blogCalendarDate` 以台灣日期顯示）。遷移腳本照舊明確傳日期。單元測試新增一個、調整一個；verify-notes-publication 與 -recovery 通過。已發布文章（例如 12/22 建立、12/24 發布的那篇）日期沒有改動。
+  Release decision: patch（修正）。

@@ -621,7 +621,10 @@ test('republishing changed text records today as the updated date', async () => 
     frontmatter: { title: 'Updated', date: '2026-11-04' },
     markdown: 'First draft.',
   });
-  const first = await publications.publish(note, { slug: 'updated' });
+  const first = await publications.publish(note, {
+    slug: 'updated',
+    date: '2026-11-04',
+  });
   expect(first.publication.metadata.date).toBe('2026-11-04');
   expect(first.publication.metadata).not.toHaveProperty('updatedDate');
   // Same text again: no updated date.
@@ -760,4 +763,35 @@ test('a withdrawn page can get its previous public snapshot back unchanged', asy
   await expect(publications.reinstate(note.id, entry.snapshot)).rejects.toThrow(
     /Publication changed/
   );
+});
+
+test('a first publish is dated when it goes public, not by the note date; republishing keeps it', async () => {
+  const { notes, publications } = await setup();
+  const note = await notes.save({
+    path: 'dated.mdx',
+    frontmatter: { title: 'Dated', date: '2020-01-02' },
+    markdown: 'Body.',
+  });
+  const before = Date.now();
+  const first = await publications.publish(note, { slug: 'dated' });
+  const date = first.publication.metadata.date;
+  expect(Date.parse(date)).toBeGreaterThanOrEqual(before - 1000);
+  expect(date).toBe(first.publication.publishedAt);
+  const again = await publications.publish(
+    note,
+    { date: '' },
+    first.publication.snapshot
+  );
+  expect(again.publication.metadata.date).toBe(date);
+  // A date given by hand still wins on a first publish.
+  const other = await notes.save({
+    path: 'backdated.mdx',
+    frontmatter: { title: 'Backdated' },
+    markdown: 'Body.',
+  });
+  const hand = await publications.publish(other, {
+    slug: 'backdated',
+    date: '2019-05-06',
+  });
+  expect(hand.publication.metadata.date).toBe('2019-05-06');
 });

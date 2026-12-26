@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { localDay } from '../../lib/local-day.mjs';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { blogCalendarDate } from '../../lib/blog-date';
 import { AnnotationPublicationReview } from './AnnotationPublicationReview';
 import { foldDiff, lineDiff } from './line-diff';
 
@@ -114,7 +114,8 @@ export function PublicationPanel({
     title,
     description,
     slug: '',
-    date: localDay(),
+    // Blank until published: the first publish is dated when it goes public.
+    date: '',
     tags,
     series: '',
     seriesOrder: '',
@@ -161,6 +162,8 @@ export function PublicationPanel({
     };
   }, [previewKey, revision, blocked]);
   const [initialized, setInitialized] = useState(false);
+  // The public date as stored (often with a time), kept when left unchanged.
+  const storedDate = useRef('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const refresh = useCallback(async () => {
@@ -181,6 +184,7 @@ export function PublicationPanel({
         if (!current || initialized) return;
         const entry = result.publication ?? result.previousPublication;
         const data = entry?.metadata ?? {};
+        storedDate.current = data.date ? String(data.date) : '';
         setFields({
           title: data.title || title,
           description:
@@ -188,7 +192,7 @@ export function PublicationPanel({
               ? ''
               : data.description || description,
           slug: entry?.exportPath.replace(/\.mdx?$/, '') || '',
-          date: String(data.date || new Date().toISOString()).slice(0, 10),
+          date: data.date ? blogCalendarDate(String(data.date)) : '',
           // A first publish starts from the note's own tags.
           tags: !entry
             ? tags
@@ -264,6 +268,11 @@ export function PublicationPanel({
               : (state.publication?.snapshot ?? null),
           settings: {
             ...fields,
+            date:
+              storedDate.current &&
+              fields.date === blogCalendarDate(storedDate.current)
+                ? storedDate.current
+                : fields.date,
             tags: fields.tags
               .split(/[,;]/)
               .map((tag) => tag.trim())
@@ -607,7 +616,7 @@ export function PublicationPanel({
                         title: '公開標題',
                         description: '文章描述（備用摘要）',
                         slug: 'Blog 網址',
-                        date: '發表日期',
+                        date: '發表日期（空白＝發布當下）',
                         tags: 'Blog 標籤',
                         series: '系列 ID',
                         seriesOrder: '系列順序',
