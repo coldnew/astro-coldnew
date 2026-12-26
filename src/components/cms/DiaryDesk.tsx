@@ -483,11 +483,12 @@ function DeskTimeline({
                 </span>
                 <span className="diary-desk-text">
                   {time && <time>{time}</time>}
+                  {/* An empty day stays blank: only what was written shows. */}
                   {entry
-                    ? text || (cover ? '（照片）' : '（空白）')
+                    ? text || (cover ? '（照片）' : '')
                     : day > today
                       ? '還沒到'
-                      : '沒有寫'}
+                      : ''}
                 </span>
                 {cover && <img src={cover} alt="" loading="lazy" />}
               </button>
