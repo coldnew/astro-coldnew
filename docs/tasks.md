@@ -4003,3 +4003,8 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] APP-ICON03 登入頁也保留各 App 的主畫面圖示（2026-12-26）：未登入時 `/app`、`/diary`、`/finance` 回的是登入頁，而登入頁一律用筆記的 manifest（`start_url` `/notes`），所以從那裡加入主畫面會變成 `/notes`。把頁面換圖示的邏輯抽成 `appPageHtml`（`scripts/api/asset-routes.mjs`），工作區頁與登入頁共用；`/login` 本身不變。測試：notes-auth 加三項斷言、asset-routes、notes-pwa、test:fast、lint 通過。
   Release decision: none（併入 APP-ICON01）。
+
+- [x] APP-ICON04 `/app` 啟動頁也會提示更新（2026-12-26）：啟動頁從不註冊 service worker，所以在 Safari 停在 `/app` 時舊的離線副本永遠不會換新，加入主畫面一直拿到舊副本給的筆記 manifest（`/notes`）。啟動頁現在註冊並顯示「立即更新」。限制：未登入時 `/notes-sw.js` 與 app 檔案都需登入（401），所以未登入的 Safari 要先登入一次才會換新。
+  Release decision: none（併入 APP-ICON01）。
+- [x] DIARY-DESK02 寬螢幕日記週欄的空白日不再顯示「沒有寫」或「（空白）」（2026-12-26）。
+  Release decision: patch（併入 Unreleased 的 DIARY-DESK01）。

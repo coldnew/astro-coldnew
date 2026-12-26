@@ -1,3 +1,7 @@
+import { useEffect, useState } from 'react';
+import { applyNotesUpdate, registerNotesPwa } from './notes-pwa';
+import '../../styles/notes-pwa.css';
+
 /** /app: every app on one page, like a phone's home screen. */
 const APPS = [
   { href: '/notes', name: '筆記', icon: '/icon-192.png' },
@@ -6,6 +10,12 @@ const APPS = [
 ];
 
 export function AppLauncher() {
+  // Without this, Safari on /app keeps an old offline copy (and its icons) forever.
+  const [update, setUpdate] = useState(false);
+  useEffect(
+    () => registerNotesPwa((notice) => setUpdate(notice === 'update')),
+    []
+  );
   return (
     <main className="app-launcher">
       <h1>App</h1>
@@ -19,6 +29,16 @@ export function AppLauncher() {
           </li>
         ))}
       </ul>
+      {update && (
+        <aside className="notes-pwa-status" aria-label="更新" role="status">
+          <p>
+            新版介面已準備好。{' '}
+            <button type="button" onClick={() => void applyNotesUpdate()}>
+              立即更新
+            </button>
+          </p>
+        </aside>
+      )}
     </main>
   );
 }
