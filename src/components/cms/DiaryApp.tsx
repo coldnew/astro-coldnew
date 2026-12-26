@@ -10,6 +10,7 @@ import {
   Plus,
   Search,
   Shuffle,
+  Sparkles,
   Star,
   X,
 } from 'lucide-react';
@@ -755,6 +756,16 @@ function DiaryRings({
 }
 
 /** A Retro-style week: its dates, days written and photos; tap to play it. */
+/**
+ * The 年度回顧 buttons: every year with one, this year, and in January last
+ * year too (a review is often written just after the year ends). Newest first.
+ */
+export function yearReviewYears(reviews: number[], today: string) {
+  const year = Number(today.slice(0, 4));
+  const extra = today.slice(5, 7) === '01' ? [year, year - 1] : [year];
+  return [...new Set([...reviews, ...extra])].sort((a, b) => b - a);
+}
+
 export type DiaryPeriodKind = 'day' | 'week' | 'month' | 'year';
 export type DiaryPeriod = {
   key: string;
@@ -884,6 +895,8 @@ export function DiaryHome({
   highlights,
   onOpenDay,
   onOpenPage,
+  reviews = [],
+  onOpenYear,
   storiesOnly = false,
 }: {
   workspaceId: string;
@@ -891,6 +904,9 @@ export function DiaryHome({
   highlights: string[];
   onOpenDay: (day: string) => void;
   onOpenPage: (id: string) => void;
+  /** Years with a 年度回顧 page. */
+  reviews?: number[];
+  onOpenYear?: (year: number) => void;
   /** Wide screens: just the 限動 circles; the desk shows the rest. */
   storiesOnly?: boolean;
 }) {
@@ -964,6 +980,17 @@ export function DiaryHome({
         seen={seen}
         onPlay={(from) => play('限動', rings.slice(from))}
       />
+      {onOpenYear && (
+        <nav className="diary-year-reviews" aria-label="年度回顧">
+          {yearReviewYears(reviews, today).map((year) => (
+            <button key={year} type="button" onClick={() => onOpenYear(year)}>
+              <Sparkles size={15} aria-hidden="true" />
+              {year} 年度回顧
+              {!reviews.includes(year) && <small>寫</small>}
+            </button>
+          ))}
+        </nav>
+      )}
       {!storiesOnly && (
         <section aria-labelledby="diary-review" className="diary-review">
           <div className="diary-review-head">

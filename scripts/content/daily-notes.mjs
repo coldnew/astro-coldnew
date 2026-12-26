@@ -60,18 +60,7 @@ export function createDailyNotes({ store, save }) {
           existing.markdown.trim()
         ),
       };
-    /** @type {StoredPage | undefined} */
-    let root = pages.find((page) => page.frontmatter.dailyRoot === true);
-    if (!root)
-      root = await save({
-        frontmatter: {
-          title: ROOT_TITLE,
-          workspaceId,
-          dailyRoot: true,
-          icon: '📅',
-        },
-        markdown: '',
-      });
+    const root = await rootOf(pages, workspaceId);
     const markdown = blankDay(template, day);
     const page = await save({
       frontmatter: {
@@ -87,6 +76,66 @@ export function createDailyNotes({ store, save }) {
     });
     return { page, created: true, blank: true };
   }
+  /**
+   * @param {StoredPage[]} pages
+   * @param {unknown} workspaceId
+   */
+  async function rootOf(pages, workspaceId) {
+    return (
+      pages.find((page) => page.frontmatter.dailyRoot === true) ??
+      save({
+        frontmatter: {
+          title: ROOT_TITLE,
+          workspaceId,
+          dailyRoot: true,
+          icon: '📅',
+        },
+        markdown: '',
+      })
+    );
+  }
+
+  /**
+   * The year's 年度回顧: one page per year (frontmatter `yearReview: 2026`)
+   * beside the days, opened or created on demand. Never one for a year to come.
+   *
+   * @param {unknown} workspaceId
+   * @param {number} year
+   * @param {number} thisYear
+   */
+  async function openYear(workspaceId, year, thisYear) {
+    if (!Number.isInteger(year) || year < 1000 || year > thisYear)
+      throw new ContentError('Invalid year', 400);
+    const key = `${workspaceId}:year:${year}`;
+    if (!pending.has(key))
+      pending.set(
+        key,
+        (async () => {
+          const pages = (await store.list()).filter(
+            (page) => !page.deletedAt && page.workspaceId === workspaceId
+          );
+          const existing = pages.find(
+            (page) => page.frontmatter.yearReview === year
+          );
+          if (existing) return { page: existing, created: false, blank: false };
+          const root = await rootOf(pages, workspaceId);
+          const page = await save({
+            frontmatter: {
+              title: `${year} 年度回顧`,
+              workspaceId,
+              yearReview: year,
+              parentId: root.id,
+              icon: '🎆',
+            },
+            markdown: '',
+          });
+          return { page, created: true, blank: true };
+        })().finally(() => pending.delete(key))
+      );
+    // Set just above when missing.
+    return /** @type {ReturnType<typeof create>} */ (pending.get(key));
+  }
+
   /**
    * Days with a daily note in a month (`2026-11`).
    *
@@ -220,5 +269,15 @@ export function createDailyNotes({ store, save }) {
       throw error;
     }
   }
-  return { open, month, sameDay, search, tags, range, prune, addPhotos };
+  return {
+    open,
+    openYear,
+    month,
+    sameDay,
+    search,
+    tags,
+    range,
+    prune,
+    addPhotos,
+  };
 }

@@ -164,6 +164,22 @@ export function createDailyRoutes({
       },
     },
     {
+      // 日記: the year's 年度回顧, opened or created.
+      method: 'POST',
+      path: '/api/cms/daily/year',
+      handler: async ({ req, res }) => {
+        const payload = parseJsonObject(await getRequestBody(req));
+        await workspaces.require(payload.workspaceId);
+        const { page, created } = await daily.openYear(
+          payload.workspaceId,
+          Number(payload.year),
+          new Date().getFullYear()
+        );
+        sendJson(res, created ? 201 : 200, { post: detail(page), created });
+        return;
+      },
+    },
+    {
       // 日記: photos taken on another day, already uploaded into that day's folder.
       method: 'POST',
       path: '/api/cms/daily/photos',

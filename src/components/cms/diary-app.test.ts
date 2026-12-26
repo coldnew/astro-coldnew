@@ -20,6 +20,7 @@ import {
   searchSnippet,
   timedBlocks,
   weekStart,
+  yearReviewYears,
 } from './DiaryApp';
 import { recapSlides } from './DiaryStory';
 
@@ -329,4 +330,10 @@ test('latestDate picks the latest occurrence up to today', () => {
   expect(latestDate('12-24', '2026-12-26')).toBe('2026-12-24');
   expect(latestDate('12-30', '2026-12-26')).toBe('2025-12-30');
   expect(latestDate('02-29', '2026-12-26')).toBe('2024-02-29');
+});
+
+test('年度回顧 buttons: years with one, this year, and last year in January', () => {
+  expect(yearReviewYears([2024], '2026-12-26')).toEqual([2026, 2024]);
+  expect(yearReviewYears([2026], '2026-12-26')).toEqual([2026]);
+  expect(yearReviewYears([], '2027-01-03')).toEqual([2027, 2026]);
 });

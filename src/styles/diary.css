@@ -548,7 +548,7 @@
 }
 
 .diary-desk-modes button[aria-selected='true'] {
-  background: var(--cms-surface);
+  background: var(--cms-bg);
   color: var(--cms-text);
   font-weight: 600;
   box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
@@ -741,7 +741,7 @@ button.diary-desk-cell:hover {
   margin: 0.25rem 0;
   border: 1px solid var(--cms-border);
   border-radius: 12px;
-  background: var(--cms-surface);
+  background: var(--cms-bg);
 }
 
 .diary-desk-side li[data-on] + li {
@@ -908,7 +908,7 @@ li[data-on] .diary-desk-date {
   min-height: 2.25rem;
   border: 1px solid var(--cms-border);
   border-radius: 8px;
-  background: var(--cms-surface);
+  background: var(--cms-bg);
   color: var(--cms-text);
   font: inherit;
   font-size: 0.875rem;
@@ -982,3 +982,35 @@ li[data-on] .diary-desk-date {
 .diary-year-grid-row button[data-level='3'] { background: color-mix(in srgb, var(--cms-accent) 78%, var(--cms-surface-muted)); }
 .diary-year-grid-row button[data-level='4'] { background: var(--cms-accent); }
 .diary-year-grid-row button:focus-visible { outline: 2px solid var(--cms-accent); outline-offset: 1px; }
+
+/* 年度回顧: one pill per year under the 限動 circles. */
+.diary-year-reviews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.diary-year-reviews button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--cms-border);
+  border-radius: 999px;
+  background: var(--cms-bg);
+  color: var(--cms-text);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.diary-year-reviews svg {
+  color: var(--cms-accent);
+}
+
+.diary-year-reviews small {
+  color: var(--cms-accent);
+  font-size: 0.8125rem;
+}

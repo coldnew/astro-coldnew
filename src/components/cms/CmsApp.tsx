@@ -4643,6 +4643,33 @@ export function CmsApp() {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
+  /** 日記: the year's 年度回顧 page, created the first time. */
+  const openYearReview = async (year: number) => {
+    if (savingRef.current || uploadingRef.current) return;
+    const workspaceId = workspaceIdRef.current;
+    if (
+      dirty &&
+      !window.confirm(
+        '尚有未儲存內容。草稿會保留在此裝置，之後開啟此頁可還原。確定開啟年度回顧？'
+      )
+    )
+      return;
+    try {
+      const { post, created } = await fetchJson<{
+        post: PostSummary;
+        created: boolean;
+      }>('/api/workspace/daily/year', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workspaceId, year }),
+      });
+      await loadPosts();
+      await selectPost(post.path, { confirmed: true });
+      if (created) setDiaryEditing(post.path);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
   /**
    * No connection: a day already on this device opens from its copy (edits
    * sync later); a new day starts as a local draft from the template, created
@@ -6601,6 +6628,13 @@ export function CmsApp() {
       ? [page.frontmatter.daily]
       : []
   );
+  const yearReviews = allPosts.flatMap((page) =>
+    page.workspaceId === workspaceId &&
+    !page.deletedAt &&
+    typeof page.frontmatter?.yearReview === 'number'
+      ? [page.frontmatter.yearReview]
+      : []
+  );
   // 日記: swipe sideways across a day being read to the next or earlier day.
   const readingDay = diaryReading
     ? (selectedPost?.frontmatter?.daily as string)
@@ -8276,6 +8310,8 @@ export function CmsApp() {
                   highlights={currentWorkspace?.diaryHighlights ?? []}
                   onOpenDay={(day) => void openDaily(day)}
                   onOpenPage={(id) => void openPageById(id)}
+                  reviews={yearReviews}
+                  onOpenYear={(year) => void openYearReview(year)}
                 />
               }
             />
@@ -8286,6 +8322,8 @@ export function CmsApp() {
               highlights={currentWorkspace?.diaryHighlights ?? []}
               onOpenDay={(day) => void openDaily(day)}
               onOpenPage={(id) => void openPageById(id)}
+              reviews={yearReviews}
+              onOpenYear={(year) => void openYearReview(year)}
             />
           ))}
         {view === 'finance' &&
