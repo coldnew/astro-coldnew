@@ -136,12 +136,15 @@ export function createAssetRoutes({
         // assembled on its own) the request goes on to the next handler.
         if (!htmlProvider) return PASS;
         const html = await htmlProvider();
-        // 帳本 and 日記: the same app installed as its own home-screen icon.
+        // 帳本, 日記 and the bare /app launcher: the same app installed as
+        // its own home-screen icon. /app?… stays 筆記 for old links.
         const [id, name] = url.pathname.startsWith('/finance')
           ? ['finance', '帳本']
           : /^\/(diary|journal)\/?$/.test(url.pathname)
             ? ['diary', '日記']
-            : [];
+            : /^(\/app)?\/?$/.test(url.pathname) && !url.search
+              ? ['app', 'App']
+              : [];
         sendHtml(
           res,
           200,

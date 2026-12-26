@@ -3994,3 +3994,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] DIARY-DESK01 寬螢幕的日記三欄（2026-12-26）：寬度 ≥ 1024px 時，側欄換成 `DiaryMiniCalendar`（月曆、回到今天、今年寫過的日子／最早年份／總數、精選與搜尋），主區是 `DiaryDesk`：上方「週／月／回顧」切換；週＝同一週在每年的格子（欄固定為今年那週的日期，選往年的格子只換右欄的年份），右欄列出那年這一週每天的時間、摘要與照片，選中的那天有「打開這一天／寫今天／補寫這一天」。月＝原本的 `DiaryCalendar`，回顧＝原本的卡片與限動。寬螢幕打開 `/diary` 不再開今天的編輯器（也就不會先建立空白日記）；手機不變。抽出 `diaryExcerpt` 共用摘要清理。測試：`diary-desk.test.ts` 6 項、`verify-notes-diary` 加 1280px 一段（開在週、不寫入、往年格子換右欄、打開這一天）、`verify-notes-diary-offline-sync` 通過；agent-browser 檢查深淺色。日／年／歷年尚未做。
   Release decision: minor（日記桌面版新版面）。
+
+- [x] APP-ICON01 `/app` 有自己的主畫面圖示（2026-12-26）：`notes/icons/app.svg` 是暖白底上四個圓角方塊（筆記、帳本、日記的顏色加一個「＋」），由 `scripts/notes-icons.mjs` 產生 `app-*` 圖示（通過 maskable 安全區檢查）。新增 `app.webmanifest`（id `/launcher`、start_url `/app`、scope `/`）；只有不帶查詢字串的 `/app`（或 serveRoot 的 `/`）換成它，`/app?…` 舊連結仍是筆記。加入 PWA 預先快取與登入前公開的圖示路徑。測試：asset-routes 新增一項、test:fast 1,802 項、lint 通過。未在 iPhone 實際加入主畫面。
+  Release decision: minor（新的可安裝 App 啟動器圖示）。

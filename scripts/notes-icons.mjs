@@ -20,6 +20,7 @@ for (const [source, prefix] of [
   ['notes', ''],
   ['finance', 'finance-'],
   ['diary', 'diary-'],
+  ['app', 'app-'],
 ]) {
   const svg = await readFile(`notes/icons/${source}.svg`, 'utf8');
   assert(

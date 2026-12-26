@@ -329,3 +329,22 @@ test('GET assets streams large files and their byte ranges', async () => {
     body: big.subarray(start, start + 10).toString('utf8'),
   });
 });
+
+test('each app page names its own home-screen manifest and icon', async () => {
+  const f = await setup({
+    htmlProvider: async () =>
+      '<title>筆記工作區</title><link rel="manifest" href="/manifest.webmanifest" /><link rel="apple-touch-icon" href="/apple-touch-icon.png" />',
+  });
+  const manifest = async (route: string) =>
+    /href="(\/[\w-]*\.webmanifest)"/.exec(
+      (await f.call('GET', route)).body
+    )?.[1];
+  expect(await manifest('/app')).toBe('/app.webmanifest');
+  expect(await manifest('/app/')).toBe('/app.webmanifest');
+  expect(await manifest('/app?workspace=x')).toBe('/manifest.webmanifest');
+  expect(await manifest('/notes')).toBe('/manifest.webmanifest');
+  expect(await manifest('/diary')).toBe('/diary.webmanifest');
+  expect((await f.call('GET', '/app')).body).toContain(
+    'href="/app-apple-touch-icon.png"'
+  );
+});
