@@ -4014,3 +4014,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] DIARY-DESK03 寬螢幕日記拿掉「回顧」分頁（2026-12-26）：限動圓圈移到中欄最上方（`DiaryHome storiesOnly`），右欄本來就是回顧；檢視只剩 週／月。手機版不變。檢查：agent-browser 1440px 截圖、verify-notes-diary 通過。
   Release decision: patch（併入 Unreleased 的 DIARY-DESK01）。
+
+- [x] APP-SPLIT02 筆記不再列出日記工作區（2026-12-26）：`ownWorkspace` 在筆記排除有 `diary` 功能的工作區（帳本工作區照舊列出）；網址指名的工作區仍可打開。設定側欄加「所有 App」連到 `/app`（有未儲存 AI 設定時先確認）。檢查：agent-browser 1280px、verify-notes-diary、diary-offline-sync、pwa-settings、workspace-features、finance-app 通過。
+  Release decision: patch。

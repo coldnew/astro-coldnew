@@ -49,13 +49,13 @@ export const LINKED_QUERY =
     ? new URLSearchParams(location.search).get('q')
     : null;
 
-/** Apps are views of the same workspaces: 筆記 lists all, 帳本 and 日記 those with their feature on. */
+/** Apps are views of the same workspaces: 帳本 and 日記 list those with their feature on; 筆記 all but 日記's. */
 export const ownWorkspace = (workspace: { features?: unknown[] }) =>
   FINANCE_APP
     ? (workspace.features?.includes('finance') ?? false)
     : DIARY_APP
       ? (workspace.features?.includes('diary') ?? false)
-      : true;
+      : !workspace.features?.includes('diary');
 
 export function notesUrl({
   workspaceId,

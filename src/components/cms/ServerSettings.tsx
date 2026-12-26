@@ -349,6 +349,17 @@ export function ServerSettings({
               </div>
             ) : null
           )}
+          {/* Back to the launcher listing every app. */}
+          <a
+            className="notes-settings-tab"
+            href="/app"
+            onClick={(event) => {
+              if (changed && !window.confirm('放棄尚未儲存的 AI 設定？'))
+                event.preventDefault();
+            }}
+          >
+            所有 App
+          </a>
           <small>
             {page === 'pwa'
               ? '此裝置與目前網址'
