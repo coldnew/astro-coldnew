@@ -4011,3 +4011,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] APP-ICON05 從主畫面開 App 圖示會進啟動頁（2026-12-26）：`client.tsx` 在獨立視窗打開裸 `/app` 時一律轉到 `/notes`（當初給啟動頁之前加入、從 `/app` 開始的舊筆記圖示用），所以新的 App 圖示也被帶去筆記。拿掉這個轉址；舊的筆記圖示改為先看到啟動頁，可重新加入。
   Release decision: none（併入 APP-ICON01）。
+
+- [x] DIARY-DESK03 寬螢幕日記拿掉「回顧」分頁（2026-12-26）：限動圓圈移到中欄最上方（`DiaryHome storiesOnly`），右欄本來就是回顧；檢視只剩 週／月。手機版不變。檢查：agent-browser 1440px 截圖、verify-notes-diary 通過。
+  Release decision: patch（併入 Unreleased 的 DIARY-DESK01）。

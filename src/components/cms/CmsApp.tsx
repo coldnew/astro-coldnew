@@ -8259,8 +8259,9 @@ export function CmsApp() {
               focus={diaryFocus}
               onFocus={setDiaryFocus}
               onOpenDay={(day) => void openDaily(day)}
-              review={
+              stories={
                 <DiaryHome
+                  storiesOnly
                   workspaceId={workspaceId}
                   days={diaryDays}
                   highlights={currentWorkspace?.diaryHighlights ?? []}

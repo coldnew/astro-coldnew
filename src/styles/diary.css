@@ -421,13 +421,14 @@
   min-height: 100%;
 }
 
-.diary-desk[data-mode='review'] {
-  grid-template-columns: minmax(0, 1fr);
+/* 限動 above the week grid; the right column is the review. */
+.diary-desk-main > .diary-home {
+  padding: 0;
 }
 
-.diary-desk-main > .diary-home {
-  max-width: 46rem;
-  margin-inline: auto;
+.diary-desk-main > .diary-home .diary-rings {
+  margin-inline: 0;
+  padding-inline: 0;
 }
 
 .diary-desk-main {

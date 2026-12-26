@@ -200,7 +200,7 @@ export function DiaryMiniCalendar({
   );
 }
 
-type DeskMode = 'week' | 'month' | 'review';
+type DeskMode = 'week' | 'month';
 
 /**
  * 日記 on a wide screen: the chosen week in every year (one row per year)
@@ -213,7 +213,7 @@ export function DiaryDesk({
   focus,
   onFocus,
   onOpenDay,
-  review,
+  stories,
 }: {
   workspaceId: string;
   /** Written days; a change re-reads the entries. */
@@ -221,8 +221,8 @@ export function DiaryDesk({
   focus: string;
   onFocus: (day: string) => void;
   onOpenDay: (day: string) => void;
-  /** 回顧: the cards and stories, as the phone shows them. */
-  review: ReactNode;
+  /** 限動 circles above the views; the right column is the review. */
+  stories: ReactNode;
 }) {
   const today = dayString(new Date());
   const [mode, setMode] = useState<DeskMode>('week');
@@ -263,12 +263,12 @@ export function DiaryDesk({
   return (
     <section className="diary-desk" data-mode={mode} aria-label="日記">
       <div className="diary-desk-main">
+        {stories}
         <div className="diary-desk-modes" role="tablist" aria-label="檢視">
           {(
             [
               ['week', '週'],
               ['month', '月'],
-              ['review', '回顧'],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -282,9 +282,7 @@ export function DiaryDesk({
             </button>
           ))}
         </div>
-        {mode === 'review' ? (
-          review
-        ) : mode === 'month' ? (
+        {mode === 'month' ? (
           <DiaryCalendar workspaceId={workspaceId} onOpenDay={onOpenDay} />
         ) : (
           <>
@@ -364,16 +362,14 @@ export function DiaryDesk({
           </>
         )}
       </div>
-      {mode !== 'review' && (
-        <DeskTimeline
-          week={week}
-          focus={focus}
-          today={today}
-          byDay={byDay}
-          onFocus={onFocus}
-          onOpenDay={onOpenDay}
-        />
-      )}
+      <DeskTimeline
+        week={week}
+        focus={focus}
+        today={today}
+        byDay={byDay}
+        onFocus={onFocus}
+        onOpenDay={onOpenDay}
+      />
     </section>
   );
 }

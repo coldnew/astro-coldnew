@@ -771,12 +771,15 @@ export function DiaryHome({
   highlights,
   onOpenDay,
   onOpenPage,
+  storiesOnly = false,
 }: {
   workspaceId: string;
   days: string[];
   highlights: string[];
   onOpenDay: (day: string) => void;
   onOpenPage: (id: string) => void;
+  /** Wide screens: just the 限動 circles; the desk shows the rest. */
+  storiesOnly?: boolean;
 }) {
   const today = dayString(new Date());
   const past = useSameDay(workspaceId, today.slice(5), undefined).filter(
@@ -848,102 +851,106 @@ export function DiaryHome({
         seen={seen}
         onPlay={(from) => play('限動', rings.slice(from))}
       />
-      <section aria-labelledby="diary-review" className="diary-review">
-        <div className="diary-review-head">
-          <h2 id="diary-review">回顧</h2>
-          {days.some((day) => day < today) && (
+      {!storiesOnly && (
+        <section aria-labelledby="diary-review" className="diary-review">
+          <div className="diary-review-head">
+            <h2 id="diary-review">回顧</h2>
+            {days.some((day) => day < today) && (
+              <button
+                type="button"
+                onClick={() => onOpenDay(randomDay(days, today))}
+              >
+                <Shuffle size={15} aria-hidden="true" /> 隨機一天
+              </button>
+            )}
+          </div>
+          <div className="diary-kinds" role="radiogroup" aria-label="回顧單位">
+            {(
+              [
+                ['day', '日'],
+                ['week', '週'],
+                ['month', '月'],
+                ['year', '年'],
+              ] as const
+            ).map(([value, name]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={by === value}
+                onClick={() => {
+                  setBy(value);
+                  setShown(8);
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          {entries && periods.length === 0 && (
+            <p className="diary-muted">還沒有日記，按「今天」開始寫。</p>
+          )}
+          {[...new Set(periods.slice(0, shown).map((item) => item.year))].map(
+            (year) => (
+              <section key={year} aria-label={`${year} 年`}>
+                {by !== 'year' && (
+                  <h3 className="diary-rows-year">{year} 年</h3>
+                )}
+                <div>
+                  {periods
+                    .slice(0, shown)
+                    .filter((item) => item.year === year)
+                    .map((period) => (
+                      <DiaryPeriodCard
+                        key={period.key}
+                        period={period}
+                        single={by === 'day'}
+                        open={open === period.key}
+                        onToggle={() =>
+                          // A day has nothing more to unfold: open it.
+                          by === 'day'
+                            ? onOpenDay(period.key)
+                            : setOpen(
+                                open === period.key ? undefined : period.key
+                              )
+                        }
+                        onOpenDay={onOpenDay}
+                        onOpenPage={onOpenPage}
+                        onPlay={() =>
+                          setStory({
+                            label:
+                              by === 'week' || by === 'day'
+                                ? `${period.year} 年 ${period.title}`
+                                : by === 'month'
+                                  ? `${period.year} 年 ${period.title}回顧`
+                                  : `${period.title}回顧`,
+                            recap:
+                              by === 'week' || by === 'day'
+                                ? undefined
+                                : by === 'month'
+                                  ? `${period.year} 年 ${period.title}`
+                                  : period.title,
+                            entries: period.entries,
+                            keys: [],
+                          })
+                        }
+                      />
+                    ))}
+                </div>
+              </section>
+            )
+          )}
+          {periods.length > shown && (
             <button
               type="button"
-              onClick={() => onOpenDay(randomDay(days, today))}
+              className="diary-more"
+              onClick={() => setShown((count) => count + 8)}
             >
-              <Shuffle size={15} aria-hidden="true" /> 隨機一天
+              顯示更多
             </button>
           )}
-        </div>
-        <div className="diary-kinds" role="radiogroup" aria-label="回顧單位">
-          {(
-            [
-              ['day', '日'],
-              ['week', '週'],
-              ['month', '月'],
-              ['year', '年'],
-            ] as const
-          ).map(([value, name]) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={by === value}
-              onClick={() => {
-                setBy(value);
-                setShown(8);
-              }}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-        {entries && periods.length === 0 && (
-          <p className="diary-muted">還沒有日記，按「今天」開始寫。</p>
-        )}
-        {[...new Set(periods.slice(0, shown).map((item) => item.year))].map(
-          (year) => (
-            <section key={year} aria-label={`${year} 年`}>
-              {by !== 'year' && <h3 className="diary-rows-year">{year} 年</h3>}
-              <div>
-                {periods
-                  .slice(0, shown)
-                  .filter((item) => item.year === year)
-                  .map((period) => (
-                    <DiaryPeriodCard
-                      key={period.key}
-                      period={period}
-                      single={by === 'day'}
-                      open={open === period.key}
-                      onToggle={() =>
-                        // A day has nothing more to unfold: open it.
-                        by === 'day'
-                          ? onOpenDay(period.key)
-                          : setOpen(
-                              open === period.key ? undefined : period.key
-                            )
-                      }
-                      onOpenDay={onOpenDay}
-                      onOpenPage={onOpenPage}
-                      onPlay={() =>
-                        setStory({
-                          label:
-                            by === 'week' || by === 'day'
-                              ? `${period.year} 年 ${period.title}`
-                              : by === 'month'
-                                ? `${period.year} 年 ${period.title}回顧`
-                                : `${period.title}回顧`,
-                          recap:
-                            by === 'week' || by === 'day'
-                              ? undefined
-                              : by === 'month'
-                                ? `${period.year} 年 ${period.title}`
-                                : period.title,
-                          entries: period.entries,
-                          keys: [],
-                        })
-                      }
-                    />
-                  ))}
-              </div>
-            </section>
-          )
-        )}
-        {periods.length > shown && (
-          <button
-            type="button"
-            className="diary-more"
-            onClick={() => setShown((count) => count + 8)}
-          >
-            顯示更多
-          </button>
-        )}
-      </section>
+        </section>
+      )}
       {story && (
         <DiaryStory
           entries={story.entries}
