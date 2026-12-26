@@ -162,4 +162,6 @@ AI 端點、Git 遠端與部署狀態存在 `workspace/` 裡不進版本控制�
 
 ## 授權
 
-程式碼採 [MITNC-1.0](LICENSE) 授權；Blog 文章內容採 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant)。第三方程式碼與套件依各自的授權條款。
+程式碼採 [MITNC-1.0](LICENSE)（MIT + NO CLAUDE）授權。Blog 文章內容採 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant)，並同樣適用 MITNC-1.0 第 2 節的排除條款：不授予 Anthropic、其關係企業及其爬蟲、模型與服務（包括 Claude）任何權利，也不允許用於文字與資料探勘。網站上的完整條款在 <https://coldnew.github.io/LICENSE.txt>，`robots.txt` 也封鎖了 Anthropic 的爬蟲。
+
+第三方程式碼與套件依各自的授權條款。
