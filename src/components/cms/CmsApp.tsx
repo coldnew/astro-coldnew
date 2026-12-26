@@ -1601,10 +1601,12 @@ export function CmsApp() {
   // 日記 is read more than written: a day with text opens for reading until
   // 編輯; an empty day (today, 補寫) opens ready to type.
   const [diaryEditing, setDiaryEditing] = useState<string>();
-  const diaryReading =
+  // A diary day or a 年度回顧: opens for reading until 編輯.
+  const diaryPage =
     DIARY_APP &&
-    typeof selectedPost?.frontmatter?.daily === 'string' &&
-    diaryEditing !== selectedPath;
+    (typeof selectedPost?.frontmatter?.daily === 'string' ||
+      typeof selectedPost?.frontmatter?.yearReview === 'number');
+  const diaryReading = diaryPage && diaryEditing !== selectedPath;
   const pageLocked = Boolean(
     form.locked || selectedPost?.deletedAt || diaryReading
   );
@@ -7750,25 +7752,23 @@ export function CmsApp() {
               </span>
             )}
             {/* A diary day opens for reading; 編輯／完成 lives in the top bar like iOS. */}
-            {DIARY_APP &&
-              typeof selectedPost?.frontmatter?.daily === 'string' &&
-              !selectedPost?.deletedAt && (
-                <button
-                  type="button"
-                  className="cms-diary-edit-toggle"
-                  onClick={async () => {
-                    if (diaryReading) {
-                      setDiaryEditing(selectedPath);
-                      return;
-                    }
-                    if (dirtyRef.current) await saveRef.current();
-                    // Stay in the editor when the save did not go through.
-                    if (!dirtyRef.current) setDiaryEditing(undefined);
-                  }}
-                >
-                  {diaryReading ? '編輯' : '完成'}
-                </button>
-              )}
+            {diaryPage && !selectedPost?.deletedAt && (
+              <button
+                type="button"
+                className="cms-diary-edit-toggle"
+                onClick={async () => {
+                  if (diaryReading) {
+                    setDiaryEditing(selectedPath);
+                    return;
+                  }
+                  if (dirtyRef.current) await saveRef.current();
+                  // Stay in the editor when the save did not go through.
+                  if (!dirtyRef.current) setDiaryEditing(undefined);
+                }}
+              >
+                {diaryReading ? '編輯' : '完成'}
+              </button>
+            )}
             <button
               type="button"
               className="cms-ai-topbar-trigger"
@@ -9040,20 +9040,19 @@ export function CmsApp() {
                   }
                 />
               )}
-            {diaryReading &&
-              typeof selectedPost?.frontmatter?.daily === 'string' && (
-                <DiaryReader
-                  entry={{
-                    day: selectedPost.frontmatter.daily,
-                    path: selectedPath,
-                    id: selectedPost.id,
-                    markdown,
-                    diaryCover: form.diaryCover,
-                  }}
-                  onOpenPage={(id) => void openPageById(id)}
-                  onSetCover={(src) => updateForm('diaryCover', src)}
-                />
-              )}
+            {diaryReading && (
+              <DiaryReader
+                entry={{
+                  day: (selectedPost?.frontmatter?.daily as string) ?? '',
+                  path: selectedPath,
+                  id: selectedPost.id,
+                  markdown,
+                  diaryCover: form.diaryCover,
+                }}
+                onOpenPage={(id) => void openPageById(id)}
+                onSetCover={(src) => updateForm('diaryCover', src)}
+              />
+            )}
             {form.icon && (
               <button
                 type="button"

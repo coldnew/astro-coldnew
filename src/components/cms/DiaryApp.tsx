@@ -380,7 +380,11 @@ export function DiaryReader({
             // biome-ignore lint/suspicious/noArrayIndexKey: as above.
             key={index}
             urls={segment.urls}
-            label={`${diaryDateLine(entry.day).split(' · ')[0]}的照片`}
+            label={
+              entry.day
+                ? `${diaryDateLine(entry.day).split(' · ')[0]}的照片`
+                : '年度回顧的照片'
+            }
             className={
               segment.urls.length === 1
                 ? 'diary-reader-photo'
@@ -755,7 +759,6 @@ function DiaryRings({
   );
 }
 
-/** A Retro-style week: its dates, days written and photos; tap to play it. */
 /**
  * The 年度回顧 buttons: every year with one, this year, and in January last
  * year too (a review is often written just after the year ends). Newest first.
@@ -766,6 +769,7 @@ export function yearReviewYears(reviews: number[], today: string) {
   return [...new Set([...reviews, ...extra])].sort((a, b) => b - a);
 }
 
+/** A Retro-style week: its dates, days written and photos; tap to play it. */
 export type DiaryPeriodKind = 'day' | 'week' | 'month' | 'year';
 export type DiaryPeriod = {
   key: string;

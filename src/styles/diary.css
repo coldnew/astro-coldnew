@@ -294,6 +294,10 @@
 /* Reading a written day: the clean entry replaces the editor and its tools. */
 .cms-main:has(.diary-reader) :is(.cms-page-affordances, .cms-document-fieldset, .cms-ai-topbar-trigger) { display: none; }
 .diary-reader { font-size: 1.0625rem; line-height: 1.75; }
+/* The words come after the heading (a 年度回顧 shows its title; a day hides it). */
+.cms-page-heading:has(> .diary-reader) { display: flex; flex-direction: column; }
+.cms-page-heading > .diary-reader { order: 1; margin-top: 1rem; }
+.cms-page-heading:has(> .diary-reader) > .cms-page-icon-large { align-self: flex-start; }
 .diary-reader > * + * { margin-top: 1rem; }
 .diary-reader-photo > .diary-photo-button :is(img, video) { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px; background: var(--cms-surface-muted); }
 .diary-reader-photo > video { display: block; max-width: 100%; max-height: 80vh; margin-inline: auto; border-radius: 12px; background: #000; }
