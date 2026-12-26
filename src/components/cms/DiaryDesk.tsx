@@ -471,6 +471,7 @@ function DeskTimeline({
                 type="button"
                 className="diary-desk-day"
                 aria-current={on ? 'date' : undefined}
+                disabled={day > today}
                 onClick={() => onFocus(day)}
               >
                 <span className="diary-desk-date">
@@ -480,11 +481,7 @@ function DeskTimeline({
                 <span className="diary-desk-text">
                   {time && <time>{time}</time>}
                   {/* An empty day stays blank: only what was written shows. */}
-                  {entry
-                    ? text || (cover ? '（照片）' : '')
-                    : day > today
-                      ? '還沒到'
-                      : ''}
+                  {entry ? text || (cover ? '（照片）' : '') : ''}
                 </span>
                 {cover && <img src={cover} alt="" loading="lazy" />}
               </button>

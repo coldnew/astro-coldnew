@@ -4598,6 +4598,8 @@ export function CmsApp() {
     const workspaceId = workspaceIdRef.current;
     // 日記 writes days only into a diary workspace, never into one it links to.
     if (DIARY_APP && !ownWorkspaceIdsRef.current.has(workspaceId)) return;
+    // A day that hasn't come yet can't have a diary entry.
+    if (DIARY_APP && day > dayString(new Date())) return;
     if (
       dirty &&
       !window.confirm(

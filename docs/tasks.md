@@ -4017,3 +4017,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] APP-SPLIT02 筆記不再列出日記工作區（2026-12-26）：`ownWorkspace` 在筆記排除有 `diary` 功能的工作區（帳本工作區照舊列出）；網址指名的工作區仍可打開。設定側欄加「所有 App」連到 `/app`（有未儲存 AI 設定時先確認）。檢查：agent-browser 1280px、verify-notes-diary、diary-offline-sync、pwa-settings、workspace-features、finance-app 通過。
   Release decision: patch。
+
+- [x] DIARY-DESK04 日記不能寫還沒到的日子（2026-12-26）：寬螢幕週欄不再顯示「還沒到」，未來的日子不能點選；`openDaily` 在日記 App 拒絕今天之後的日期（網址、日曆或其他入口都一樣，不會建立檔案）。檢查：agent-browser 1440px（未來日按鈕停用、無「還沒到」、開 `path=…2026-12-30` 不建立檔案）、verify-notes-diary 通過。
+  Release decision: patch（併入 Unreleased 的 DIARY-DESK01）。

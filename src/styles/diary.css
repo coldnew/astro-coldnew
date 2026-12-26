@@ -869,3 +869,9 @@ li[data-on] .diary-desk-date {
   background: var(--cms-surface-muted);
   color: var(--cms-text);
 }
+
+/* Days still to come: shown, but not something to open or write. */
+.diary-desk-day:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
