@@ -127,6 +127,21 @@ export type DiarySegment =
   | { kind: 'text'; text: string }
   | { kind: 'photos'; urls: string[] };
 
+/** An entry's words on one line, for a preview: no links, headings or bare URLs. */
+export function diaryExcerpt(markdown: string) {
+  return (
+    diaryText(markdown)
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      // Headings and MDX escapes (`https\://`) read as plain text.
+      .replace(/(^|\n)#{1,6}\s+/g, '$1')
+      .replace(/\\([^\s\w])/g, '$1')
+      .replace(/\*\*|__/g, '')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/\s*\n\s*/g, ' ')
+      .trim()
+  );
+}
+
 /** An entry as it reads: words and photo groups in written order. */
 export function diarySegments(markdown: string, path: string) {
   const source = markdown.replace(/<\/?ImageCarousel\b[^>]*>/g, '');
@@ -695,17 +710,7 @@ function DiaryPeriodCard({
   );
   // The words first, then photos: one row of them when there are words.
   const excerpt = period.entries
-    .map((entry) =>
-      diaryText(entry.markdown)
-        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-        // Headings and MDX escapes (`https\://`) read as plain text.
-        .replace(/(^|\n)#{1,6}\s+/g, '$1')
-        .replace(/\\([^\s\w])/g, '$1')
-        .replace(/\*\*|__/g, '')
-        .replace(/https?:\/\/\S+/g, '')
-        .replace(/\s*\n\s*/g, ' ')
-        .trim()
-    )
+    .map((entry) => diaryExcerpt(entry.markdown))
     .find(Boolean)
     ?.slice(0, 200);
   const shown = photos.slice(0, excerpt ? 3 : 6);

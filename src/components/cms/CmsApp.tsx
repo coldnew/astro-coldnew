@@ -87,6 +87,7 @@ import {
   DiaryTabBar,
   DiaryYears,
 } from './DiaryApp';
+import { DiaryDesk, DiaryMiniCalendar } from './DiaryDesk';
 import { DocumentOutline } from './DocumentOutline';
 import { type DocumentTool, DocumentTools } from './DocumentTools';
 import { DraftCompareDialog } from './DraftCompareDialog';
@@ -397,6 +398,8 @@ import {
 import { ReactEditor } from 'slate-react';
 
 // Features opened on demand load after the editor shell.
+/** Wide enough for 日記's week desk beside the sidebar. */
+const WIDE_DIARY = '(min-width: 1024px)';
 const AnnotationPanel = lazy(() =>
   import('./AnnotationPanel').then((m) => ({ default: m.AnnotationPanel }))
 );
@@ -1422,8 +1425,13 @@ export function CmsApp() {
           );
         else if (!path && params.get('view') === 'chat' && params.get('chat'))
           openChatRef.current(params.get('chat') ?? '', 'none');
-        else if (DIARY_APP && !path && !params.get('view'))
-          // 日記 opens on today's entry, as a diary app does.
+        else if (
+          DIARY_APP &&
+          !path &&
+          !params.get('view') &&
+          !matchMedia(WIDE_DIARY).matches
+        )
+          // 日記 opens on today's entry on a phone; a wide screen shows the week.
           void openDailyRef.current(undefined, 'replace');
         else if (!path && !params.get('view')) void openStartPageRef.current();
       })
@@ -1645,6 +1653,18 @@ export function CmsApp() {
     'home' | 'calendar' | 'highlights' | 'search'
   >('home');
   const [diarySearchQuery, setDiarySearchQuery] = useState('');
+  // 日記 on a wide screen: the week desk, with the day chosen in it.
+  const [diaryFocus, setDiaryFocus] = useState(() => dayString(new Date()));
+  const [wideDiary, setWideDiary] = useState(
+    () => DIARY_APP && matchMedia(WIDE_DIARY).matches
+  );
+  useEffect(() => {
+    if (!DIARY_APP) return;
+    const media = matchMedia(WIDE_DIARY);
+    const update = () => setWideDiary(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
   const [financeTab, setFinanceTab] = useState<FinanceTab>('overview');
   const [financeOverview, setFinanceOverview] = useState<Overview>();
   const [financeAccount, setFinanceAccount] = useState<{
@@ -6845,7 +6865,19 @@ export function CmsApp() {
           </button>
         </div>
 
-        {DIARY_APP ? (
+        {DIARY_APP && wideDiary ? (
+          <DiaryMiniCalendar
+            days={diaryDays}
+            focus={diaryFocus}
+            onFocus={(day) => {
+              setDiaryFocus(day);
+              if (view !== 'diary' || selectedPath || diaryPane !== 'home')
+                diaryNav.onHome();
+            }}
+            onHighlights={diaryNav.onHighlights}
+            onSearch={diaryNav.onSearch}
+          />
+        ) : DIARY_APP ? (
           <DiarySidebar
             days={diaryDays}
             current={
@@ -8219,6 +8251,23 @@ export function CmsApp() {
             <DiaryCalendar
               workspaceId={workspaceId}
               onOpenDay={(day) => void openDaily(day)}
+            />
+          ) : wideDiary ? (
+            <DiaryDesk
+              workspaceId={workspaceId}
+              days={diaryDays}
+              focus={diaryFocus}
+              onFocus={setDiaryFocus}
+              onOpenDay={(day) => void openDaily(day)}
+              review={
+                <DiaryHome
+                  workspaceId={workspaceId}
+                  days={diaryDays}
+                  highlights={currentWorkspace?.diaryHighlights ?? []}
+                  onOpenDay={(day) => void openDaily(day)}
+                  onOpenPage={(id) => void openPageById(id)}
+                />
+              }
             />
           ) : (
             <DiaryHome

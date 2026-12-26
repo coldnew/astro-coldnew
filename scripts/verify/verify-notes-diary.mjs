@@ -362,12 +362,31 @@ try {
       assert(i < 19, 'the empty past day is cleaned up');
       await page.waitForTimeout(250);
     }
+    // A wide screen opens on the week desk, not on an entry: one row per
+    // year, and a past year's square fills the right column.
+    const desk = await browser.newPage({
+      viewport: { width: 1280, height: 800 },
+    });
+    desk.on('pageerror', (e) => errors.push(e.message));
+    const countBefore = await pageCount();
+    await desk.goto(`${origin}/diary?workspace=${ws}`);
+    await desk.getByRole('tab', { name: '週', selected: true }).waitFor();
+    assert(!desk.url().includes('path='), 'the desk opens on no entry');
+    await desk.getByRole('button', { name: `${year - 1}-${monthDay}` }).click();
+    const side = desk.getByRole('complementary', { name: '這一週' });
+    await side
+      .getByRole('heading', { name: new RegExp(`^${year - 1}`) })
+      .waitFor();
+    await side.getByRole('button', { name: '打開這一天' }).click();
+    await desk.waitForURL(/path=/);
+    assert.equal(await pageCount(), countBefore, 'the desk writes nothing');
+    await desk.close();
     assert.deepEqual(errors, []);
     await api('workspaces/settings', { id: ws, features: [] });
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, 加照片 (photos from other days go to that day), earlier years, filling a missing year, 日曆 opens a past date, empty past days cleaned up, 回顧 (story circles, 週/月/年 photo cards), # offers tags, written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片 (photos from other days go to that day), earlier years, filling a missing year, 日曆 opens a past date, empty past days cleaned up, 回顧 (story circles, 週/月/年 photo cards), # offers tags, written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px, and the week desk at 1280px passed.`
     );
   }
 } catch (error) {
