@@ -63,7 +63,8 @@ self.addEventListener('install', (event) => {
       // It belongs to this build's cache, so it always matches these assets.
       try {
         const page = await fetch(
-          new Request(absolute('/app'), { cache: 'reload' })
+          // /notes, not /app: the bare /app page names the launcher's icon.
+          new Request(absolute('/notes'), { cache: 'reload' })
         );
         if (
           page.ok &&
@@ -105,14 +106,17 @@ self.addEventListener('fetch', (event) => {
           .open(cacheName)
           .then((cache) => cache.match(APP_SHELL))
           .catch(() => undefined);
-        // 帳本 and 日記 are the same shell under their own home-screen name and
-        // manifest (the server rewrites it the same way in scripts/api/asset-routes.mjs).
+        // 帳本, 日記 and the bare /app launcher are the same shell under their
+        // own home-screen name and manifest (the server rewrites it the same
+        // way in scripts/api/asset-routes.mjs).
         const [id, name] =
           url.pathname === '/finance'
             ? ['finance', '帳本']
             : ['/diary', '/journal'].includes(url.pathname)
               ? ['diary', '日記']
-              : [];
+              : ['/app', '/'].includes(url.pathname) && !url.search
+                ? ['app', 'App']
+                : [];
         if (shell && id)
           return new Response(
             (await shell.text())

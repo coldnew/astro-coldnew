@@ -3997,3 +3997,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] APP-ICON01 `/app` 有自己的主畫面圖示（2026-12-26）：`notes/icons/app.svg` 是暖白底上四個圓角方塊（筆記、帳本、日記的顏色加一個「＋」），由 `scripts/notes-icons.mjs` 產生 `app-*` 圖示（通過 maskable 安全區檢查）。新增 `app.webmanifest`（id `/launcher`、start_url `/app`、scope `/`）；只有不帶查詢字串的 `/app`（或 serveRoot 的 `/`）換成它，`/app?…` 舊連結仍是筆記。加入 PWA 預先快取與登入前公開的圖示路徑。測試：asset-routes 新增一項、test:fast 1,802 項、lint 通過。未在 iPhone 實際加入主畫面。
   Release decision: minor（新的可安裝 App 啟動器圖示）。
+
+- [x] APP-ICON02 Service worker 也給 `/app` 自己的圖示（2026-12-26）：iPhone 上 `/app` 由 service worker 的離線 app shell 回應，原本只替帳本與日記換 manifest，所以加入主畫面仍是筆記圖示。現在 shell 從 `/notes` 下載（APP-ICON01 之後 `/app` 的 HTML 帶 App 圖示，從那裡下載會讓筆記也變成 App 圖示），並在不帶查詢字串的 `/app`、`/` 換成 `app.webmanifest` 與 App 圖示。`verify-notes-pwa` 加一段：離線時 `/app`、`/notes`、`/diary` 各自的 manifest。
+  Release decision: none（APP-ICON01 尚未發版，併入同一項）。

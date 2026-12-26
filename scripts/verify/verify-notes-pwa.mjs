@@ -189,6 +189,19 @@ try {
       } catch {}
       if (ok) throw new Error('Offline API was unexpectedly served');
     });
+    // Offline, so the service worker answers: each app keeps its own icon.
+    for (const [route, manifest] of [
+      ['/app', '/app.webmanifest'],
+      ['/notes', '/manifest.webmanifest'],
+      ['/diary', '/diary.webmanifest'],
+    ]) {
+      await page.goto(`${proxy.origin}${route}`);
+      assert.equal(
+        await page.locator('link[rel="manifest"]').getAttribute('href'),
+        manifest,
+        route
+      );
+    }
     proxy.setOnline(true);
     await page.goto(url);
     await page
