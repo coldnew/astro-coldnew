@@ -4008,3 +4008,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   Release decision: none（併入 APP-ICON01）。
 - [x] DIARY-DESK02 寬螢幕日記週欄的空白日不再顯示「沒有寫」或「（空白）」（2026-12-26）。
   Release decision: patch（併入 Unreleased 的 DIARY-DESK01）。
+
+- [x] APP-ICON05 從主畫面開 App 圖示會進啟動頁（2026-12-26）：`client.tsx` 在獨立視窗打開裸 `/app` 時一律轉到 `/notes`（當初給啟動頁之前加入、從 `/app` 開始的舊筆記圖示用），所以新的 App 圖示也被帶去筆記。拿掉這個轉址；舊的筆記圖示改為先看到啟動頁，可重新加入。
+  Release decision: none（併入 APP-ICON01）。

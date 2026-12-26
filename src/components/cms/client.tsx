@@ -68,9 +68,6 @@ window.addEventListener('unhandledrejection', (event) => {
   console.error('unhandled rejection', event.reason);
   reportError(event.reason);
 });
-const standalone =
-  matchMedia('(display-mode: standalone)').matches ||
-  (navigator as { standalone?: boolean }).standalone === true;
 const path = location.pathname.replace(/\/$/, '');
 const query = new URLSearchParams(location.search);
 // Old links: 理財 lived in /app?view=finance; /note is an alias of /notes.
@@ -79,10 +76,8 @@ const target =
   query.get('view') === 'finance' &&
   !query.get('path')
     ? `/finance${location.search}`
-    : // 筆記 icons added before the launcher still start at /app.
-      LAUNCHER && standalone
-      ? '/notes'
-      : '';
+    : // The App icon starts at a bare /app: it opens the launcher, never 筆記.
+      '';
 if (target) location.replace(target);
 else if (path === '/note')
   history.replaceState(
