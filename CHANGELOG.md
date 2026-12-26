@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### 修正
+
+- `Dockerfile.production` 的 Blog 映像又能建置：建置階段加入 Rust 與編譯浮水印工具需要的套件；建置本身也不再需要 `rtk`。
+
 ## v1.8.0 — 2026-12-26
 
 ### 改善

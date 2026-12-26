@@ -31,7 +31,7 @@
 
 ## 快速開始
 
-需要 Node.js 24、Git、Rust 與 [`rtk`](https://github.com/rtk-ai/rtk)（第一次建置時編譯圖片浮水印工具）。影片轉檔（ffmpeg）、HTTPS 憑證（lego）、部署（ripgrep、rsync）與 LeetCode 執行程式另需系統套件，清單與 macOS／Linux 安裝方式見 [系統套件需求](docs/system-requirements.md)。
+需要 Node.js 24、Git 與 Rust（第一次建置時編譯圖片浮水印工具）。影片轉檔（ffmpeg）、HTTPS 憑證（lego）、部署（ripgrep、rsync）與 LeetCode 執行程式另需系統套件，清單與 macOS／Linux 安裝方式見 [系統套件需求](docs/system-requirements.md)。
 
 ```sh
 npm install

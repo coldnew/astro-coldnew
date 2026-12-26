@@ -34,10 +34,8 @@ async function markPixels(png, bits) {
     const output = path.join(directory, 'output.png');
     await writeFile(input, png);
     await run(
-      'rtk',
+      path.join(watermarkRoot, 'bin/trustmark'),
       [
-        'proxy',
-        path.join(watermarkRoot, 'bin/trustmark'),
         '-m',
         path.join(watermarkRoot, 'models'),
         'encode',
@@ -64,10 +62,8 @@ export async function readPixelWatermark(bytes, extension = '.webp') {
     const input = path.join(directory, `image${extension}`);
     await writeFile(input, bytes);
     const { stdout } = await run(
-      'rtk',
+      path.join(watermarkRoot, 'bin/trustmark'),
       [
-        'proxy',
-        path.join(watermarkRoot, 'bin/trustmark'),
         '-m',
         path.join(watermarkRoot, 'models'),
         'decode',

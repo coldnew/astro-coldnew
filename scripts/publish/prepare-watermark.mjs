@@ -29,10 +29,8 @@ export async function prepareWatermark() {
   ) {
     await mkdir(root, { recursive: true });
     await run(
-      'rtk',
+      'cargo',
       [
-        'proxy',
-        'cargo',
         'install',
         '--locked',
         '--git',

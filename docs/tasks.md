@@ -3988,3 +3988,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] DOCS-SYSDEPS2 系統套件移到 `docs/system-requirements.md`（2026-12-26）：README 只留一段摘要與連結。新文件分「必要」（Node 24、Git、Rust、rtk：第一次建置以 `rtk proxy cargo install` 編譯浮水印工具）與「依功能」，附 macOS（Homebrew）與 Debian／Ubuntu 安裝指令及確認迴圈。記下已知問題：`Dockerfile.production` 的 blog-build 階段沒有 rtk 與 Rust。
   Release decision: none（文件）。
+
+- [x] DOCKER-WM01 Docker 的 Blog 映像可以建置（2026-12-26）：2026-12-15 加入浮水印後，`Dockerfile.production` 的 blog-build 階段沒有 Rust 與 rtk，`npm run build` 的 prebuild 會失敗（CI 不建置 Docker 映像，所以沒被發現）。改為：`prepare-watermark.mjs` 直接呼叫 `cargo`、`public-image.mjs` 直接執行 trustmark，建置不再需要 rtk；blog-build 從 `rust:1-slim-bookworm` 複製 toolchain，並裝 g++、pkg-config、libssl-dev（trustmark 需要 OpenSSL 與 libstdc++）。驗證：OrbStack 實際 `docker build --target blog`（約 15 分鐘，多數時間在加浮水印）成功；容器的 `/`、`/blog/`、`/rss.xml`、`/LICENSE.txt`、Pagefind 回 200，從發布圖片解得出浮水印位元。public-image 6 項、test:fast 1,795 項、lint 與格式通過。notes 與 worker 映像未重建。文件：system-requirements、docker-production、README。
+  Release decision: patch（Docker 映像建置修正；建置不再依賴 rtk）。

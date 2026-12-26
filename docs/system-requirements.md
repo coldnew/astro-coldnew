@@ -9,7 +9,6 @@ npm 套件由 `npm install` 安裝；下面是要另外裝在系統上的程式�
 | Node.js 24 | 筆記伺服器、Blog 建置與所有腳本 |
 | Git | 工作區版本、發布快照與部署 |
 | Rust（`cargo`） | 第一次 `build`／`dev`／測試時，`scripts/publish/prepare-watermark.mjs` 從原始碼編譯公開圖片的浮水印工具（需要網路），之後沿用 `.generated/watermark/`，見[像素浮水印](./public-image-watermark.md) |
-| [`rtk`](https://github.com/rtk-ai/rtk) | 浮水印工具以 `rtk proxy cargo install` 編譯；代理工具也用它執行指令（見 `AGENTS.md`） |
 
 ## 依功能
 
@@ -23,6 +22,8 @@ npm 套件由 `npm install` 安裝；下面是要另外裝在系統上的程式�
 | `rustc` 加 `wasm32-wasip1` target、`zig`、`wasmtime` | LeetCode 在 WebAssembly 沙箱編譯、執行 Rust（rustc）與 C／C++（zig） | 沙箱無法執行 |
 
 開發與檢查另需：
+
+- 代理工具用 [`rtk`](https://github.com/rtk-ai/rtk) 執行指令，見 `AGENTS.md`；建置本身不需要。
 
 - Playwright 瀏覽器：`npx playwright install chromium firefox webkit`（本機 Firefox 不能啟動時，檢查加 `TEST_BROWSER=chromium`）。
 
@@ -65,4 +66,4 @@ rustup target list --installed | grep wasm32-wasip1
 
 `Dockerfile.production` 的執行映像只裝 Git，影片不會轉檔、LeetCode 無法執行程式。需要時在 `apt-get install` 那一行加上對應套件。
 
-已知問題：`blog-build` 階段執行 `npm run build`，但映像裡沒有 `rtk` 與 Rust，第一次編譯浮水印工具會失敗；要在該階段安裝兩者，或先把 `.generated/watermark/` 放進 build context。
+`blog-build` 階段從官方 `rust` 映像複製 Rust toolchain 並裝 gcc，讓建置能編譯浮水印工具（需要網路）。

@@ -14,7 +14,7 @@
 - `notes` 以 `AGENT_WORKER_URL`／`AGENT_WORKER_TOKEN` 呼叫 worker；worker 除 `/health` 外都需同一個 token。worker 無法連線時，AI 工具回報「未執行」，不會回到 notes 內執行。
 - worker 的 `inspect_site` 只能開啟 `http://notes:4321` 的 `/app`、`/preview`；`NOTES_ALLOW_FROM` 會自動加上 `agent` 網段。
 - 所有服務 `cap_drop: ALL`、`no-new-privileges`、唯讀根檔案系統；worker 另限制記憶體與行程數。
-- `.dockerignore` 排除 `workspace/`、`.env*`、`.git` 與產物；Blog 建置只透過 `publications` build context 取得已發布快照（`workspace/publications/blog`），不含私人頁面。
+- `.dockerignore` 排除 `workspace/`、`.env*`、`.git` 與產物；Blog 建置只透過 `publications` build context 取得已發布快照（`workspace/publications/blog`），不含私人頁面。`blog-build` 階段帶 Rust toolchain，第一次建置時編譯公開圖片的浮水印工具（需要網路），見[系統套件需求](./system-requirements.md)。
 
 ## 啟動
 
