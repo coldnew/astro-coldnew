@@ -363,7 +363,7 @@
 .diary-week-grid > span { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 6px; }
 .diary-week-grid img { width: 100%; height: 100%; object-fit: cover; }
 .diary-week-grid b { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: rgb(0 0 0 / 45%); font-size: 1.1rem; }
-.diary-week-text { color: var(--cms-text-muted); line-height: 1.6; }
+.diary-week-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; color: var(--cms-text); line-height: 1.6; }
 
 /* 週/月/年 switch, and 帳本-style rows for 精選 and the calendar's recaps. */
 .diary-kinds { display: flex; gap: 4px; margin: 0.25rem 0 0.5rem; }

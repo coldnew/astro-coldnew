@@ -3977,3 +3977,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] SYNC-RELOAD 離線新日記在重新登入後同步（2026-12-26）：使用者回報手機「從來沒有同步成功」。在 Carryseed 用 HTTPS 測試伺服器（DuckDNS 憑證、測試密碼、App 鎖定 5 分鐘）重現：既有日子的離線修改會送出；但離線新開的一天，伺服器重啟→登入頁→登入後，草稿永遠留在手機。原因：登入會在同一個視窗重新載入，`sessionStorage` 的草稿 session 沿用，`syncOfflineEdits` 只把「寫入者已離開」的新草稿當成可送出，而日記重開後停在今天，沒有人接手那一天。修正：`syncOfflineEdits` 也送出本視窗 session 的新草稿，除了編輯器正開著的那一筆（`setOpenDraftPage`，CmsApp 提供 `draftPageRef`）；離線新日的 `date` 改為那一天而非今天。另把 Safari／Chrome／Firefox 的網路失敗訊息（Load failed 等）轉成「連不到筆記服務，請稍後再試」。驗證：新增 `verify-notes-diary-offline-sync.mjs`（離線新日→重新載入→伺服器上恰好一頁、date 正確），拿掉修正會失敗；Carryseed 上卡住的 12/09 在更新後自動送出（一頁），新寫的 12/07 在重新登入 15 秒內送出（一頁）；offline-editing、offline-reading、diary、test:fast 1,795 通過。lint 有 1 個既有錯誤在 `scripts/integrations/leetcode-runner.mjs`（未改動）。Release decision: patch。
 
 - [x] DIARY-PAIR 日記閱讀兩張照片並排（2026-12-26）：使用者截圖顯示並排的兩張照片在閱讀模式變成橫向捲動，第二張被切掉。閱讀模式兩張一組改為兩欄格線（3:4 裁切），三張以上維持橫向捲動。Carryseed（測試工作區）確認兩張完整並排；verify-notes-diary 通過。Release decision: patch。
+
+- [x] DIARY-CARD-TEXT 回顧卡片顯示文字（2026-12-26）：使用者希望回顧不要只顯示圖片。日／週／月／年卡片先顯示第一則有字的內容（去掉連結網址、標題符號，換行合併，最多三行），有文字時照片只排一列三張，沒文字時維持六張。Carryseed（測試工作區）確認；verify-notes-diary 通過。Release decision: patch。

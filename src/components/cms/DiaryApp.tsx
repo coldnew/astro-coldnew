@@ -693,7 +693,22 @@ function DiaryPeriodCard({
   const photos = period.entries.flatMap((entry) =>
     diaryPhotos(entry.markdown, entry.path).filter((url) => !isVideoSrc(url))
   );
-  const shown = photos.slice(0, 6);
+  // The words first, then photos: one row of them when there are words.
+  const excerpt = period.entries
+    .map((entry) =>
+      diaryText(entry.markdown)
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+        // Headings and MDX escapes (`https\://`) read as plain text.
+        .replace(/(^|\n)#{1,6}\s+/g, '$1')
+        .replace(/\\([^\s\w])/g, '$1')
+        .replace(/\*\*|__/g, '')
+        .replace(/https?:\/\/\S+/g, '')
+        .replace(/\s*\n\s*/g, ' ')
+        .trim()
+    )
+    .find(Boolean)
+    ?.slice(0, 200);
+  const shown = photos.slice(0, excerpt ? 3 : 6);
   return (
     <article className="diary-week">
       {/* A tap reads the entries; the story player is its own button. */}
@@ -704,26 +719,17 @@ function DiaryPeriodCard({
             {single ? statsTail(period.entries) : reviewStats(period.entries)}
           </span>
         </header>
-        {shown.length > 0 ? (
+        {excerpt && <span className="diary-week-text">{excerpt}</span>}
+        {shown.length > 0 && (
           <span className="diary-week-grid">
             {shown.map((src, index) => (
               <span key={src}>
                 <img src={src} alt="" loading="lazy" />
-                {index === 5 && photos.length > 6 && (
-                  <b>+{photos.length - 6}</b>
+                {index === shown.length - 1 && photos.length > shown.length && (
+                  <b>+{photos.length - shown.length}</b>
                 )}
               </span>
             ))}
-          </span>
-        ) : (
-          <span className="diary-week-text">
-            {diaryText(period.entries[0]?.markdown ?? '')
-              .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-              // Headings and MDX escapes (`https\://`) read as plain text.
-              .replace(/(^|\n)#{1,6}\s+/g, '$1')
-              .replace(/\\([^\s\w])/g, '$1')
-              .replace(/\*\*|__/g, '')
-              .slice(0, 120)}
           </span>
         )}
       </button>
