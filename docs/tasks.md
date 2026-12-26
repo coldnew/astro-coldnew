@@ -3985,3 +3985,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] DOCS-SYSDEPS README 列出系統套件（2026-12-26）：依程式實際呼叫的外部程式整理：ffmpeg（影片轉 mp4，缺少時保留原檔）、sips（HEIC）、lego（憑證）、rg／rsync（deploy.sh）、python3／gcc／g++ 與 rustc（wasm32-wasip1）／zig／wasmtime（LeetCode 執行）。註明 Dockerfile.production 沒有 ffmpeg。
   Release decision: none（文件）。
+
+- [x] DOCS-SYSDEPS2 系統套件移到 `docs/system-requirements.md`（2026-12-26）：README 只留一段摘要與連結。新文件分「必要」（Node 24、Git、Rust、rtk：第一次建置以 `rtk proxy cargo install` 編譯浮水印工具）與「依功能」，附 macOS（Homebrew）與 Debian／Ubuntu 安裝指令及確認迴圈。記下已知問題：`Dockerfile.production` 的 blog-build 階段沒有 rtk 與 Rust。
+  Release decision: none（文件）。
