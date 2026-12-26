@@ -63,7 +63,7 @@ export function restoreScroll(content: number) {
  * the reader scrolls.
  */
 function followTopbar(content: number) {
-  const bar = document.querySelector('.cms-topbar');
+  const bar = document.querySelector?.('.cms-topbar');
   if (!bar || typeof ResizeObserver === 'undefined') return;
   const observer = new ResizeObserver(() =>
     window.scrollTo(0, content + topbarHeight())
