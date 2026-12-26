@@ -87,6 +87,7 @@ import {
   DiaryTabBar,
   DiaryYearGrid,
   DiaryYears,
+  needsDiaryTime,
 } from './DiaryApp';
 import { DiaryDesk, DiaryMiniCalendar } from './DiaryDesk';
 import { DocumentOutline } from './DocumentOutline';
@@ -7759,6 +7760,17 @@ export function CmsApp() {
                 onClick={async () => {
                   if (diaryReading) {
                     setDiaryEditing(selectedPath);
+                    if (
+                      selectedPost?.frontmatter?.daily ===
+                        dayString(new Date()) &&
+                      needsDiaryTime(
+                        markdown,
+                        selectedPost?.modifiedAt,
+                        new Date()
+                      )
+                    )
+                      // After the editor mounts in place of the reader.
+                      setTimeout(insertDiaryTime, 150);
                     return;
                   }
                   if (dirtyRef.current) await saveRef.current();

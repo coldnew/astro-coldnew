@@ -4041,3 +4041,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-LOGO01 帳戶標誌：帳戶新增 `logo`（網站或 https 圖片網址，空白時依名稱猜常見銀行／證券／支付網站），帳本來源格式 v15（v14 自動補 `logo: ''`）、資料庫 v17。`/api/cms/finance/logo?account=` 由伺服器從該網站首頁的 apple-touch-icon／icon（再退到 /apple-touch-icon.png、/favicon.ico，裸網域失敗時試 www）取一次並快取在 finance/logo-cache，不接受 SVG，失敗一週後再試。驗證：finance-logos 單元測試（猜測、來源正規化、圖示挑選、快取）、store surface、實際抓 16 家（14 家成功；中信與永豐首頁沒有可用圖示），示範帳本手機寬度截圖，verify-notes-finance／-app／-invest／-currency／-reconcile。Release decision: minor（新功能，帳本格式升版）。
 
 - [x] DIARY-YEAR02 年度回顧成為限動：今年或去年的年度回顧是日記首頁第一個金色圓圈，播放順序先影片與照片再文字（`reviewSlides`），結尾「開啟全文」以閱讀模式開啟；該年的「年度回顧」膠囊按鈕因此不再重複顯示。年輪尺與全部改回只在這個日期別的年份也寫過時出現。驗證：diary-app 單元測試、verify-notes-diary、瀏覽器在測試工作區播放並開啟全文。Release decision: minor（新功能）。
+
+- [x] DIARY-TIME02 自動時間：今天的日記距上次修改 30 分鐘以上時，按「編輯」會在結尾新增一行 `HH:MM `（`needsDiaryTime` + 既有 `insertDiaryTime`）。空白日、非今天不加。驗證：diary-app 單元測試、verify-notes-diary、瀏覽器在測試工作區看到時間行。Release decision: minor（新功能）。

@@ -787,6 +787,19 @@ function DiaryRings({
 }
 
 /**
+ * Coming back to today's entry after a break (30 min) starts a new timed
+ * line, as Nenrin does; a blank day or a first write needs none.
+ */
+export function needsDiaryTime(
+  markdown: string,
+  updatedAt: string | undefined,
+  now: Date
+) {
+  if (!markdown.trim() || !updatedAt) return false;
+  return now.getTime() - new Date(updatedAt).getTime() >= 30 * 60 * 1000;
+}
+
+/**
  * The 年度回顧 buttons: every year with one, this year, and in January last
  * year too (a review is often written just after the year ends). Newest first.
  */

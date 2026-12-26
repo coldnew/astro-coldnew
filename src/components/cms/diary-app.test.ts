@@ -14,6 +14,7 @@ import {
   highlightEntries,
   latestDate,
   monthGrid,
+  needsDiaryTime,
   pastYears,
   randomDay,
   reviewStats,
@@ -353,4 +354,15 @@ test('a 年度回顧 story plays its videos and photos first, then its words', (
     'text',
   ]);
   expect(slides.every((slide) => slide.day === '')).toBe(true);
+});
+
+test('coming back after 30 minutes starts a timed line', () => {
+  const now = new Date('2026-12-26T21:00:00+08:00');
+  expect(needsDiaryTime('早上的事', '2026-12-26T20:00:00+08:00', now)).toBe(
+    true
+  );
+  expect(needsDiaryTime('早上的事', '2026-12-26T20:45:00+08:00', now)).toBe(
+    false
+  );
+  expect(needsDiaryTime('', '2026-12-26T08:00:00+08:00', now)).toBe(false);
 });
