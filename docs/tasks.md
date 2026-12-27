@@ -4053,13 +4053,16 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 ## 日記：用聊天寫、AI 幫忙整理（參考 Ray，設計見 docs/diary-chat-plan.md）
 
 - [ ] DIARY-CHAT01 追加 API：`POST /api/cms/daily/append { workspace, date, text, attachments[], requestId }` 在當天檔案結尾加 `HH:MM 文字` 與附件；只追加不取代、寫入鎖與 git 提交、`requestId` 冪等、頁面不存在先建立、未來日期拒絕。驗證：單元測試（追加、冪等、並行兩次都在、未來日期 400）。
-- [ ] DIARY-CHAT02 聊天輸入列：今天的日記閱讀模式底部（分頁列上方）加文字框、照片、送出，送出後不必進編輯；`HH:MM` 段落在閱讀畫面顯示成時間軸。離線時訊息進 IndexedDB 佇列（照片用既有附件佇列），顯示「等待送出」，回到線上依序送出。驗證：verify-notes-diary 加一段（送出、離線送出後補送）；Carryseed 主畫面日記 App。
+- [ ] DIARY-CHAT02 聊天：日記頂端「聊天｜記錄」切換，聊天顯示今天的 `HH:MM` 行為訊息泡泡，底部（分頁列上方）輸入列有文字框、照片、送出，送出後不必進編輯；`HH:MM` 段落在閱讀畫面顯示成時間軸。離線時訊息進 IndexedDB 佇列（照片用既有附件佇列），顯示「等待送出」，回到線上依序送出。驗證：verify-notes-diary 加一段（送出、離線送出後補送）；Carryseed 主畫面日記 App。
 - [ ] DIARY-CHAT03 換日時間：設定「日記一天結束於」（預設 04:00），`diaryToday(now, cutoff)` 取代日記裡的 `dayString(new Date())`（首頁、＋今天、輸入列、自動時間）；筆記的每日筆記不受影響。驗證：單元測試（03:59 算前一天、04:00 算當天）。
-- [ ] DIARY-AI01 整理今天：設定頁「理財 AI」改稱「私人 AI（理財與日記）」，沿用 `financeEndpoint`／`financeModel`（只接受本機或內網）。`POST /api/cms/daily/summarize` 沿用 `generatePageSummary` 流程產生 3–6 句短日記與一個 `followUp`，預覽後保存到 frontmatter `summary`／`summaryRevision`／`followUp`，原文不動。閱讀畫面標題下顯示整理卡片，有新內容時標「重新整理」。驗證：單元測試（雲端端點拒絕、revision 不符 409、原文不變），瀏覽器用假模型端點。
+- [ ] DIARY-LOG01 記錄：照 Ray 的一天一張卡取代回顧的日卡片列表。月份列與「已記 N 篇」、週照片列（下拉展開整月、「固定」）、捲動與週列同步；卡片有大日期、標題、金句、內文、照片拼貼，最近三天展開、較早收合；今天沒內容時「聊聊」與「補寫錯過的日子」。沒整理過的日子用第一行當標題。驗證：diary-app 單元測試（拼貼排法、標題退回）、verify-notes-diary、Carryseed。
+- [ ] DIARY-AI01 整理今天：設定頁「理財 AI」改稱「私人 AI（理財與日記）」，沿用 `financeEndpoint`／`financeModel`（只接受本機或內網）。`POST /api/cms/daily/summarize` 沿用 `generatePageSummary` 流程產生 3–6 句短日記與一個 `followUp`，另外產生 12 字內標題與一句原文照抄的金句（伺服器檢查確實在原文裡），預覽後保存到 frontmatter `summary`／`summaryTitle`／`summaryQuote`／`summaryRevision`／`followUp`，原文不動。閱讀畫面標題下顯示整理卡片，有新內容時標「重新整理」。驗證：單元測試（雲端端點拒絕、revision 不符 409、原文不變），瀏覽器用假模型端點。
 - [ ] DIARY-AI02 每晚自動整理：設定關閉／時間（預設 22:30），伺服器排程每 10 分鐘檢查，今天有內容且沒有或過期的 `summary` 就產生並保存；失敗寫錯誤紀錄。驗證：單元測試（到期判斷、已整理不重做）。
 - [ ] DIARY-AI03 回顧與限動使用 `summary`：回顧卡片、限動文字優先用整理後的短日記，沒有時照舊。驗證：diary-app 單元測試。
 - [ ] DIARY-AI04 問日記：搜尋分頁「問」模式，伺服器以 `daily.search` 取最相關 20 天交給私人 AI，回答附來源日期並顯示成連結；只讀目前日記工作區。驗證：單元測試（只取該工作區、雲端端點拒絕），瀏覽器用假模型端點。
 - [ ] DIARY-AI05 主動問候：首頁最上方顯示最近 7 天未處理的一個 `followUp`，「回覆」帶到今天的輸入列並引用那天，「略過」記在 `localStorage`。驗證：單元測試（挑選規則）、verify-notes-diary。
+- [ ] DIARY-LENS01（選用）睡眠與運動：iPhone 捷徑自動化每天 `POST /api/cms/daily/metrics`（API 權杖）寫入那天 frontmatter `sleep`／`steps`／`workout`；月曆加「日記｜睡眠｜運動」切換與月平均。音樂先不做。驗證：單元測試（權杖、欄位檢查、只寫 frontmatter）。
 - [ ] DIARY-BOOK01（選用）日記本樣式：紙張閱讀主題與字型、照片紙膠帶、iPad 橫向雙頁。驗證：Carryseed／iPad 寬度截圖。
 
 - [x] DIARY-RAY00 規劃（2026-12-28）：參考 Ray 寫 `docs/diary-chat-plan.md` 並列出上面的任務。Release decision: none（只有文件）。
+- [x] DIARY-RAY01 參考 Ray「記錄」畫面截圖（Threads 貼文）補設計：聊天｜記錄切換、一天一張卡（標題、金句、照片拼貼）、週照片列、睡眠／運動鏡頭（選用）。Release decision: none（只有文件）。
