@@ -4060,11 +4060,13 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [ ] DIARY-AI01 整理今天：設定頁「理財 AI」改稱「私人 AI（理財與日記）」，沿用 `financeEndpoint`／`financeModel`（只接受本機或內網）。`POST /api/cms/daily/summarize` 沿用 `generatePageSummary` 流程產生 3–6 句短日記與一個 `followUp`，另外產生 12 字內標題與一句原文照抄的金句（伺服器檢查確實在原文裡），預覽後保存到 frontmatter `summary`／`summaryTitle`／`summaryQuote`／`summaryRevision`／`followUp`，原文不動。閱讀畫面標題下顯示整理卡片，有新內容時標「重新整理」。驗證：單元測試（雲端端點拒絕、revision 不符 409、原文不變），瀏覽器用假模型端點。
 - [ ] DIARY-AI02 每晚自動整理：設定關閉／時間（預設 22:30），伺服器排程每 10 分鐘檢查，今天有內容且沒有或過期的 `summary` 就產生並保存；失敗寫錯誤紀錄。驗證：單元測試（到期判斷、已整理不重做）。
 - [ ] DIARY-AI03 回顧與限動使用 `summary`：回顧卡片、限動文字優先用整理後的短日記，沒有時照舊。驗證：diary-app 單元測試。
-- [ ] DIARY-AI04 問日記：搜尋分頁加「問」切換，伺服器以 `daily.search` 取最相關 20 天交給私人 AI，回答附來源日期並顯示成連結；只讀目前日記工作區。驗證：單元測試（只取該工作區、雲端端點拒絕），瀏覽器用假模型端點。
-- [ ] DIARY-AI05 主動問候：首頁最上方顯示最近 7 天未處理的一個 `followUp`，「回覆」帶到今天的輸入列並引用那天，「略過」記在 `localStorage`。驗證：單元測試（挑選規則）、verify-notes-diary。
+- [ ] DIARY-AI04 AI 分頁（取代精選）：和日記聊天。問以前的事（`daily.search` 取最相關 20 天交給私人 AI，回答附來源日期連結）、「記到今天」開關（預設開，你的話用 DIARY-CHAT01 追加到今天，AI 回覆不進日記）、對話存在日記工作區 `.chats/`（沿用 chat-store）。沒設定私人 AI 時顯示設定說明。驗證：單元測試（只讀該工作區、雲端端點拒絕、AI 回覆不寫入日記檔）、瀏覽器用假模型端點、Carryseed。
+- [ ] DIARY-PIN01 精選移到搜尋：拿掉精選分頁，搜尋的標籤結果加「釘選／取消釘選」，`diaryHighlights` 與記錄的釘選限動不變。驗證：verify-notes-diary 改走搜尋釘選。
+- [ ] DIARY-AI05 主動問候：首頁最上方顯示最近 7 天未處理的一個 `followUp`，「回覆」在 AI 分頁開新對話並先問那個問題，「略過」記在 `localStorage`。驗證：單元測試（挑選規則）、verify-notes-diary。
 - [ ] DIARY-LENS01（選用）睡眠與運動（放在日曆分頁）：iPhone 捷徑自動化每天 `POST /api/cms/daily/metrics`（API 權杖）寫入那天 frontmatter `sleep`／`steps`／`workout`；月曆加「日記｜睡眠｜運動」切換與月平均。音樂先不做。驗證：單元測試（權杖、欄位檢查、只寫 frontmatter）。
 - [ ] DIARY-BOOK01（選用）日記本樣式：紙張閱讀主題與字型、照片紙膠帶、iPad 橫向雙頁。驗證：Carryseed／iPad 寬度截圖。
 
 - [x] DIARY-RAY00 規劃（2026-12-28）：參考 Ray 寫 `docs/diary-chat-plan.md` 並列出上面的任務。Release decision: none（只有文件）。
+- [x] DIARY-RAY03 精選分頁換成 AI 分頁：釘選移到搜尋的標籤結果；AI 分頁負責問以前的事、回覆主動問候、聊今天（你的話可記到今天，AI 回覆不進日記），對話存在日記工作區 `.chats/`。Release decision: none（只有文件）。
 - [x] DIARY-RAY02 合併設計：記錄（原回顧）、日曆、＋今天（聊天）、精選、搜尋（加問）各做一件事，拿掉頂端聊天｜記錄切換與週列展開，電腦版 desk 加記錄分頁、右欄今天是聊天。Release decision: none（只有文件）。
 - [x] DIARY-RAY01 參考 Ray「記錄」畫面截圖（Threads 貼文）補設計：聊天｜記錄切換、一天一張卡（標題、金句、照片拼貼）、週照片列、睡眠／運動鏡頭（選用）。Release decision: none（只有文件）。
