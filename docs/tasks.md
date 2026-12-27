@@ -4049,3 +4049,17 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] SET-BK02 備份設定頁 iPhone 版面：`.notes-prefs`／`.notes-passkeys` 格線改 `minmax(0, 1fr)`，路徑 `overflow-wrap: anywhere`，`pre` 自己橫向捲動。驗證：Carryseed iPhone Safari 測試伺服器（假備份資料夾）、verify-notes-page-settings、verify-notes-pwa-settings、verify-workspace-backup。Release decision: patch（修正）。
 
 - [x] REL-1.10 準備 v1.10.0：`release:prepare 1.10.0 --write`，Unreleased 收進 `v1.10.0 — 2026-12-26`（年度回顧、帳戶標誌、自動備份、歷年、全部／年輪尺、自動時間與多項修正）。Release decision: minor（多項新功能，無破壞性變更）。
+
+## 日記：用聊天寫、AI 幫忙整理（參考 Ray，設計見 docs/diary-chat-plan.md）
+
+- [ ] DIARY-CHAT01 追加 API：`POST /api/cms/daily/append { workspace, date, text, attachments[], requestId }` 在當天檔案結尾加 `HH:MM 文字` 與附件；只追加不取代、寫入鎖與 git 提交、`requestId` 冪等、頁面不存在先建立、未來日期拒絕。驗證：單元測試（追加、冪等、並行兩次都在、未來日期 400）。
+- [ ] DIARY-CHAT02 聊天輸入列：今天的日記閱讀模式底部（分頁列上方）加文字框、照片、送出，送出後不必進編輯；`HH:MM` 段落在閱讀畫面顯示成時間軸。離線時訊息進 IndexedDB 佇列（照片用既有附件佇列），顯示「等待送出」，回到線上依序送出。驗證：verify-notes-diary 加一段（送出、離線送出後補送）；Carryseed 主畫面日記 App。
+- [ ] DIARY-CHAT03 換日時間：設定「日記一天結束於」（預設 04:00），`diaryToday(now, cutoff)` 取代日記裡的 `dayString(new Date())`（首頁、＋今天、輸入列、自動時間）；筆記的每日筆記不受影響。驗證：單元測試（03:59 算前一天、04:00 算當天）。
+- [ ] DIARY-AI01 整理今天：設定頁「理財 AI」改稱「私人 AI（理財與日記）」，沿用 `financeEndpoint`／`financeModel`（只接受本機或內網）。`POST /api/cms/daily/summarize` 沿用 `generatePageSummary` 流程產生 3–6 句短日記與一個 `followUp`，預覽後保存到 frontmatter `summary`／`summaryRevision`／`followUp`，原文不動。閱讀畫面標題下顯示整理卡片，有新內容時標「重新整理」。驗證：單元測試（雲端端點拒絕、revision 不符 409、原文不變），瀏覽器用假模型端點。
+- [ ] DIARY-AI02 每晚自動整理：設定關閉／時間（預設 22:30），伺服器排程每 10 分鐘檢查，今天有內容且沒有或過期的 `summary` 就產生並保存；失敗寫錯誤紀錄。驗證：單元測試（到期判斷、已整理不重做）。
+- [ ] DIARY-AI03 回顧與限動使用 `summary`：回顧卡片、限動文字優先用整理後的短日記，沒有時照舊。驗證：diary-app 單元測試。
+- [ ] DIARY-AI04 問日記：搜尋分頁「問」模式，伺服器以 `daily.search` 取最相關 20 天交給私人 AI，回答附來源日期並顯示成連結；只讀目前日記工作區。驗證：單元測試（只取該工作區、雲端端點拒絕），瀏覽器用假模型端點。
+- [ ] DIARY-AI05 主動問候：首頁最上方顯示最近 7 天未處理的一個 `followUp`，「回覆」帶到今天的輸入列並引用那天，「略過」記在 `localStorage`。驗證：單元測試（挑選規則）、verify-notes-diary。
+- [ ] DIARY-BOOK01（選用）日記本樣式：紙張閱讀主題與字型、照片紙膠帶、iPad 橫向雙頁。驗證：Carryseed／iPad 寬度截圖。
+
+- [x] DIARY-RAY00 規劃（2026-12-28）：參考 Ray 寫 `docs/diary-chat-plan.md` 並列出上面的任務。Release decision: none（只有文件）。
