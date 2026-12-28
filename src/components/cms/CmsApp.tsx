@@ -7698,7 +7698,7 @@ export function CmsApp() {
                       search: '搜尋',
                       calendar: '日曆',
                       highlights: '精選',
-                      home: '回顧',
+                      home: '記錄',
                     }[diaryPane]
                   : view === 'library'
                     ? '頁面庫'
@@ -8436,6 +8436,7 @@ export function CmsApp() {
             />
           ) : (
             <DiaryHome
+              onCalendar={() => setDiaryPane('calendar')}
               workspaceId={workspaceId}
               days={diaryDays}
               highlights={currentWorkspace?.diaryHighlights ?? []}

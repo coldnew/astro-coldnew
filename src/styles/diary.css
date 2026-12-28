@@ -1135,3 +1135,48 @@ li[data-on] .diary-desk-date {
     padding-bottom: calc(130px + env(safe-area-inset-bottom));
   }
 }
+
+/* 記錄: a week of photos, then a card a day (after Ray). */
+.diary-strip { margin: 0 0 0.75rem; touch-action: pan-y; }
+.diary-strip header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.diary-strip header span { padding: 1px 8px; border-radius: 999px; color: var(--cms-accent); background: color-mix(in srgb, var(--cms-accent) 12%, transparent); font-size: 0.75rem; }
+.diary-strip header button:first-of-type { margin-left: auto; }
+.diary-strip header button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; color: var(--cms-text); background: none; }
+.diary-strip header button:disabled { opacity: 0.3; }
+.diary-strip > div { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.diary-strip > div button { display: grid; justify-items: center; gap: 3px; padding: 0; border: 0; color: var(--cms-text); background: none; font: inherit; }
+.diary-strip > div button small { color: var(--cms-text-muted); font-size: 0.6875rem; }
+.diary-strip > div button[aria-current='date'] small:last-child { color: var(--cms-accent); font-weight: 700; }
+.diary-strip > div button > span { display: grid; place-items: center; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 8px; background: var(--cms-surface, #f2f2f7); }
+.diary-strip > div button img { width: 100%; height: 100%; object-fit: cover; }
+.diary-strip > div button i { width: 6px; height: 6px; border-radius: 50%; background: var(--cms-accent); }
+.diary-strip > div button:disabled > span { opacity: 0.45; }
+.diary-card { display: grid; gap: 0.6rem; margin-bottom: 0.75rem; padding: 0.9rem; border: 1px solid var(--cms-border); border-radius: 14px; background: var(--cms-surface, transparent); scroll-margin-top: 64px; }
+.diary-card > button:first-child { display: grid; gap: 0.35rem; padding: 0; border: 0; color: var(--cms-text); background: none; font: inherit; text-align: left; }
+.diary-card > button:first-child > strong { font-size: 1.125rem; }
+.diary-card-date { display: flex; align-items: baseline; gap: 8px; }
+.diary-card-date b { font-size: 1.75rem; line-height: 1; }
+.diary-card-date span { color: var(--cms-text-muted); font-size: 0.8125rem; }
+.diary-card.folded { padding: 0; }
+.diary-card.folded > button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; width: 100%; padding: 0.75rem; border: 0; color: var(--cms-text); background: none; font: inherit; text-align: left; }
+.diary-card.folded .diary-card-date { display: grid; justify-items: center; gap: 2px; min-width: 2.75rem; }
+.diary-card.folded .diary-card-date b { font-size: 1.375rem; }
+.diary-card.folded .diary-card-date span { font-size: 0.6875rem; }
+.diary-card-fold { display: grid; gap: 2px; min-width: 0; }
+.diary-card-fold span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--cms-text-muted); font-size: 0.875rem; line-height: 1.5; }
+.diary-card.folded img { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; }
+.diary-collage { display: grid; gap: 4px; grid-template-columns: 2fr 1fr; grid-auto-rows: 1fr; }
+.diary-collage > span { position: relative; overflow: hidden; border-radius: 8px; aspect-ratio: 1; }
+.diary-collage img { width: 100%; height: 100%; object-fit: cover; }
+.diary-collage b { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: rgb(0 0 0 / 45%); font-size: 1.1rem; }
+.diary-collage.n1 { grid-template-columns: 1fr; }
+.diary-collage.n1 > span { aspect-ratio: 4 / 3; }
+.diary-collage.n2 { grid-template-columns: 1fr 1fr; }
+.diary-collage.n3 > span:first-child, .diary-collage.n4 > span:first-child { grid-row: span 2; aspect-ratio: auto; }
+.diary-collage.n4 { grid-template-columns: 2fr 1fr; grid-template-rows: repeat(3, 1fr); }
+.diary-collage.n4 > span:first-child { grid-row: span 3; }
+.diary-card-open { justify-self: start; padding: 4px 0; border: 0; color: var(--cms-accent); background: none; font: inherit; font-size: 0.875rem; }
+.diary-card-empty { justify-items: center; padding: 1.25rem 0.9rem; text-align: center; }
+.diary-card-empty div { display: flex; gap: 8px; }
+.diary-card-empty button { min-height: 36px; padding: 0 14px; border: 1px solid var(--cms-border); border-radius: 999px; color: var(--cms-text); background: none; font: inherit; }
+.diary-card-empty button:first-child { border-color: var(--cms-accent); color: #fff; background: var(--cms-accent); }

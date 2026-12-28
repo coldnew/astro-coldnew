@@ -200,17 +200,17 @@ try {
       { timeoutMs: 10000, label: 'filling in a missing year opens that day' }
     );
 
-    // 回顧: 那年今日, then the week/month/year review or every day by month. The tab bar
+    // 記錄: 那年今日, then the week/month/year review or every day by month. The tab bar
     // hides while typing, as with the keyboard up, so leave the editor first.
     await page.locator('.diary-date').tap();
     await page
       .getByRole('navigation', { name: '日記' })
-      .getByRole('button', { name: '回顧' })
+      .getByRole('button', { name: '記錄' })
       .click();
     const rings = page.getByRole('region', { name: '限動' });
     await rings.getByRole('button', { name: '3 年前' }).waitFor();
     // Its own home: the bar names the tab, with no "‹ 日記" back to itself.
-    assert.match(await page.locator('.cms-topbar > span').innerText(), /回顧/);
+    assert.match(await page.locator('.cms-topbar > span').innerText(), /記錄/);
     assert(!(await page.locator('.cms-workspace-home-link').isVisible()));
     // The 3 年前 circle plays that day as a story: the words, then the photo
     // (not MDX text); tapping the right side moves on.
@@ -234,7 +234,11 @@ try {
       { timeout: 5000 }
     );
     assert.equal(await page.getByText('年輪').count(), 0);
-    // 回顧 cards switch between 週, 月 and 年.
+    // 日: a card a day under a week of photos; a tap on a day goes to its card.
+    const strip = page.getByRole('region', { name: '這一週' });
+    await strip.getByText(/已記 \d+ 篇/).waitFor();
+    await page.locator('.diary-card').first().waitFor();
+    // 記錄 cards switch between 週, 月 and 年.
     await page.getByRole('radio', { name: '年' }).click();
     await page
       .locator('.diary-week')
@@ -331,7 +335,7 @@ try {
     await page.locator('.diary-date').tap();
     await page
       .getByRole('navigation', { name: '日記' })
-      .getByRole('button', { name: '回顧' })
+      .getByRole('button', { name: '記錄' })
       .click();
     // 搜尋: every year's entries with the words, grouped by year.
     await page
@@ -351,7 +355,7 @@ try {
     );
     await page.locator('.diary-reader').getByText('三年前的今天。').waitFor();
     await page.locator('.diary-date').tap();
-    // 精選: pinning a #tag makes a tile and a circle on 回顧.
+    // 精選: pinning a #tag makes a tile and a circle on 記錄.
     await page
       .getByRole('navigation', { name: '日記' })
       .getByRole('button', { name: '精選' })
@@ -363,7 +367,7 @@ try {
       .waitFor();
     await page
       .getByRole('navigation', { name: '日記' })
-      .getByRole('button', { name: '回顧' })
+      .getByRole('button', { name: '記錄' })
       .click();
     await page
       .getByRole('region', { name: '限動' })

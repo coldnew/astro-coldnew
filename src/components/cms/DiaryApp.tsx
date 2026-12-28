@@ -860,7 +860,6 @@ const statsTail = (entries: DiaryEntry[]) =>
 /** A week, month or year as a Retro-style card of its photos. */
 function DiaryPeriodCard({
   period,
-  single,
   open,
   onToggle,
   onPlay,
@@ -868,8 +867,6 @@ function DiaryPeriodCard({
   onOpenPage,
 }: {
   period: DiaryPeriod;
-  /** One day: no "寫了 1 天". */
-  single?: boolean;
   open: boolean;
   onToggle: () => void;
   onPlay: () => void;
@@ -891,9 +888,7 @@ function DiaryPeriodCard({
       <button type="button" aria-expanded={open} onClick={onToggle}>
         <header>
           <strong>{period.title}</strong>
-          <span>
-            {single ? statsTail(period.entries) : reviewStats(period.entries)}
-          </span>
+          <span>{reviewStats(period.entries)}</span>
         </header>
         {excerpt && <span className="diary-week-text">{excerpt}</span>}
         {shown.length > 0 && (
@@ -932,9 +927,205 @@ function DiaryPeriodCard({
   );
 }
 
+/** A day card's title: its first line of words, skipping headings and the time. */
+export function diaryCardTitle(markdown: string) {
+  const line = diaryText(markdown)
+    .split('\n')
+    // Headings are the template's structure (「## 今天」), not what was written.
+    .filter((text) => !/^#{1,6}\s/.test(text))
+    .map((text) =>
+      text
+        .replace(/^([01]\d|2[0-3]):[0-5]\d\s*/, '')
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/\\([^\s\w])/g, '$1')
+        .replace(/\*\*|__/g, '')
+        .trim()
+    )
+    .find(Boolean);
+  return line && line.length > 40 ? `${line.slice(0, 39)}…` : line;
+}
+
+/** A day's photo collage: up to four shown, the rest counted on the last. */
+export function diaryCollage(urls: string[]) {
+  const shown = urls.slice(0, 4);
+  return { shown, more: urls.length - shown.length };
+}
+
+const weekdayOf = (day: string) =>
+  noon(day).toLocaleDateString('zh-TW', { weekday: 'short' });
+
 /**
- * 日記's home: story circles (本週 and 那年今日), then the weeks you
- * wrote, newest first, each playing as a story.
+ * 記錄's day card, after Ray: a big date, a title, the words and a collage.
+ * Folded, it is three lines and one photo; a tap unfolds it.
+ */
+function DiaryDayCard({
+  entry,
+  open,
+  onToggle,
+  onOpenDay,
+  onOpenPage,
+}: {
+  entry: DiaryEntry;
+  open: boolean;
+  onToggle: () => void;
+  onOpenDay: (day: string) => void;
+  onOpenPage: (id: string) => void;
+}) {
+  const photos = diaryPhotos(entry.markdown, entry.path).filter(
+    (url) => !isVideoSrc(url)
+  );
+  const cover = diaryCover(entry);
+  const title = diaryCardTitle(entry.markdown) ?? '（只有照片）';
+  // The template's headings (「## 今天」) are structure, not the day's words.
+  const text = diaryText(entry.markdown)
+    .replace(/^#{1,6}\s.*$/gm, '')
+    .trim();
+  const date = (
+    <span className="diary-card-date">
+      <b>{Number(entry.day.slice(8))}</b>
+      <span>
+        {Number(entry.day.slice(5, 7))} 月 · {weekdayOf(entry.day)}
+      </span>
+    </span>
+  );
+  if (!open)
+    return (
+      <article id={`diary-day-${entry.day}`} className="diary-card folded">
+        <button type="button" aria-expanded={false} onClick={onToggle}>
+          {date}
+          <span className="diary-card-fold">
+            <strong>{title}</strong>
+            <span>{diaryExcerpt(entry.markdown)}</span>
+          </span>
+          {cover && <img src={cover} alt="" loading="lazy" />}
+        </button>
+      </article>
+    );
+  const { shown, more } = diaryCollage(photos);
+  return (
+    <article id={`diary-day-${entry.day}`} className="diary-card">
+      <button type="button" aria-expanded onClick={onToggle}>
+        {date}
+        <strong>{title}</strong>
+      </button>
+      {text && <DiaryText text={text} onOpenPage={onOpenPage} />}
+      {shown.length > 0 && (
+        <div className={`diary-collage n${shown.length}`}>
+          {shown.map((src, index) => (
+            <span key={src}>
+              <img src={src} alt="" loading="lazy" />
+              {index === shown.length - 1 && more > 0 && <b>+{more}</b>}
+            </span>
+          ))}
+        </div>
+      )}
+      <button
+        type="button"
+        className="diary-card-open"
+        onClick={() => onOpenDay(entry.day)}
+      >
+        打開這一天
+      </button>
+    </article>
+  );
+}
+
+/**
+ * 記錄's week of photos: one square a day (its photo, or a dot when written
+ * without one), the month and how many days it has. Tap a day to go to its
+ * card; swipe or the arrows for another week. The whole month is 日曆's job.
+ */
+function DiaryWeekStrip({
+  entries,
+  today,
+  onPick,
+}: {
+  entries: DiaryEntry[];
+  today: string;
+  onPick: (day: string) => void;
+}) {
+  const [from, setFrom] = useState(() => weekStart(today));
+  const touch = useRef<number | undefined>(undefined);
+  const move = (weeks: number) => {
+    const date = noon(from);
+    date.setDate(date.getDate() + weeks * 7);
+    const next = dayString(date);
+    if (next <= today) setFrom(next);
+  };
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = noon(from);
+    date.setDate(date.getDate() + index);
+    return dayString(date);
+  });
+  const byDay = new Map(entries.map((entry) => [entry.day, entry]));
+  const month = days[3].slice(0, 7);
+  const count = entries.filter((entry) => entry.day.startsWith(month)).length;
+  return (
+    <section
+      className="diary-strip"
+      aria-label="這一週"
+      onTouchStart={(event) => {
+        touch.current = event.touches[0]?.clientX;
+      }}
+      onTouchEnd={(event) => {
+        const dx =
+          (event.changedTouches[0]?.clientX ?? 0) - (touch.current ?? 0);
+        if (touch.current !== undefined && Math.abs(dx) > 50)
+          move(dx < 0 ? 1 : -1);
+        touch.current = undefined;
+      }}
+    >
+      <header>
+        <strong>
+          {Number(month.slice(5))}月 {month.slice(0, 4)}
+        </strong>
+        <span>已記 {count} 篇</span>
+        <button type="button" aria-label="上一週" onClick={() => move(-1)}>
+          <ChevronLeft size={18} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label="下一週"
+          disabled={from === weekStart(today)}
+          onClick={() => move(1)}
+        >
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>
+      </header>
+      <div>
+        {days.map((day) => {
+          const entry = byDay.get(day);
+          const cover = entry && diaryCover(entry);
+          if (day > today) return <span key={day} />;
+          return (
+            <button
+              key={day}
+              type="button"
+              disabled={!entry}
+              aria-label={`${shortDay(day)}${entry ? '' : '（沒寫）'}`}
+              aria-current={day === today ? 'date' : undefined}
+              onClick={() => onPick(day)}
+            >
+              <small>{weekdayOf(day).replace('週', '')}</small>
+              <span>
+                {cover ? (
+                  <img src={cover} alt="" loading="lazy" />
+                ) : (
+                  entry && <i />
+                )}
+              </span>
+              <small>{Number(day.slice(8))}</small>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * 日記's home (記錄): story circles (本週 and 那年今日), the week of photos,
+ * then a card a day, newest first; 週/月/年 group them instead.
  */
 export function DiaryHome({
   workspaceId,
@@ -945,6 +1136,7 @@ export function DiaryHome({
   reviews = [],
   onOpenYear,
   storiesOnly = false,
+  onCalendar,
 }: {
   workspaceId: string;
   days: string[];
@@ -956,6 +1148,8 @@ export function DiaryHome({
   onOpenYear?: (year: number) => void;
   /** Wide screens: just the 限動 circles; the desk shows the rest. */
   storiesOnly?: boolean;
+  /** 補寫錯過的日子 goes to the calendar. */
+  onCalendar?: () => void;
 }) {
   const today = dayString(new Date());
   const past = useSameDay(workspaceId, today.slice(5), undefined).filter(
@@ -965,6 +1159,8 @@ export function DiaryHome({
   const [by, setBy] = useState<DiaryPeriodKind>('day');
   const [shown, setShown] = useState(8);
   const [open, setOpen] = useState<string>();
+  // Day cards: the newest three start open; a tap flips one.
+  const [flipped, setFlipped] = useState<string[]>([]);
   const [seen, setSeen] = useState(readSeen);
   const [story, setStory] = useState<{
     label: string;
@@ -1098,7 +1294,7 @@ export function DiaryHome({
       {!storiesOnly && (
         <section aria-labelledby="diary-review" className="diary-review">
           <div className="diary-review-head">
-            <h2 id="diary-review">回顧</h2>
+            <h2 id="diary-review">記錄</h2>
             {days.some((day) => day < today) && (
               <button
                 type="button"
@@ -1108,7 +1304,7 @@ export function DiaryHome({
               </button>
             )}
           </div>
-          <div className="diary-kinds" role="radiogroup" aria-label="回顧單位">
+          <div className="diary-kinds" role="radiogroup" aria-label="記錄單位">
             {(
               [
                 ['day', '日'],
@@ -1134,6 +1330,40 @@ export function DiaryHome({
           {entries && periods.length === 0 && (
             <p className="diary-muted">還沒有日記，按「今天」開始寫。</p>
           )}
+          {by === 'day' && entries && (
+            <>
+              <DiaryWeekStrip
+                entries={entries}
+                today={today}
+                onPick={(day) => {
+                  const index = periods.findIndex((item) => item.key === day);
+                  if (index >= shown) setShown(index + 1);
+                  if (index >= 3 && !flipped.includes(day))
+                    setFlipped([...flipped, day]);
+                  requestAnimationFrame(() =>
+                    document
+                      .getElementById(`diary-day-${day}`)
+                      ?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+                  );
+                }}
+              />
+              {entries[0]?.day !== today && (
+                <article className="diary-card diary-card-empty">
+                  <strong>今天還沒有故事</strong>
+                  <div>
+                    <button type="button" onClick={() => onOpenDay(today)}>
+                      聊聊
+                    </button>
+                    {onCalendar && (
+                      <button type="button" onClick={onCalendar}>
+                        補寫錯過的日子
+                      </button>
+                    )}
+                  </div>
+                </article>
+              )}
+            </>
+          )}
           {[...new Set(periods.slice(0, shown).map((item) => item.year))].map(
             (year) => (
               <section key={year} aria-label={`${year} 年`}>
@@ -1144,42 +1374,58 @@ export function DiaryHome({
                   {periods
                     .slice(0, shown)
                     .filter((item) => item.year === year)
-                    .map((period) => (
-                      <DiaryPeriodCard
-                        key={period.key}
-                        period={period}
-                        single={by === 'day'}
-                        open={open === period.key}
-                        onToggle={() =>
-                          // A day has nothing more to unfold: open it.
-                          by === 'day'
-                            ? onOpenDay(period.key)
-                            : setOpen(
-                                open === period.key ? undefined : period.key
-                              )
-                        }
-                        onOpenDay={onOpenDay}
-                        onOpenPage={onOpenPage}
-                        onPlay={() =>
-                          setStory({
-                            label:
-                              by === 'week' || by === 'day'
-                                ? `${period.year} 年 ${period.title}`
-                                : by === 'month'
-                                  ? `${period.year} 年 ${period.title}回顧`
-                                  : `${period.title}回顧`,
-                            recap:
-                              by === 'week' || by === 'day'
-                                ? undefined
-                                : by === 'month'
+                    .map((period) =>
+                      by === 'day' ? (
+                        <DiaryDayCard
+                          key={period.key}
+                          entry={period.entries[0]}
+                          open={
+                            periods.indexOf(period) < 3 !==
+                            flipped.includes(period.key)
+                          }
+                          onToggle={() =>
+                            setFlipped(
+                              flipped.includes(period.key)
+                                ? flipped.filter((key) => key !== period.key)
+                                : [...flipped, period.key]
+                            )
+                          }
+                          onOpenDay={onOpenDay}
+                          onOpenPage={onOpenPage}
+                        />
+                      ) : (
+                        <DiaryPeriodCard
+                          key={period.key}
+                          period={period}
+                          open={open === period.key}
+                          onToggle={() =>
+                            setOpen(
+                              open === period.key ? undefined : period.key
+                            )
+                          }
+                          onOpenDay={onOpenDay}
+                          onOpenPage={onOpenPage}
+                          onPlay={() =>
+                            setStory({
+                              label:
+                                by === 'week'
                                   ? `${period.year} 年 ${period.title}`
-                                  : period.title,
-                            entries: period.entries,
-                            keys: [],
-                          })
-                        }
-                      />
-                    ))}
+                                  : by === 'month'
+                                    ? `${period.year} 年 ${period.title}回顧`
+                                    : `${period.title}回顧`,
+                              recap:
+                                by === 'week'
+                                  ? undefined
+                                  : by === 'month'
+                                    ? `${period.year} 年 ${period.title}`
+                                    : period.title,
+                              entries: period.entries,
+                              keys: [],
+                            })
+                          }
+                        />
+                      )
+                    )}
                 </div>
               </section>
             )
@@ -1376,7 +1622,7 @@ export function DiarySearch({
   );
 }
 
-/** 日記's tab bar: 回顧, today's entry, and search. */
+/** 日記's tab bar: 記錄, today's entry, and search. */
 export type DiaryTab = 'today' | 'home' | 'calendar' | 'highlights' | 'search';
 
 export function DiaryTabBar({
@@ -1398,7 +1644,7 @@ export function DiaryTabBar({
     <nav className="cms-tabbar" aria-label="日記">
       <button type="button" aria-pressed={tab === 'home'} onClick={onHome}>
         <BookOpen size={22} aria-hidden="true" />
-        <span>回顧</span>
+        <span>記錄</span>
       </button>
       <button
         type="button"
@@ -1481,7 +1727,7 @@ export function DiarySidebar({
       onToday,
       tab === 'today' && current === dayString(new Date()),
     ],
-    ['回顧', BookOpen, onHome, tab === 'home'],
+    ['記錄', BookOpen, onHome, tab === 'home'],
     ['日曆', CalendarDays, onCalendar, tab === 'calendar'],
     ['精選', Star, onHighlights, tab === 'highlights'],
     ['搜尋', Search, onSearch, tab === 'search'],
