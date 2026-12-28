@@ -104,9 +104,10 @@ try {
       page.url(),
       `${origin}/diary?workspace=${ws}&path=${encodeURIComponent((await api('pages?markdown=0')).posts.find((p) => p.frontmatter?.daily === today && p.workspaceId === ws).path)}`
     );
-    // 加照片 adds a photo under what today's entry says.
+    // Today reads as a chat: 加照片 then 送出 adds a photo to the end of the day.
+    const chat = page.getByRole('form', { name: '寫今天' });
     const chooser = page.waitForEvent('filechooser');
-    await years.getByRole('button', { name: '加照片' }).click();
+    await chat.getByRole('button', { name: '加照片' }).click();
     await (await chooser).setFiles({
       name: 'today.svg',
       mimeType: 'image/svg+xml',
@@ -114,6 +115,7 @@ try {
         '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="teal"/></svg>'
       ),
     });
+    await chat.getByRole('button', { name: '送出' }).click();
     for (let i = 0; ; i++) {
       const entry = {
         markdown: await readFile(path.join(pages, ws, `${today}.mdx`), 'utf8'),
@@ -138,12 +140,13 @@ try {
       void dialog.accept();
     });
     const datedChooser = page.waitForEvent('filechooser');
-    await years.getByRole('button', { name: '加照片' }).click();
+    await chat.getByRole('button', { name: '加照片' }).click();
     await (await datedChooser).setFiles({
       name: 'taken.jpg',
       mimeType: 'image/jpeg',
       buffer: dated,
     });
+    await chat.getByRole('button', { name: '送出' }).click();
     for (let i = 0; ; i++) {
       const other = await readFile(
         path.join(pages, ws, `${takenOn}.mdx`),
@@ -372,6 +375,29 @@ try {
       .getByRole('button', { name: '今天' })
       .click();
     await years.waitFor();
+    // The chat bar adds a timed line to today without the editor; offline it waits.
+    const todayFile = path.join(pages, ws, `${today}.mdx`);
+    const waitFor = async (text, label) => {
+      for (let i = 0; ; i++) {
+        if ((await readFile(todayFile, 'utf8')).includes(text)) return;
+        assert(i < 80, label);
+        await page.waitForTimeout(250);
+      }
+    };
+    await chat.getByRole('textbox', { name: '訊息' }).fill(`${name} 聊天寫的`);
+    await chat.getByRole('button', { name: '送出' }).click();
+    await waitFor(`${name} 聊天寫的`, 'a chat message is appended to today');
+    await page
+      .locator('.diary-reader-chat .diary-timed', {
+        hasText: `${name} 聊天寫的`,
+      })
+      .waitFor();
+    await page.context().setOffline(true);
+    await chat.getByRole('textbox', { name: '訊息' }).fill(`${name} 離線寫的`);
+    await chat.getByRole('button', { name: '送出' }).click();
+    await chat.getByText('等待送出').waitFor();
+    await page.context().setOffline(false);
+    await waitFor(`${name} 離線寫的`, 'an offline message is sent once online');
     // Opening days tidied the 補寫 day left empty: past empty entries go.
     for (let i = 0; i < 20; i++) {
       const pages = (await api('pages?markdown=0')).posts;
@@ -414,7 +440,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, 加照片 (photos from other days go to that day), earlier years, filling a missing year, 日曆 opens a past date, empty past days cleaned up, 回顧 (story circles, 週/月/年 photo cards), # offers tags, written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px, and the week desk with 歷年 at 1280px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片 (photos from other days go to that day), earlier years, the chat bar (online and queued offline), filling a missing year, 日曆 opens a past date, empty past days cleaned up, 回顧 (story circles, 週/月/年 photo cards), # offers tags, written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px, and the week desk with 歷年 at 1280px passed.`
     );
   }
 } catch (error) {

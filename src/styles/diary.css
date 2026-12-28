@@ -1022,3 +1022,116 @@ li[data-on] .diary-desk-date {
 /* The 年度回顧 circle: gold, so it reads as the year's highlight. */
 .diary-ring-review:not(.seen) .diary-ring { background: conic-gradient(#f5c542, #f08a24, #f5c542); }
 .diary-ring-review .diary-ring b { color: #f08a24; }
+
+/* 日記 chat (today): timed lines read as sent messages; the bar stays at the bottom. */
+.diary-reader-chat .diary-timed {
+  grid-template-columns: 1fr auto;
+  justify-items: end;
+}
+.diary-reader-chat .diary-timed > :not(time) {
+  grid-column: 1;
+  grid-row: 1;
+  max-width: 85%;
+  padding: 0.5rem 0.8rem;
+  border-radius: 1.1rem 1.1rem 0.3rem 1.1rem;
+  background: color-mix(in srgb, var(--cms-accent) 14%, transparent);
+}
+.diary-reader-chat .diary-timed time {
+  grid-column: 2;
+  align-self: end;
+  font-size: 0.75rem;
+}
+.diary-chat {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  order: 2;
+  margin: 1rem -0.5rem 0;
+  padding: 0.5rem;
+  background: var(--cms-bg);
+  border-top: 1px solid var(--cms-border);
+}
+.diary-chat-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.diary-chat-row > button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cms-accent);
+}
+.diary-chat-row > .diary-chat-send {
+  background: var(--cms-accent);
+  color: #fff;
+}
+.diary-chat-row > button:disabled {
+  opacity: 0.4;
+}
+.diary-chat textarea {
+  flex: 1;
+  min-height: 2.25rem;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--cms-border);
+  border-radius: 1.125rem;
+  background: var(--cms-bg-subtle, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.35;
+  resize: none;
+}
+.diary-chat-pending {
+  opacity: 0.6;
+}
+.diary-chat-pending small {
+  grid-column: 2;
+  color: var(--cms-text-muted);
+  font-size: 0.75rem;
+}
+.diary-chat-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+.diary-chat-files li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 1rem;
+  background: var(--cms-bg-subtle, rgb(127 127 127 / 0.12));
+}
+.diary-chat-files button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+@media (pointer: coarse) and (max-width: 1023px) {
+  /* Above the tab bar; above the keyboard while typing (the tab bar hides then). */
+  .diary-chat {
+    position: fixed;
+    inset: auto 0 calc(57px + env(safe-area-inset-bottom)) 0;
+    margin: 0;
+    padding: 0.5rem max(0.75rem, env(safe-area-inset-right)) 0.5rem max(0.75rem, env(safe-area-inset-left));
+    background: var(--ios-bar, var(--cms-bg));
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+  .cms-shell:has(.diary-chat textarea:focus) .diary-chat {
+    bottom: var(--keyboard-bottom, 0px);
+  }
+  .cms-main:has(.diary-chat) {
+    padding-bottom: calc(130px + env(safe-area-inset-bottom));
+  }
+}

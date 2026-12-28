@@ -350,11 +350,14 @@ export function DiaryReader({
   entry,
   onOpenPage,
   onSetCover,
+  chat,
 }: {
   entry: DiaryEntry;
   onOpenPage: (id: string) => void;
   /** Saves the day's representative photo (its `src` as written). */
   onSetCover?: (src: string) => void;
+  /** Today: timed lines read as sent messages. */
+  chat?: boolean;
 }) {
   const cover = diaryCover(entry);
   const setCover =
@@ -366,7 +369,7 @@ export function DiaryReader({
       if (src) onSetCover(src);
     });
   return (
-    <div className="diary-reader">
+    <div className={chat ? 'diary-reader diary-reader-chat' : 'diary-reader'}>
       {diarySegments(entry.markdown, entry.path).map((segment, index) =>
         segment.kind === 'text' ? (
           <DiaryText

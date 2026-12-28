@@ -89,6 +89,14 @@ import {
   DiaryYears,
   needsDiaryTime,
 } from './DiaryApp';
+import {
+  chatTime,
+  DiaryChatBar,
+  flushDiaryQueue,
+  type QueuedDiaryMessage,
+  queueDiaryMessage,
+  readDiaryQueue,
+} from './DiaryChat';
 import { DiaryDesk, DiaryMiniCalendar } from './DiaryDesk';
 import { DocumentOutline } from './DocumentOutline';
 import { type DocumentTool, DocumentTools } from './DocumentTools';
@@ -402,6 +410,9 @@ import { ReactEditor } from 'slate-react';
 // Features opened on demand load after the editor shell.
 /** Wide enough for 日記's week desk beside the sidebar. */
 const WIDE_DIARY = '(min-width: 1024px)';
+/** 日記's today: read with the chat bar, even before anything is written. */
+const isChatDay = (day: unknown) =>
+  DIARY_APP && typeof day === 'string' && day === dayString(new Date());
 const AnnotationPanel = lazy(() =>
   import('./AnnotationPanel').then((m) => ({ default: m.AnnotationPanel }))
 );
@@ -2062,7 +2073,11 @@ export function CmsApp() {
       setMarkdown(post.markdown);
       // openDaily also opens a day holding only the daily template for writing.
       if (!options.refresh)
-        setDiaryEditing(post.markdown.trim() === '' ? post.path : undefined);
+        setDiaryEditing(
+          post.markdown.trim() === '' && !isChatDay(post.frontmatter?.daily)
+            ? post.path
+            : undefined
+        );
       setPreviewUrl(post.previewUrl);
       setRecentUploads([]);
       setDirty(false);
@@ -4633,8 +4648,8 @@ export function CmsApp() {
       });
       await loadPosts();
       await selectPost(post.path, { confirmed: true, history });
-      // A day holding only the daily template has nothing to read yet.
-      if (blank) setDiaryEditing(post.path);
+      // A day holding only the daily template has nothing to read yet; today has the chat bar.
+      if (blank && !isChatDay(day)) setDiaryEditing(post.path);
     } catch (err) {
       if (DIARY_APP && !(err instanceof HttpError))
         try {
@@ -4693,6 +4708,7 @@ export function CmsApp() {
     if (existing) {
       await selectPost(existing.path, { confirmed: true, history });
       if (
+        !isChatDay(day) &&
         ['', blankDay(template, day).trim()].includes(existing.markdown.trim())
       )
         setDiaryEditing(existing.path);
@@ -6317,6 +6333,83 @@ export function CmsApp() {
           ]
         : [];
     void handleImageFiles(files, blockId, keep);
+  };
+
+  /** 日記: messages sent offline, waiting to go to the server. */
+  const [diaryQueue, setDiaryQueue] = useState<QueuedDiaryMessage[]>(() =>
+    DIARY_APP ? readDiaryQueue() : []
+  );
+  const sendDiaryMessage = async (
+    message: QueuedDiaryMessage,
+    urls: string[] = []
+  ) => {
+    const { post } = await fetchJson<{ post: PostDetail }>(
+      '/api/workspace/daily/append',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...message, urls }),
+      }
+    );
+    if (post.path === currentRef.current.selectedPath)
+      await syncRemotePage(post);
+  };
+  const flushDiaryRef = useRef(async () => {});
+  flushDiaryRef.current = async () => {
+    if (!readDiaryQueue().length) return;
+    const sent = await flushDiaryQueue((message) => sendDiaryMessage(message));
+    setDiaryQueue(readDiaryQueue());
+    if (sent) refreshPages();
+  };
+  useEffect(() => {
+    if (!DIARY_APP) return;
+    const flush = () => void flushDiaryRef.current();
+    flush();
+    window.addEventListener('online', flush);
+    return () => window.removeEventListener('online', flush);
+  }, []);
+  /** 日記 chat: a message and photos to the end of today, without the editor. */
+  const sendDiaryChat = async (text: string, files: File[]) => {
+    const day = selectedPost?.frontmatter?.daily;
+    if (typeof day !== 'string') return;
+    const message = {
+      workspaceId: form.workspaceId,
+      day,
+      time: chatTime(new Date()),
+      text,
+    };
+    const keep = () => {
+      queueDiaryMessage(message);
+      setDiaryQueue(readDiaryQueue());
+    };
+    if (!navigator.onLine || isServingOffline()) {
+      if (files.length) {
+        setError(
+          '離線時照片請按「編輯」加入；文字會先存在這台裝置，連線後送出。'
+        );
+        throw new Error('offline photos');
+      }
+      keep();
+      return;
+    }
+    try {
+      // Photos taken on another day can go to that day (asked once).
+      const here = files.length ? await sortDiaryPhotos(day, files) : [];
+      if (!text && !here.length) return;
+      const urls: string[] = [];
+      for (const file of here) urls.push((await uploadImage(file)).url);
+      // Older messages first, so the day stays in order.
+      await flushDiaryRef.current();
+      await sendDiaryMessage(message, urls);
+    } catch (reason) {
+      // Lost the connection on the way: the text waits; a refused message is shown.
+      if (!(reason instanceof HttpError) && !files.length) {
+        keep();
+        return;
+      }
+      setError(reason instanceof Error ? reason.message : String(reason));
+      throw reason;
+    }
   };
 
   /**
@@ -9077,6 +9170,17 @@ export function CmsApp() {
                 }}
                 onOpenPage={(id) => void openPageById(id)}
                 onSetCover={(src) => updateForm('diaryCover', src)}
+                chat={isChatDay(selectedPost?.frontmatter?.daily)}
+              />
+            )}
+            {diaryReading && isChatDay(selectedPost?.frontmatter?.daily) && (
+              <DiaryChatBar
+                pending={diaryQueue.filter(
+                  (message) =>
+                    message.day === selectedPost?.frontmatter?.daily &&
+                    message.workspaceId === form.workspaceId
+                )}
+                onSend={sendDiaryChat}
               />
             )}
             {form.icon && (
