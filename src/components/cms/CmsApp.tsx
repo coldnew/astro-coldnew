@@ -6341,6 +6341,8 @@ export function CmsApp() {
   };
 
   /** 日記: messages sent offline, waiting to go to the server. */
+  // 回覆 on 記錄's greeting: its question becomes today's chat prompt.
+  const [diaryHint, setDiaryHint] = useState<string>();
   const [diaryQueue, setDiaryQueue] = useState<QueuedDiaryMessage[]>(() =>
     DIARY_APP ? readDiaryQueue() : []
   );
@@ -8432,6 +8434,7 @@ export function CmsApp() {
                   onOpenDay={(day) => void openDaily(day)}
                   onOpenPage={(id) => void openPageById(id)}
                   onCalendar={toMonth}
+                  onReply={setDiaryHint}
                 />
               )}
               chat={
@@ -8441,11 +8444,12 @@ export function CmsApp() {
                       message.day === diaryToday() &&
                       message.workspaceId === workspaceId
                   )}
+                  hint={diaryHint}
                   onSend={(text, files) =>
                     sendDiaryChat(text, files, {
                       day: diaryToday(),
                       workspaceId,
-                    })
+                    }).then(() => setDiaryHint(undefined))
                   }
                 />
               }
@@ -8468,6 +8472,10 @@ export function CmsApp() {
           ) : (
             <DiaryHome
               onCalendar={() => setDiaryPane('calendar')}
+              onReply={(question) => {
+                setDiaryHint(question);
+                void openDaily(diaryToday());
+              }}
               workspaceId={workspaceId}
               days={diaryDays}
               highlights={currentWorkspace?.diaryHighlights ?? []}
@@ -9194,7 +9202,6 @@ export function CmsApp() {
             {diaryReading &&
               typeof selectedPost?.frontmatter?.daily === 'string' && (
                 <DiarySummaryCard
-                  key={selectedPath}
                   post={selectedPost}
                   markdown={markdown}
                   onSaved={(post) => void syncRemotePage(post)}
@@ -9221,7 +9228,14 @@ export function CmsApp() {
                     message.day === selectedPost?.frontmatter?.daily &&
                     message.workspaceId === form.workspaceId
                 )}
-                onSend={sendDiaryChat}
+                hint={
+                  selectedPost?.frontmatter?.daily === diaryToday()
+                    ? diaryHint
+                    : undefined
+                }
+                onSend={(text, files) =>
+                  sendDiaryChat(text, files).then(() => setDiaryHint(undefined))
+                }
               />
             )}
             {form.icon && (

@@ -83,10 +83,13 @@ function keepKeyboard(action: () => void) {
 export function DiaryChatBar({
   pending,
   onSend,
+  hint,
 }: {
   /** Messages for this day still waiting to be sent. */
   pending: QueuedDiaryMessage[];
   onSend: (text: string, files: File[]) => Promise<void>;
+  /** A question to answer (the greeting's 回覆) in place of the usual prompt. */
+  hint?: string;
 }) {
   const [text, setText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
@@ -168,7 +171,7 @@ export function DiaryChatBar({
           ref={boxRef}
           rows={1}
           value={text}
-          placeholder="今天發生什麼事？"
+          placeholder={hint ?? '今天發生什麼事？'}
           aria-label="訊息"
           enterKeyHint="send"
           onChange={(event) => setText(event.target.value)}

@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { addDays } from '../../lib/calendar-dates.mjs';
 import { dayString, diaryToday, isValidDay } from '../../lib/date-mention';
 import { diaryTags, linkDiaryTags } from '../../lib/diary-tags';
 import { isVideoSrc } from '../../lib/image-files';
@@ -37,6 +38,7 @@ export type DiaryEntry = {
   summary?: string;
   summaryTitle?: string;
   summaryQuote?: string;
+  followUp?: string;
 };
 
 const noon = (day: string) => {
@@ -721,6 +723,37 @@ export function diaryWeeks(entries: DiaryEntry[]): DiaryWeek[] {
 const shortDay = (day: string) =>
   `${Number(day.slice(5, 7))}/${Number(day.slice(8))}`;
 
+/**
+ * 記錄's greeting: the newest follow-up question from the last 7 days that
+ * was neither answered nor skipped (keyed by its day).
+ */
+export function pickFollowUp(
+  entries: DiaryEntry[],
+  today: string,
+  done: string[]
+) {
+  const from = addDays(today, -7);
+  const entry = entries
+    .filter(
+      (item) =>
+        item.followUp &&
+        item.day >= from &&
+        item.day <= today &&
+        !done.includes(item.day)
+    )
+    .sort((a, b) => b.day.localeCompare(a.day))[0];
+  return entry && { day: entry.day, question: entry.followUp as string };
+}
+
+const FOLLOW_UPS = 'diary-follow-ups-done';
+const readDone = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(FOLLOW_UPS) ?? '[]');
+  } catch {
+    return [];
+  }
+};
+
 const SEEN = 'diary-seen';
 const readSeen = (): string[] => {
   try {
@@ -1048,6 +1081,47 @@ function DiaryDayCard({
   );
 }
 
+/** One follow-up question at the top of 記錄; 回覆 or 略過 retires it. */
+function DiaryGreeting({
+  entries,
+  today,
+  onReply,
+}: {
+  entries: DiaryEntry[];
+  today: string;
+  onReply: (question: string) => void;
+}) {
+  const [done, setDone] = useState(readDone);
+  const pick = pickFollowUp(entries, today, done);
+  if (!pick) return null;
+  const retire = () => {
+    // Keep the list short: days older than the 7-day window never show again.
+    const next = [...done.filter((day) => day >= addDays(today, -7)), pick.day];
+    localStorage.setItem(FOLLOW_UPS, JSON.stringify(next));
+    setDone(next);
+  };
+  return (
+    <article className="diary-card diary-greeting" aria-label="問候">
+      <span className="diary-muted">{shortDay(pick.day)} 的你留下一個問題</span>
+      <strong>{pick.question}</strong>
+      <div>
+        <button
+          type="button"
+          onClick={() => {
+            retire();
+            onReply(pick.question);
+          }}
+        >
+          回覆
+        </button>
+        <button type="button" onClick={retire}>
+          略過
+        </button>
+      </div>
+    </article>
+  );
+}
+
 /**
  * 記錄's week of photos: one square a day (its photo, or a dot when written
  * without one), the month and how many days it has. Tap a day to go to its
@@ -1156,6 +1230,7 @@ export function DiaryHome({
   storiesOnly = false,
   cardsOnly = false,
   onCalendar,
+  onReply,
 }: {
   workspaceId: string;
   days: string[];
@@ -1171,6 +1246,8 @@ export function DiaryHome({
   cardsOnly?: boolean;
   /** 補寫錯過的日子 goes to the calendar. */
   onCalendar?: () => void;
+  /** 回覆 on the greeting: answer its question in today's chat. */
+  onReply?: (question: string) => void;
 }) {
   const today = diaryToday();
   const past = useSameDay(workspaceId, today.slice(5), undefined).filter(
@@ -1357,6 +1434,13 @@ export function DiaryHome({
           )}
           {by === 'day' && entries && (
             <>
+              {onReply && (
+                <DiaryGreeting
+                  entries={entries}
+                  today={today}
+                  onReply={onReply}
+                />
+              )}
               <DiaryWeekStrip
                 entries={entries}
                 today={today}

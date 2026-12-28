@@ -27,6 +27,7 @@ export type DiaryEntry = {
   summary?: string;
   summaryTitle?: string;
   summaryQuote?: string;
+  followUp?: string;
 };
 
 const inWorkspace = (pages: DiaryPage[], workspaceId: unknown) =>
@@ -76,12 +77,16 @@ export function isBlankDay(
 
 const summaryOf = (frontmatter: Record<string, unknown>) =>
   Object.fromEntries(
-    (['summary', 'summaryTitle', 'summaryQuote'] as const).flatMap((key) =>
-      typeof frontmatter[key] === 'string' && frontmatter[key]
-        ? [[key, frontmatter[key]]]
-        : []
+    (['summary', 'summaryTitle', 'summaryQuote', 'followUp'] as const).flatMap(
+      (key) =>
+        typeof frontmatter[key] === 'string' && frontmatter[key]
+          ? [[key, frontmatter[key]]]
+          : []
     )
-  ) as Pick<DiaryEntry, 'summary' | 'summaryTitle' | 'summaryQuote'>;
+  ) as Pick<
+    DiaryEntry,
+    'summary' | 'summaryTitle' | 'summaryQuote' | 'followUp'
+  >;
 
 /** Days with something written, newest first; a day only opened does not count. */
 export function writtenEntries(

@@ -380,3 +380,23 @@ test('a summarized day plays its photos, then one card with its title and summar
   expect(slides.map((s) => s.kind)).toEqual(['photo', 'text']);
   expect(slides[1]).toMatchObject({ text: '拉麵\n吃了拉麵。' });
 });
+
+test('the greeting picks the newest open follow-up from the last 7 days', async () => {
+  const { pickFollowUp } = await import('./DiaryApp');
+  const days = [
+    { ...entry('2026-12-20'), followUp: '太舊' },
+    { ...entry('2026-12-25'), followUp: '舊一點' },
+    { ...entry('2026-12-27'), followUp: '最新' },
+    { ...entry('2026-12-28') },
+  ];
+  expect(pickFollowUp(days, '2026-12-28', [])).toEqual({
+    day: '2026-12-27',
+    question: '最新',
+  });
+  expect(pickFollowUp(days, '2026-12-28', ['2026-12-27'])?.question).toBe(
+    '舊一點'
+  );
+  expect(
+    pickFollowUp(days, '2026-12-28', ['2026-12-27', '2026-12-25'])
+  ).toBeUndefined();
+});

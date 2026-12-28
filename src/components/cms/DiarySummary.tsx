@@ -30,6 +30,14 @@ export function DiarySummaryCard({
   const [preview, setPreview] = useState<Preview>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // A different day starts clean (no remount key: see CmsApp).
+  const [shownFor, setShownFor] = useState(post.path);
+  if (shownFor !== post.path) {
+    setShownFor(post.path);
+    setPreview(undefined);
+    setBusy(false);
+    setError('');
+  }
   if (!diaryWords(markdown)) return null;
   const saved = text(post.frontmatter?.summary);
   const stale =

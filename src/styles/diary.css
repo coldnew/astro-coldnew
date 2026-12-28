@@ -1197,3 +1197,9 @@ li[data-on] .diary-desk-date {
 /* A summarized day on 記錄: its quote, then the short entry instead of every line. */
 .diary-card-quote { margin: 0.25rem 0 0.5rem; padding-left: 0.75rem; border-left: 3px solid var(--cms-accent); color: var(--cms-text-muted); font-style: italic; }
 .diary-card-summary { margin: 0; line-height: 1.7; }
+/* 記錄's greeting: a follow-up question from the last week. */
+.diary-greeting { display: grid; gap: 0.5rem; }
+.diary-greeting > strong { font-size: 1.05rem; line-height: 1.5; }
+.diary-greeting > div { display: flex; gap: 0.5rem; }
+.diary-greeting button { border: 0; border-radius: 999px; padding: 0.4rem 1rem; background: var(--cms-surface-muted, transparent); color: var(--cms-accent); font: inherit; }
+.diary-greeting button:first-child { background: var(--cms-accent); color: #fff; }
