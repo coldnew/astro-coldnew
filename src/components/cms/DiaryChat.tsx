@@ -57,6 +57,26 @@ export function chatTime(now: Date) {
 }
 
 /**
+ * Taps on the bar's buttons keep the keyboard up. Letting the message box
+ * blur would drop the bar to its place above the tab bar mid-tap on iOS, so
+ * the tap would land on something else. Mouse clicks go through `onClick`.
+ */
+function keepKeyboard(action: () => void) {
+  return {
+    onMouseDown: (event: { preventDefault: () => void }) =>
+      event.preventDefault(),
+    onTouchEnd: (event: {
+      preventDefault: () => void;
+      currentTarget: HTMLButtonElement;
+    }) => {
+      // No click follows a cancelled touchend, so the action runs once.
+      event.preventDefault();
+      if (!event.currentTarget.disabled) action();
+    },
+  };
+}
+
+/**
  * 日記's chat bar under today's page: a message and photos go to the end of
  * the day without opening the editor.
  */
@@ -128,6 +148,7 @@ export function DiaryChatBar({
           aria-label="加照片"
           disabled={sending}
           onClick={() => photoRef.current?.click()}
+          {...keepKeyboard(() => photoRef.current?.click())}
         >
           <ImagePlus size={20} aria-hidden="true" />
         </button>
@@ -168,8 +189,7 @@ export function DiaryChatBar({
           type="submit"
           className="diary-chat-send"
           aria-label="送出"
-          // Keep the keyboard up: blurring the box would move the bar under the tap.
-          onPointerDown={(event) => event.preventDefault()}
+          {...keepKeyboard(() => void submit())}
           disabled={sending || (!text.trim() && !files.length)}
         >
           <SendHorizontal size={18} aria-hidden="true" />
