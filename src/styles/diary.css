@@ -1203,3 +1203,16 @@ li[data-on] .diary-desk-date {
 .diary-greeting > div { display: flex; gap: 0.5rem; }
 .diary-greeting button { border: 0; border-radius: 999px; padding: 0.4rem 1rem; background: var(--cms-surface-muted, transparent); color: var(--cms-accent); font: inherit; }
 .diary-greeting button:first-child { background: var(--cms-accent); color: #fff; }
+/* 日記's AI tab: your questions on the right, the diary's answers on the left. */
+.diary-ai { display: flex; flex-direction: column; min-height: 100%; padding: 0.5rem 1rem 0; }
+.diary-ai-note { padding: 0.75rem; border-radius: 0.75rem; background: var(--cms-bg-subtle, transparent); }
+.diary-ai-empty ul { list-style: none; margin: 0.5rem 0; padding: 0; display: grid; gap: 0.25rem; }
+.diary-ai-empty button { border: 0; background: none; color: var(--cms-accent); font: inherit; text-align: left; padding: 0.35rem 0; }
+.diary-ai-messages { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; flex: 1; align-content: start; }
+.diary-ai-messages li { max-width: 85%; padding: 0.5rem 0.8rem; border-radius: 1.1rem; white-space: pre-wrap; line-height: 1.6; }
+.diary-ai-user { justify-self: end; border-bottom-right-radius: 0.3rem; background: color-mix(in srgb, var(--cms-accent) 14%, transparent); }
+.diary-ai-assistant { justify-self: start; border-bottom-left-radius: 0.3rem; background: var(--cms-bg-subtle, color-mix(in srgb, currentColor 6%, transparent)); }
+.diary-ai-day { border: 0; padding: 0 0.15rem; background: none; color: var(--cms-accent); font: inherit; text-decoration: underline; }
+.diary-ai-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.4rem; font-size: 0.85rem; }
+.diary-ai-bar label { display: inline-flex; align-items: center; gap: 0.35rem; }
+.diary-ai-bar button { display: inline-flex; align-items: center; gap: 0.25rem; border: 0; background: none; color: var(--cms-accent); font: inherit; }

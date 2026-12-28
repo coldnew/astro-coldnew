@@ -355,6 +355,17 @@ try {
     );
     await page.locator('.diary-reader').getByText('三年前的今天。').waitFor();
     await page.locator('.diary-date').tap();
+    // AI: without the private model it says how to set it up; 記到今天 is on.
+    await page
+      .getByRole('navigation', { name: '日記' })
+      .getByRole('button', { name: 'AI' })
+      .click();
+    await page.getByText('要先在設定 → AI → 私人 AI 填本機模型').waitFor();
+    assert.equal(
+      await page.getByRole('checkbox', { name: '記到今天' }).isChecked(),
+      true,
+      '記到今天 starts on'
+    );
     // Pinning: searching one #tag offers 釘選; it plays as a circle on 記錄.
     assert.equal(
       await page

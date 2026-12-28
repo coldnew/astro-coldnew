@@ -523,3 +523,21 @@ test('POST daily/append adds a timed message once, escaping MDX', async () => {
       JSON.stringify(bad)
     ).toBe(400);
 });
+
+test('the diary AI tab reads only diary workspaces', async () => {
+  const f = await setup();
+  const notes = await f.call('GET', '/api/cms/daily/chats?workspace=personal');
+  expect([notes.status, JSON.parse(notes.body).error]).toEqual([
+    403,
+    '只有日記工作區可以和 AI 聊日記',
+  ]);
+  const asked = await f.call(
+    'POST',
+    '/api/cms/daily/chats/ask',
+    JSON.stringify({ workspaceId: 'personal', question: '拉麵' })
+  );
+  expect(asked.status).toBe(403);
+  expect(
+    (await f.call('GET', '/api/cms/daily/chats?workspace=nope')).status
+  ).toBe(404);
+});

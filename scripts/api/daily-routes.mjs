@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { dayString, diaryToday } from '../../src/lib/date-mention.ts';
 import { safeMdx } from '../ai/chat-agent.mjs';
+import { createDiaryChats } from '../ai/diary-chat.mjs';
 import {
   ATTACHMENT_EXTENSIONS,
   attachmentKind,
@@ -83,7 +84,57 @@ export function createDailyRoutes({
   sendJson,
   BLOG_DIR,
 }) {
+  const diaryChats = createDiaryChats({
+    pages: BLOG_DIR,
+    written: (workspaceId) => daily.written(workspaceId),
+    generate: (request, signal) => ai.generate(request, signal),
+  });
+  /** 日記's AI reads one diary workspace only. @param {unknown} id */
+  const requireDiary = async (id) => {
+    const workspace = await workspaces.require(id);
+    if (!workspace.features?.includes('diary'))
+      throw new ContentError('只有日記工作區可以和 AI 聊日記', 403);
+    return String(id);
+  };
   return [
+    {
+      // The AI tab's chats, newest first, and whether the private AI is set.
+      method: 'GET',
+      path: '/api/cms/daily/chats',
+      handler: async ({ res, url }) => {
+        const workspaceId = await requireDiary(
+          url.searchParams.get('workspace') ?? ''
+        );
+        const settings = await ai.settings();
+        const id = url.searchParams.get('id');
+        sendJson(res, 200, {
+          ready: Boolean(settings.financeEndpoint && settings.financeModel),
+          chats: await diaryChats.list(workspaceId),
+          chat: id ? await diaryChats.read(workspaceId, id) : undefined,
+        });
+        return;
+      },
+    },
+    {
+      // One question to the diary; a failed answer is saved as an error line.
+      method: 'POST',
+      path: '/api/cms/daily/chats/ask',
+      handler: async ({ req, res }) => {
+        const payload = parseJsonObject(await getRequestBody(req));
+        const workspaceId = await requireDiary(payload.workspaceId);
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        res.on('close', cancel);
+        try {
+          sendJson(res, 200, {
+            chat: await diaryChats.ask(workspaceId, payload, controller.signal),
+          });
+        } finally {
+          res.off('close', cancel);
+        }
+        return;
+      },
+    },
     {
       // A photo or file from an iOS Shortcut, sent as the raw body.
       method: 'POST',

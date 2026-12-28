@@ -400,3 +400,19 @@ test('the greeting picks the newest open follow-up from the last 7 days', async 
     pickFollowUp(days, '2026-12-28', ['2026-12-27', '2026-12-25'])
   ).toBeUndefined();
 });
+
+test('an AI answer shows its source dates as links', async () => {
+  const { answerParts } = await import('./DiaryAi');
+  expect(answerParts('**一蘭** [2026-12-20]，還有 [2026-12-21]')).toEqual([
+    { text: '一蘭 ' },
+    { day: '2026-12-20' },
+    { text: '，還有 ' },
+    { day: '2026-12-21' },
+    { text: '' },
+  ]);
+});
+
+test('an answer read back from its chat file loses the MDX escapes', async () => {
+  const { answerParts } = await import('./DiaryAi');
+  expect(answerParts('a \\<b\\> \\{c\\}')).toEqual([{ text: 'a <b> {c}' }]);
+});

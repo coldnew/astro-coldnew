@@ -414,6 +414,7 @@ export function createDailyNotes({ store, save }) {
     return done;
   }
   return {
+    written,
     summarizeDue,
     summarize,
     saveSummary,

@@ -80,6 +80,7 @@ import {
 import { createConflictActions } from './conflict-actions';
 import { handleContainerKeys } from './container-keys';
 import { DatabaseHost, DatabaseView, RowProperties } from './DatabaseView';
+import { DiaryAi } from './DiaryAi';
 import {
   DIARY_TAG_EVENT,
   DiaryCalendar,
@@ -1669,9 +1670,9 @@ export function CmsApp() {
     'notes' | 'library' | 'chat' | 'tasks' | 'trash' | 'finance' | 'diary'
   >(DIARY_APP ? 'diary' : 'notes');
   // 日記's search replaces its home (回顧) until a day or another tab opens.
-  const [diaryPane, setDiaryPane] = useState<'home' | 'calendar' | 'search'>(
-    'home'
-  );
+  const [diaryPane, setDiaryPane] = useState<
+    'home' | 'calendar' | 'ai' | 'search'
+  >('home');
   const [diarySearchQuery, setDiarySearchQuery] = useState('');
   // 日記 on a wide screen: the week desk, with the day chosen in it.
   const [diaryFocus, setDiaryFocus] = useState(() => diaryToday());
@@ -6341,7 +6342,7 @@ export function CmsApp() {
   };
 
   /** 日記: messages sent offline, waiting to go to the server. */
-  // 回覆 on 記錄's greeting: its question becomes today's chat prompt.
+  // 回覆 on 記錄's greeting: the AI tab opens a chat with its question.
   const [diaryHint, setDiaryHint] = useState<string>();
   const [diaryQueue, setDiaryQueue] = useState<QueuedDiaryMessage[]>(() =>
     DIARY_APP ? readDiaryQueue() : []
@@ -6832,6 +6833,11 @@ export function CmsApp() {
       setDiaryPane('calendar');
       if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
     },
+    onAi: () => {
+      setDiaryHint(undefined);
+      setDiaryPane('ai');
+      if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
+    },
     onSearch: () => {
       setDiarySearchQuery('');
       setDiaryPane('search');
@@ -7021,6 +7027,7 @@ export function CmsApp() {
                 diaryNav.onHome();
             }}
             onSearch={diaryNav.onSearch}
+            onAi={diaryNav.onAi}
           />
         ) : DIARY_APP ? (
           <DiarySidebar
@@ -7709,6 +7716,7 @@ export function CmsApp() {
                   ? {
                       search: '搜尋',
                       calendar: '日曆',
+                      ai: 'AI',
                       home: '記錄',
                     }[diaryPane]
                   : view === 'library'
@@ -8396,7 +8404,20 @@ export function CmsApp() {
           currentWorkspace?.features?.includes('diary') &&
           !activeRef.current &&
           !selectedPath &&
-          (diaryPane === 'search' ? (
+          (diaryPane === 'ai' ? (
+            <DiaryAi
+              key={diaryHint ?? ''}
+              workspaceId={workspaceId}
+              greeting={diaryHint}
+              onOpenDay={(day) => {
+                setDiaryPane('home');
+                void openDaily(day);
+              }}
+              onRecord={(text) =>
+                sendDiaryChat(text, [], { day: diaryToday(), workspaceId })
+              }
+            />
+          ) : diaryPane === 'search' ? (
             <DiarySearch
               key={diarySearchQuery}
               initialQuery={diarySearchQuery}
@@ -8434,7 +8455,10 @@ export function CmsApp() {
                   onOpenDay={(day) => void openDaily(day)}
                   onOpenPage={(id) => void openPageById(id)}
                   onCalendar={toMonth}
-                  onReply={setDiaryHint}
+                  onReply={(question) => {
+                    setDiaryHint(question);
+                    setDiaryPane('ai');
+                  }}
                 />
               )}
               chat={
@@ -8444,12 +8468,11 @@ export function CmsApp() {
                       message.day === diaryToday() &&
                       message.workspaceId === workspaceId
                   )}
-                  hint={diaryHint}
                   onSend={(text, files) =>
                     sendDiaryChat(text, files, {
                       day: diaryToday(),
                       workspaceId,
-                    }).then(() => setDiaryHint(undefined))
+                    })
                   }
                 />
               }
@@ -8474,7 +8497,7 @@ export function CmsApp() {
               onCalendar={() => setDiaryPane('calendar')}
               onReply={(question) => {
                 setDiaryHint(question);
-                void openDaily(diaryToday());
+                setDiaryPane('ai');
               }}
               workspaceId={workspaceId}
               days={diaryDays}
@@ -9228,14 +9251,7 @@ export function CmsApp() {
                     message.day === selectedPost?.frontmatter?.daily &&
                     message.workspaceId === form.workspaceId
                 )}
-                hint={
-                  selectedPost?.frontmatter?.daily === diaryToday()
-                    ? diaryHint
-                    : undefined
-                }
-                onSend={(text, files) =>
-                  sendDiaryChat(text, files).then(() => setDiaryHint(undefined))
-                }
+                onSend={sendDiaryChat}
               />
             )}
             {form.icon && (

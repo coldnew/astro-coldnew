@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Clock,
   ImagePlus,
+  MessageCircle,
   Play,
   Plus,
   Search,
@@ -1757,18 +1758,20 @@ export function DiarySearch({
 }
 
 /** 日記's tab bar: 記錄, today's entry, and search. */
-export type DiaryTab = 'today' | 'home' | 'calendar' | 'search';
+export type DiaryTab = 'today' | 'home' | 'calendar' | 'ai' | 'search';
 
 export function DiaryTabBar({
   onToday,
   onHome,
   onCalendar,
+  onAi,
   onSearch,
   tab,
 }: {
   onToday: () => void;
   onHome: () => void;
   onCalendar: () => void;
+  onAi: () => void;
   onSearch: () => void;
   tab: DiaryTab;
 }) {
@@ -1795,6 +1798,10 @@ export function DiaryTabBar({
       >
         <Plus size={26} aria-hidden="true" />
         <span>今天</span>
+      </button>
+      <button type="button" aria-pressed={tab === 'ai'} onClick={onAi}>
+        <MessageCircle size={22} aria-hidden="true" />
+        <span>AI</span>
       </button>
       <button type="button" aria-pressed={tab === 'search'} onClick={onSearch}>
         <Search size={22} aria-hidden="true" />
@@ -1830,6 +1837,7 @@ export function DiarySidebar({
   onToday,
   onHome,
   onCalendar,
+  onAi,
   onSearch,
   onOpenDay,
 }: {
@@ -1839,6 +1847,7 @@ export function DiarySidebar({
   onToday: () => void;
   onHome: () => void;
   onCalendar: () => void;
+  onAi: () => void;
   onSearch: () => void;
   onOpenDay: (day: string) => void;
 }) {
@@ -1846,6 +1855,7 @@ export function DiarySidebar({
     ['今天', Plus, onToday, tab === 'today' && current === diaryToday()],
     ['記錄', BookOpen, onHome, tab === 'home'],
     ['日曆', CalendarDays, onCalendar, tab === 'calendar'],
+    ['AI', MessageCircle, onAi, tab === 'ai'],
     ['搜尋', Search, onSearch, tab === 'search'],
   ];
   return (
