@@ -4084,3 +4084,17 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] DIARY-BACKFILL01 補寫提示（2026-12-28）：`blankDay(template, day, today)` 對兩天以前的日子在開頭加 `BACKFILL_NOTE`（`> [!WARNING]` 補寫提示），伺服器 `daily.open` 與離線 `openDaily` 都用；昨天不加。`isBlankDay` 把只有提示（或範本）的日子當空白，`open().blank`、`prune` 與 `writtenEntries` 共用。`ChatMarkdown` 把 GitHub 式 `[!NOTE|TIP|IMPORTANT|WARNING|CAUTION]` 引言畫成 `.cms-chat-alert` 框；`diaryCardTitle`／`diaryExcerpt` 略過提示。驗證：daily-notes 新測試（補寫提示、仍算空白、prune 會清）、diary-card 標題測試、agent-browser 390px 看閱讀畫面。
   Release decision: minor（新行為，併入同一版）。
+
+## Apple HIG 重新設計（2026-12-28）
+
+計畫：`docs/hig-redesign-plan.md`（Carryseed 盤點筆記、帳本、日記、設定）。
+
+- [x] HIG01 浮動玻璃分頁列（2026-12-28）：`.cms-tabbar`（三個 app 共用）改成離左右 16pt、離 Home 指示列 8pt（沒有時 12pt）的 62pt 膠囊，`--ios-glass` 材質（模糊 16px、飽和 180%、細邊、陰影），選中分頁 `--ios-fill` 底；減少透明度時不透明。新變數 `--ios-tabbar-bottom`／`--ios-tabbar-space`，主內容、側欄、日記聊天列（含 AI 分頁）、帳本浮動按鈕都改用它讓位。驗證：theme-tokens 測試、agent-browser iPhone 14 淺色與深色（日記、筆記、帳本）、verify-notes-diary、verify-notes-mobile-topbar、verify-notes-iphone-keyboard、verify-notes-finance-app、verify-notes-finance-entry-sheet。Carryseed：App 鎖定逾時，需重新登入後再看。
+  Release decision: minor（介面改版）。
+- [ ] HIG02 大標題（見計畫）。
+- [ ] HIG03 設定改 inset grouped（見計畫）。
+- [ ] HIG04 字級（見計畫）。
+- [ ] HIG05 顏色（見計畫）。
+- [ ] HIG06 Sheet 與動作（見計畫）。
+- [ ] HIG07 桌面版 macOS HIG（另開計畫）。
+

@@ -450,7 +450,7 @@
 .fin-rules > button { margin-top: 8px; }
 
 /* Phone entry: a ＋ button opens a bottom sheet with a keypad (QuickEntrySlot). Layout after Five Cents / Qalta in 21ar/open-ui. */
-.fin-app .fin-fab { position: fixed; right: 16px; bottom: calc(49px + env(safe-area-inset-bottom) + 16px); z-index: 40; display: grid; place-items: center; width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--fin-text); color: var(--fin-bg); box-shadow: 0 4px 14px var(--ios-shadow); touch-action: manipulation; }
+.fin-app .fin-fab { position: fixed; right: 16px; bottom: calc(var(--ios-tabbar-space, calc(49px + env(safe-area-inset-bottom))) + 16px); z-index: 40; display: grid; place-items: center; width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--fin-text); color: var(--fin-bg); box-shadow: 0 4px 14px var(--ios-shadow); touch-action: manipulation; }
 .fin-app .fin-fab:active { transform: scale(.94); }
 .fin-entry-sheet { inset: auto 0 var(--keyboard-bottom, 0px) 0; width: 100%; max-width: none; max-height: min(92dvh, calc(100dvh - var(--keyboard-bottom, 0px) - max(8px, env(safe-area-inset-top)))); box-sizing: border-box; margin: 0; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); overflow-y: auto; border: 0; border-radius: 14px 14px 0 0; background: var(--fin-bg); color: var(--fin-text); animation: ios-sheet-in .25s ease-out; }
 .fin-entry-sheet::backdrop { background: var(--ios-scrim); opacity: calc(1 - var(--sheet-pull, 0)); }
