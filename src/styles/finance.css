@@ -86,7 +86,7 @@
 @container (max-width: 430px) {
  .finance-metrics { grid-template-columns: 1fr; gap: 6px; }
  .finance-metrics > div { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; }
- .finance-metrics strong { font-size: 14px; }
+ .finance-metrics strong { font-size: 15px; }
  .finance-fields { grid-template-columns: 1fr; }
  .finance-view-options { gap: 8px; }
 }
@@ -125,7 +125,7 @@
 .fin-entry-options summary small { margin-left: 8px; color: var(--fin-text); }
 .fin-entry-option-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .fin-entry-option-fields label { display: grid; gap: 4px; min-width: 0; color: var(--fin-text-muted); font-size: 12px; }
-.fin-entry-option-fields input { width: 100%; color: var(--fin-text); font-size: 14px; }
+.fin-entry-option-fields input { width: 100%; color: var(--fin-text); font-size: 15px; }
 .fin-entry-error, .fin-entry-saved { flex: 1 1 100%; margin: 2px 0 0; font-size: 12px; }
 .fin-entry-error { color: var(--fin-negative); }
 .fin-entry-saved { color: var(--fin-positive); }
@@ -139,7 +139,7 @@
 .fin-out { color: var(--fin-negative); }
 .fin-empty { padding: 28px; border: 1px dashed var(--fin-border-strong); border-radius: 8px; color: var(--fin-text-muted); text-align: center; }
 .fin-entry-start { margin-bottom: 16px; }
-.fin-entry-start h2 { margin: 0 0 4px; color: var(--fin-text); font-size: 18px; }
+.fin-entry-start h2 { margin: 0 0 4px; color: var(--fin-text); font-size: 17px; }
 .fin-entry-start p { margin: 0 0 14px; }
 .fin-metrics { display: grid; gap: 12px; margin-bottom: 20px; }
 .fin-metric-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -233,7 +233,7 @@
 .fin-dialog footer span { flex: 1; }
 .fin-dialog-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 .fin-dialog-grid label { display: flex; flex-direction: column; gap: 3px; color: var(--fin-text-muted); font-size: 12px; }
-.fin-dialog-grid label > * { color: var(--fin-text); font-size: 14px; }
+.fin-dialog-grid label > * { color: var(--fin-text); font-size: 15px; }
 .fin-dialog-grid .fin-wide { grid-column: 1 / -1; }
 .fin-splits { min-width: 0; margin: 12px 0 0; padding: 10px; border: 1px solid var(--fin-border); border-radius: 8px; }
 .fin-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) auto; gap: 6px; margin-bottom: 6px; }
@@ -327,7 +327,7 @@
 .fin-calendar-chip.paid::before { content: '✓ '; }
 .fin-calendar-chip.skipped { color: var(--fin-text-muted); text-decoration: line-through; }
 .fin-calendar-more { font-size: 11px; color: var(--fin-text-muted); }
-.fin-calendar-day-list h3 { margin: 12px 0 4px; font-size: 14px; }
+.fin-calendar-day-list h3 { margin: 12px 0 4px; font-size: 15px; }
 .fin-strike { text-decoration: line-through; }
 @media (max-width: 760px) {
   .fin-calendar-grid td, .fin-app .fin-calendar-grid button { height: 52px; min-height: 52px; }
@@ -505,7 +505,7 @@
 .fin-app .fin-answer header button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: inherit; }
 .fin-app .fin-answer > strong { display: block; margin: 4px 0 2px; font-size: 28px; font-variant-numeric: tabular-nums; }
 .fin-app .fin-answer p { margin: 2px 0; font-size: 13px; }
-.fin-app .fin-answer ul { margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid var(--fin-border-strong); list-style: none; font-size: 14px; }
+.fin-app .fin-answer ul { margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid var(--fin-border-strong); list-style: none; font-size: 15px; }
 .fin-app .fin-answer li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; font-variant-numeric: tabular-nums; }
 
 /* FIN-UX03: account list like a phone banking app: named groups, letter icons, gain badges. */
@@ -555,16 +555,16 @@
 .fin-broker-cards { display: flex; gap: 10px; margin: 0; padding: 0 0 4px; overflow-x: auto; list-style: none; scroll-snap-type: x mandatory; }
 .fin-broker-cards li { flex: 0 0 min(42%, 180px); display: grid; gap: 6px; align-content: start; padding: 12px 14px; border: 1px solid var(--fin-border); border-radius: 14px; scroll-snap-align: start; }
 .fin-broker-cards span { color: var(--fin-text-muted); font-size: 13px; }
-.fin-broker-cards strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.fin-broker-cards strong { font-size: 17px; font-variant-numeric: tabular-nums; }
 .fin-broker-cards small { color: var(--fin-text-muted); }
 .fin-broker-cards meter { width: 100%; height: 6px; }
 .fin-broker-updated { margin: 0; font-size: 12px; text-align: center; }
-.fin-broker h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 8px; font-size: 18px; }
-.fin-broker h3 small { color: var(--fin-text-muted); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.fin-broker h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 8px; font-size: 17px; }
+.fin-broker h3 small { color: var(--fin-text-muted); font-size: 15px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .fin-holdings, .fin-broker-trades { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .fin-holdings li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
 .fin-holdings li + li, .fin-broker-trades li + li { border-top: 1px solid var(--fin-divider); }
-.fin-holding-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--fin-surface-muted); font-size: 10.5px; font-weight: 700; letter-spacing: -.02em; }
+.fin-holding-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--fin-surface-muted); font-size: 11px; font-weight: 700; letter-spacing: -.02em; }
 .fin-holding-name { display: grid; flex: 1; min-width: 0; }
 .fin-holding-name small { overflow: hidden; color: var(--fin-text-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .fin-holding-spark { flex: none; width: 60px; height: 28px; }
@@ -677,7 +677,7 @@
   .fin-overview .fin-metric-group > :first-child, .fin-investments .fin-metric-group > :first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--fin-border); }
   .fin-reports .fin-metric-group > :last-child { grid-column: 1 / -1; border-top: 1px solid var(--fin-border); }
   .fin-overview .fin-metric-group > :nth-child(3), .fin-investments .fin-metric-group > :nth-child(3), .fin-reports .fin-metric-group > :nth-child(2) { border-left: 1px solid var(--fin-border); }
-  .fin-overview .fin-metric-group > :not(:first-child) strong, .fin-investments .fin-metric-group > :not(:first-child) strong, .fin-reports .fin-metric-group > :not(:last-child) strong { font-size: 18px; }
+  .fin-overview .fin-metric-group > :not(:first-child) strong, .fin-investments .fin-metric-group > :not(:first-child) strong, .fin-reports .fin-metric-group > :not(:last-child) strong { font-size: 17px; }
 }
 
 /* Phones: each holding is a two-line card (symbol and market value; account,

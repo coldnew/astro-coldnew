@@ -4095,7 +4095,8 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   Release decision: minor（介面改版）。
 - [x] HIG03 設定改 inset grouped（2026-12-28）：iPhone 上 `ServerSettings` 先顯示 34pt「設定」與分組清單（群組標題在卡片上方、44pt 列、右側 ›、右上完成），點列推入該頁（`data-pushed`），頁首「‹ 設定」返回、中央 17pt 標題、右側完成；從其他地方直接開某一頁（例如 AI 狀態的「設定」）時直接進入該頁。桌面與 iPad 不變（新按鈕在 cms-tools.css 隱藏）。驗證：agent-browser iPhone 14 淺色與深色（清單、AI 頁）、test:fast、verify-notes-ai-status、verify-notes-about、verify-notes-preferences、verify-workspace-backup、verify-notes-mobile-topbar。
   Release decision: minor（介面改版）。
-- [ ] HIG04 字級（見計畫）。
+- [x] HIG04 字級（2026-12-28）：finance.css 與 diary.css 的字級對到 HIG 文字樣式：10.5px→11、14px→15、18px→17；diary 的 rem 全部換成 px 的對應級數（0.6875→11、0.75→12、0.8125／0.85→13、0.875／0.9375→15、1→16、1.05／1.0625／1.1／1.125→17、1.25→20、1.375／1.4→22、1.75→28）；24、30、44 與 1.5rem 是大數字顯示，保留。沒有做 Dynamic Type。驗證：agent-browser iPhone 14（日記記錄、日曆、搜尋）、verify-notes-diary、verify-notes-finance-app、verify-notes-finance-entry-sheet、verify-notes-finance-invest。
+  Release decision: minor（介面改版）。
 - [ ] HIG05 顏色（見計畫）。
 - [ ] HIG06 Sheet 與動作（見計畫）。
 - [ ] HIG07 桌面版 macOS HIG（另開計畫）。
