@@ -5,7 +5,9 @@ test('the model reads words only, and the fingerprint ignores photos and the 補
   const day =
     '> [!WARNING]\n> 這是事後回顧補寫的日記。\n\n21:05 吃了拉麵\n\n![湯頭](./a.jpg)\n\n![](./b.jpg)\n';
   expect(diaryWords(day)).toBe('21:05 吃了拉麵\n\n（照片：湯頭）');
-  expect(diaryWordsHash(day)).toBe(diaryWordsHash('21:05 吃了拉麵\n\n![湯頭](./c.jpg)'));
+  expect(diaryWordsHash(day)).toBe(
+    diaryWordsHash('21:05 吃了拉麵\n\n![湯頭](./c.jpg)')
+  );
   expect(diaryWordsHash(day)).not.toBe(diaryWordsHash('21:05 吃了拉麵。'));
 });
 
