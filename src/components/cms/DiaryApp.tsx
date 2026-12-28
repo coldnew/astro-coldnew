@@ -1136,6 +1136,7 @@ export function DiaryHome({
   reviews = [],
   onOpenYear,
   storiesOnly = false,
+  cardsOnly = false,
   onCalendar,
 }: {
   workspaceId: string;
@@ -1148,6 +1149,8 @@ export function DiaryHome({
   onOpenYear?: (year: number) => void;
   /** Wide screens: just the 限動 circles; the desk shows the rest. */
   storiesOnly?: boolean;
+  /** The desk's 記錄 tab: the cards, with the circles already above. */
+  cardsOnly?: boolean;
   /** 補寫錯過的日子 goes to the calendar. */
   onCalendar?: () => void;
 }) {
@@ -1250,29 +1253,33 @@ export function DiaryHome({
     });
   return (
     <div className="diary-home">
-      <DiaryRings
-        rings={rings}
-        seen={seen}
-        onPlay={(from) => play('限動', rings.slice(from))}
-        review={
-          review && featured && reviewStory.length
-            ? {
-                key: `review:${featured.year}:${review.updatedAt ?? ''}`,
-                label: `${featured.year} 回顧`,
-                entry: review,
-                onPlay: () =>
-                  setStory({
-                    label: `${featured.year} 年度回顧`,
-                    entries: [],
-                    keys: [`review:${featured.year}:${review.updatedAt ?? ''}`],
-                    given: reviewStory,
-                    pageId: featured.id,
-                  }),
-              }
-            : undefined
-        }
-      />
-      {onOpenYear && (
+      {!cardsOnly && (
+        <DiaryRings
+          rings={rings}
+          seen={seen}
+          onPlay={(from) => play('限動', rings.slice(from))}
+          review={
+            review && featured && reviewStory.length
+              ? {
+                  key: `review:${featured.year}:${review.updatedAt ?? ''}`,
+                  label: `${featured.year} 回顧`,
+                  entry: review,
+                  onPlay: () =>
+                    setStory({
+                      label: `${featured.year} 年度回顧`,
+                      entries: [],
+                      keys: [
+                        `review:${featured.year}:${review.updatedAt ?? ''}`,
+                      ],
+                      given: reviewStory,
+                      pageId: featured.id,
+                    }),
+                }
+              : undefined
+          }
+        />
+      )}
+      {onOpenYear && !cardsOnly && (
         <nav className="diary-year-reviews" aria-label="年度回顧">
           {yearReviewYears(
             reviews.map((item) => item.year),

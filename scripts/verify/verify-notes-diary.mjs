@@ -417,7 +417,14 @@ try {
     desk.on('pageerror', (e) => errors.push(e.message));
     const countBefore = await pageCount();
     await desk.goto(`${origin}/diary?workspace=${ws}`);
-    await desk.getByRole('tab', { name: '週', selected: true }).waitFor();
+    // It opens on 記錄 (the day cards), with today's message bar on the right.
+    await desk.getByRole('tab', { name: '記錄', selected: true }).waitFor();
+    await desk.locator('.diary-desk .diary-card').first().waitFor();
+    await desk
+      .getByRole('complementary', { name: '這一週' })
+      .getByRole('form', { name: '寫今天' })
+      .waitFor();
+    await desk.getByRole('tab', { name: '週' }).click();
     assert(!desk.url().includes('path='), 'the desk opens on no entry');
     await desk.getByRole('button', { name: `${year - 1}-${monthDay}` }).click();
     const side = desk.getByRole('complementary', { name: '這一週' });
@@ -444,7 +451,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, 加照片 (photos from other days go to that day), earlier years, the chat bar (online and queued offline), filling a missing year, 日曆 opens a past date, empty past days cleaned up, 回顧 (story circles, 週/月/年 photo cards), # offers tags, written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px, and the week desk with 歷年 at 1280px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片 (photos from other days go to that day), earlier years, the chat bar (online and queued offline), filling a missing year, 日曆 opens a past date, empty past days cleaned up, 回顧 (story circles, 週/月/年 photo cards), # offers tags, written days open as a clean reading view until 編輯, 那年今日 with photos (full screen on tap) and as a story and search by year at 390px, and the desk (記錄 with today's message bar, 週, 歷年) at 1280px passed.`
     );
   }
 } catch (error) {

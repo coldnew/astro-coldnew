@@ -201,7 +201,7 @@ export function DiaryMiniCalendar({
   );
 }
 
-type DeskMode = 'week' | 'month' | 'years';
+type DeskMode = 'log' | 'week' | 'month' | 'years';
 
 /**
  * 日記 on a wide screen: the chosen week in every year (one row per year)
@@ -215,10 +215,19 @@ export function DiaryDesk({
   onFocus,
   onOpenDay,
   stories,
+  log,
+  chat,
+  refreshKey,
 }: {
   workspaceId: string;
   /** Written days; a change re-reads the entries. */
   days: string[];
+  /** 記錄: the day cards; `toMonth` is where 補寫錯過的日子 goes. */
+  log?: (toMonth: () => void) => ReactNode;
+  /** Today's message bar, in the right column when today is chosen. */
+  chat?: ReactNode;
+  /** Bumped after a chat message, to re-read today. */
+  refreshKey?: unknown;
   focus: string;
   onFocus: (day: string) => void;
   onOpenDay: (day: string) => void;
@@ -226,9 +235,9 @@ export function DiaryDesk({
   stories: ReactNode;
 }) {
   const today = dayString(new Date());
-  const [mode, setMode] = useState<DeskMode>('week');
+  const [mode, setMode] = useState<DeskMode>(log ? 'log' : 'week');
   const [entries, setEntries] = useState<DiaryEntry[]>([]);
-  const refresh = days.join();
+  const refresh = `${days.join()}:${String(refreshKey)}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: refresh re-reads after a save.
   useEffect(() => {
     let live = true;
@@ -268,6 +277,7 @@ export function DiaryDesk({
         <div className="diary-desk-modes" role="tablist" aria-label="檢視">
           {(
             [
+              ...(log ? ([['log', '記錄']] as const) : []),
               ['week', '週'],
               ['month', '月'],
               ['years', '歷年'],
@@ -284,7 +294,9 @@ export function DiaryDesk({
             </button>
           ))}
         </div>
-        {mode === 'month' ? (
+        {mode === 'log' && log ? (
+          log(() => setMode('month'))
+        ) : mode === 'month' ? (
           <DiaryCalendar workspaceId={workspaceId} onOpenDay={onOpenDay} />
         ) : mode === 'years' ? (
           <DiaryYearGrid
@@ -379,6 +391,7 @@ export function DiaryDesk({
         byDay={byDay}
         onFocus={onFocus}
         onOpenDay={onOpenDay}
+        chat={focus === today ? chat : undefined}
       />
     </section>
   );
@@ -448,6 +461,7 @@ function DeskTimeline({
   byDay,
   onFocus,
   onOpenDay,
+  chat,
 }: {
   week: string[];
   focus: string;
@@ -455,6 +469,7 @@ function DeskTimeline({
   byDay: Map<string, DiaryEntry>;
   onFocus: (day: string) => void;
   onOpenDay: (day: string) => void;
+  chat?: ReactNode;
 }) {
   // The column follows the chosen square's year.
   const year = Number(focus.slice(0, 4));
@@ -495,7 +510,7 @@ function DeskTimeline({
                 </span>
                 {cover && <img src={cover} alt="" loading="lazy" />}
               </button>
-              {on && day <= today && (
+              {on && day <= today && !(chat && day === today && !entry) && (
                 <button
                   type="button"
                   className="diary-desk-open"
@@ -512,6 +527,7 @@ function DeskTimeline({
           );
         })}
       </ol>
+      {chat}
     </aside>
   );
 }

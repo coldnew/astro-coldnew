@@ -6339,6 +6339,7 @@ export function CmsApp() {
   const [diaryQueue, setDiaryQueue] = useState<QueuedDiaryMessage[]>(() =>
     DIARY_APP ? readDiaryQueue() : []
   );
+  const [diaryTick, setDiaryTick] = useState(0);
   const sendDiaryMessage = async (
     message: QueuedDiaryMessage,
     urls: string[] = []
@@ -6351,6 +6352,8 @@ export function CmsApp() {
         body: JSON.stringify({ ...message, urls }),
       }
     );
+    // The desk and 記錄 re-read the days that changed.
+    setDiaryTick((tick) => tick + 1);
     if (post.path === currentRef.current.selectedPath)
       await syncRemotePage(post);
   };
@@ -6369,11 +6372,18 @@ export function CmsApp() {
     return () => window.removeEventListener('online', flush);
   }, []);
   /** 日記 chat: a message and photos to the end of today, without the editor. */
-  const sendDiaryChat = async (text: string, files: File[]) => {
-    const day = selectedPost?.frontmatter?.daily;
+  const sendDiaryChat = async (
+    text: string,
+    files: File[],
+    target: { day: unknown; workspaceId: string } = {
+      day: selectedPost?.frontmatter?.daily,
+      workspaceId: form.workspaceId,
+    }
+  ) => {
+    const { day } = target;
     if (typeof day !== 'string') return;
     const message = {
-      workspaceId: form.workspaceId,
+      workspaceId: target.workspaceId,
       day,
       time: chatTime(new Date()),
       text,
@@ -8418,6 +8428,34 @@ export function CmsApp() {
             <DiaryDesk
               workspaceId={workspaceId}
               days={diaryDays}
+              refreshKey={diaryTick}
+              log={(toMonth) => (
+                <DiaryHome
+                  key={diaryTick}
+                  cardsOnly
+                  workspaceId={workspaceId}
+                  days={diaryDays}
+                  highlights={currentWorkspace?.diaryHighlights ?? []}
+                  onOpenDay={(day) => void openDaily(day)}
+                  onOpenPage={(id) => void openPageById(id)}
+                  onCalendar={toMonth}
+                />
+              )}
+              chat={
+                <DiaryChatBar
+                  pending={diaryQueue.filter(
+                    (message) =>
+                      message.day === dayString(new Date()) &&
+                      message.workspaceId === workspaceId
+                  )}
+                  onSend={(text, files) =>
+                    sendDiaryChat(text, files, {
+                      day: dayString(new Date()),
+                      workspaceId,
+                    })
+                  }
+                />
+              }
               focus={diaryFocus}
               onFocus={setDiaryFocus}
               onOpenDay={(day) => void openDaily(day)}

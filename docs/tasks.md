@@ -4059,7 +4059,8 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [ ] DIARY-CHAT03 換日時間：設定「日記一天結束於」（預設 04:00），`diaryToday(now, cutoff)` 取代日記裡的 `dayString(new Date())`（首頁、＋今天、輸入列、自動時間）；筆記的每日筆記不受影響。驗證：單元測試（03:59 算前一天、04:00 算當天）。
 - [x] DIARY-LOG01 記錄（2026-12-28）：分頁、側欄與標題列的「回顧」改名「記錄」。「日」改用 `DiaryDayCard`：大日期＋月份星期、標題（`diaryCardTitle`：第一行文字，略過模板標題與 `HH:MM`，40 字截斷）、內文（去掉模板標題）、照片拼貼（`diaryCollage` 最多 4 張加 +N，CSS 排 1 張滿版／2 張並排／3–4 張一大多小）、「打開這一天」。最近三天展開，其他收合成兩行加封面照，點一下切換。`DiaryWeekStrip`：月份、「已記 N 篇」、一週七格（封面或小點，未來的日子空白），箭頭或左右滑換週（不能超過本週），點日期展開並捲到那張卡。今天沒寫時「今天還沒有故事」＋「聊聊」（打開今天）＋「補寫錯過的日子」（日曆）。週／月／年卡片照舊。先不做：捲動列表時週列跟著換週、過去一天打開時用卡片的完整版（等 DIARY-AI01 有標題與金句時一起做，現在的閱讀畫面已是完整內文）、金句（等 AI01）。驗證：diary-card 單元測試（標題退回、拼貼張數）、verify-notes-diary（記錄、週列、卡片）、agent-browser 390px、Carryseed。
   Release decision: minor（新功能）。
-- [ ] DIARY-DESK02 電腦版 desk：中間分頁「記錄｜週｜月｜歷年」預設記錄；右欄選到今天時是聊天輸入，別天是卡片與「打開這一天」。驗證：verify-notes-diary 桌面寬度。
+- [x] DIARY-DESK02 電腦版 desk（2026-12-28）：中間分頁「記錄｜週｜月｜歷年」，預設「記錄」（`DiaryHome cardsOnly`：卡片、週照片列、日週月年，限動圈已在上方所以不重複）；「補寫錯過的日子」切到「月」。右欄仍是這一週的列表，選到今天時下方是 `DiaryChatBar`（`sendDiaryChat` 多了 `{day, workspaceId}` 目標，不必打開頁面），今天沒寫時不再顯示「寫今天」按鈕，寫過的照舊有「打開這一天」。送出後 `diaryTick` 讓右欄與記錄卡片重讀。別天的右欄先不改成卡片（列表已有摘要與「打開這一天」，記錄分頁就是卡片）。另在 diary-chat-plan 原則 4 寫明：離線或模型失敗時 AI 只暫時不能用，日記其他功能照常，每個 AI 任務驗收都要測這點。驗證：verify-notes-diary（桌面開在記錄、右欄有輸入列、切到週）、agent-browser 1280px 送出一則。
+  Release decision: minor（新功能）。
 - [ ] DIARY-AI01 整理今天：設定頁「理財 AI」改稱「私人 AI（理財與日記）」，沿用 `financeEndpoint`／`financeModel`（只接受本機或內網）。`POST /api/cms/daily/summarize` 沿用 `generatePageSummary` 流程產生 3–6 句短日記與一個 `followUp`，另外產生 12 字內標題與一句原文照抄的金句（伺服器檢查確實在原文裡），預覽後保存到 frontmatter `summary`／`summaryTitle`／`summaryQuote`／`summaryRevision`／`followUp`，原文不動。閱讀畫面標題下顯示整理卡片，有新內容時標「重新整理」。驗證：單元測試（雲端端點拒絕、revision 不符 409、原文不變），瀏覽器用假模型端點。
 - [ ] DIARY-AI02 每晚自動整理：設定關閉／時間（預設 22:30），伺服器排程每 10 分鐘檢查，今天有內容且沒有或過期的 `summary` 就產生並保存；失敗寫錯誤紀錄。驗證：單元測試（到期判斷、已整理不重做）。
 - [ ] DIARY-AI03 回顧與限動使用 `summary`：回顧卡片、限動文字優先用整理後的短日記，沒有時照舊。驗證：diary-app 單元測試。
