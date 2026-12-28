@@ -38,7 +38,6 @@ export type { FinanceTab } from './finance-tabs';
 
 export function FinanceApp({
   workspaceId,
-  workspaceName,
   tab,
   onTab,
   onOpenPage,
@@ -49,7 +48,6 @@ export function FinanceApp({
   openAccount,
 }: {
   workspaceId: string;
-  workspaceName: string;
   tab: FinanceTab;
   onTab: (tab: FinanceTab) => void;
   onOpenPage: (path: string) => void;
@@ -251,8 +249,8 @@ export function FinanceApp({
     >
       <LargeTitle title={TABS.find(([key]) => key === tab)?.[1] ?? '理財'} />
       <header className="fin-app-header">
-        <h1>理財</h1>
-        <span className="fin-muted">{workspaceName}</span>
+        {/* The sidebar already names the workspace; the title names the tab (HIG07b). */}
+        <h1>{TABS.find(([key]) => key === tab)?.[1] ?? '理財'}</h1>
       </header>
       <div
         ref={tabsRef}

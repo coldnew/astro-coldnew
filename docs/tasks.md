@@ -4108,3 +4108,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   Release decision: patch（修正）。
 - [x] HIG07a 桌面帳本顏色（2026-12-28）：`--fin-accent`／`--fin-positive`／`--fin-negative` 在所有尺寸對應 `--ios-tint`／`--ios-positive`／`--ios-negative`，`.fin-primary` 改藍底；覆寫寫在 cms-ios.css（公開 blog 圖表載入 finance.css 但沒有 `--ios-*`）。驗證：理財示範 1440×900 淺色與深色、test:fast、verify-notes-finance-app、verify-notes-finance-entry-sheet、verify-notes-finance-invest。
   Release decision: minor（介面改版）。
+- [x] HIG07b 桌面帳本標題（2026-12-28）：`fin-app-header` 的 h1 由「理財＋工作區名稱」改成目前分頁名稱，移除不再使用的 `workspaceName` prop（FinanceApp、CmsApp）。驗證：理財示範 1440×900、tsc、test:fast、verify-notes-finance-app、verify-notes-finance-bills、verify-notes-mobile-topbar。
+  Release decision: patch（介面調整）。

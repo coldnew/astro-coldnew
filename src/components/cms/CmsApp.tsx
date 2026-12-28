@@ -8532,7 +8532,6 @@ export function CmsApp() {
             <Suspense fallback={null}>
               <FinanceApp
                 workspaceId={workspaceId}
-                workspaceName={currentWorkspace?.name ?? workspaceId}
                 standalone={FINANCE_APP}
                 tab={financeTab}
                 focusEntry={financeEntry}
