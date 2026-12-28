@@ -4093,7 +4093,8 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   Release decision: minor（介面改版）。
 - [x] HIG02 大標題（2026-12-28）：`LargeTitle.tsx`（IntersectionObserver）放在筆記首頁、頁面庫、待辦、垃圾桶、日記四個分頁與帳本各分頁；34pt 標題，捲到導覽列下時導覽列才有材質並在中央顯示 17pt 標題；工作區選單改藍色返回樣式。只在 iPhone 寬度顯示，螢幕閱讀器仍讀導覽列標題。驗證：agent-browser iPhone 14（日記記錄捲動前後、筆記首頁）、test:fast 1837、verify-notes-diary、verify-notes-mobile-topbar、verify-notes-finance-app、verify-notes-iphone-keyboard。
   Release decision: minor（介面改版）。
-- [ ] HIG03 設定改 inset grouped（見計畫）。
+- [x] HIG03 設定改 inset grouped（2026-12-28）：iPhone 上 `ServerSettings` 先顯示 34pt「設定」與分組清單（群組標題在卡片上方、44pt 列、右側 ›、右上完成），點列推入該頁（`data-pushed`），頁首「‹ 設定」返回、中央 17pt 標題、右側完成；從其他地方直接開某一頁（例如 AI 狀態的「設定」）時直接進入該頁。桌面與 iPad 不變（新按鈕在 cms-tools.css 隱藏）。驗證：agent-browser iPhone 14 淺色與深色（清單、AI 頁）、test:fast、verify-notes-ai-status、verify-notes-about、verify-notes-preferences、verify-workspace-backup、verify-notes-mobile-topbar。
+  Release decision: minor（介面改版）。
 - [ ] HIG04 字級（見計畫）。
 - [ ] HIG05 顏色（見計畫）。
 - [ ] HIG06 Sheet 與動作（見計畫）。

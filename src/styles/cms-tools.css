@@ -1,6 +1,8 @@
 /* Server-wide settings and explicitly accepted AI drafts. */
 .notes-settings-dialog { width: min(920px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--cms-c-e4e3df); border-radius: 12px; color: var(--cms-text); background: var(--cms-bg); box-shadow: 0 24px 80px var(--cms-c-00000033); }
 .notes-settings-dialog::backdrop { background: var(--cms-c-19191966); }
+/* Phone-only list navigation (cms-ios.css). */
+.notes-settings-back, .notes-settings-list-done { display: none; }
 .notes-settings-layout { display: grid; grid-template-columns: 190px minmax(0,1fr); }
 .notes-settings-layout nav { background: var(--cms-sidebar); padding: 28px 18px; display: flex; flex-direction: column; gap: 22px; }
 .notes-settings-layout nav span { background: var(--cms-c-ebebe8); border-radius: 5px; padding: 7px 10px; font-size: 14px; }

@@ -216,6 +216,8 @@ export function ServerSettings({
   const [page, setPage] = useState<SettingsPage>(
     initialPage ?? (personal ? 'preferences' : 'ai')
   );
+  // iPhone (HIG): the groups are a list; a row opens its page, ‹ 設定 goes back.
+  const [pushed, setPushed] = useState(Boolean(initialPage));
   const [settings, setSettings] = useState<Settings>();
   const savedEndpoint = useRef('');
   const [key, setKey] = useState('');
@@ -311,8 +313,19 @@ export function ServerSettings({
           onClose();
       }}
     >
-      <div className="notes-settings-layout">
+      <div className="notes-settings-layout" data-pushed={pushed || undefined}>
         <nav aria-label="設定分類" className="notes-settings-groups">
+          <button
+            type="button"
+            className="notes-settings-list-done"
+            disabled={busy}
+            onClick={() => {
+              if (!changed || window.confirm('放棄尚未儲存的 AI 設定？'))
+                onClose();
+            }}
+          >
+            完成
+          </button>
           <strong>設定</strong>
           {(
             [
@@ -346,7 +359,10 @@ export function ServerSettings({
                     type="button"
                     className="notes-settings-tab"
                     aria-current={page === id ? 'page' : undefined}
-                    onClick={() => setPage(id)}
+                    onClick={() => {
+                      setPage(id);
+                      setPushed(true);
+                    }}
                   >
                     {PAGE_TITLES[id]}
                   </button>
@@ -379,6 +395,13 @@ export function ServerSettings({
         </nav>
         <section className="notes-settings-content">
           <header>
+            <button
+              type="button"
+              className="notes-settings-back"
+              onClick={() => setPushed(false)}
+            >
+              ‹ 設定
+            </button>
             <h1 id="server-settings-title">{PAGE_TITLES[page]}</h1>
             <button
               type="button"
