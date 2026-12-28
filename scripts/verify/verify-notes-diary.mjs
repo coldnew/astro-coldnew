@@ -212,15 +212,13 @@ try {
     // Its own home: the bar names the tab, with no "‹ 日記" back to itself.
     assert.match(await page.locator('.cms-topbar > span').innerText(), /記錄/);
     assert(!(await page.locator('.cms-workspace-home-link').isVisible()));
-    // The 3 年前 circle plays that day as a story: the words, then the photo
-    // (not MDX text); tapping the right side moves on.
+    // The 3 年前 circle plays that day's photo, not its words or MDX text;
+    // the words are read in the day (開啟這一天).
     await rings.getByRole('button', { name: '3 年前' }).click();
     const story = page.getByRole('dialog', { name: '限動' });
-    await story.getByText('三年前的今天。').waitFor();
-    await story
-      .locator('.diary-story-stage')
-      .click({ position: { x: 300, y: 300 } });
     await story.getByRole('img', { name: /的照片$/ }).waitFor();
+    assert.equal(await story.getByText('三年前的今天。').count(), 0);
+    await story.getByRole('button', { name: '開啟這一天' }).waitFor();
     assert.equal(await page.getByText('<NoteImage').count(), 0);
     // Played circles turn grey.
     await story.getByRole('button', { name: '關閉' }).click();
@@ -246,7 +244,7 @@ try {
       .waitFor();
     await page.getByRole('radio', { name: '週' }).click();
     // A week card opens its entries to read (no story); 播放限動 plays it,
-    // 開啟這天 opens the day for reading, and 編輯 makes it editable.
+    // 開啟這一天 opens the day for reading, and 編輯 makes it editable.
     const lastWeek = page.locator('.diary-week').last();
     await lastWeek.locator('> button').click();
     await lastWeek
@@ -255,7 +253,7 @@ try {
       .waitFor();
     assert.equal(await page.getByRole('dialog').count(), 0, 'no story on tap');
     await lastWeek.getByRole('button', { name: '播放限動' }).click();
-    await page.getByRole('button', { name: '開啟這天' }).click();
+    await page.getByRole('button', { name: '開啟這一天' }).click();
     const edit = page.getByRole('button', { name: '編輯', exact: true });
     await edit.waitFor();
     // Read as a clean entry: the editor and its tools are out of sight.
@@ -312,7 +310,7 @@ try {
     const recap = page.getByRole('dialog', { name: `${year} 年回顧` });
     await recap.getByText(/寫了 \d+ 天/).waitFor();
     assert(
-      !(await recap.getByRole('button', { name: '開啟這天' }).isVisible()),
+      !(await recap.getByRole('button', { name: '開啟這一天' }).isVisible()),
       'the recap summary has no day to open'
     );
     await recap.getByRole('button', { name: '關閉' }).click();

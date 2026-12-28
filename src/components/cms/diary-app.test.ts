@@ -191,7 +191,7 @@ test('a day’s representative photo is the chosen one, else its first picture',
   expect(diaryCover({ ...day, markdown: '沒有照片' })).toBeUndefined();
 });
 
-test('a story plays each photo, then each passage, day by day', async () => {
+test('a story plays only photos and videos, day by day', async () => {
   const { storySlides, slideDuration } = await import('./DiaryStory');
   const slides = storySlides([
     {
@@ -202,13 +202,9 @@ test('a story plays each photo, then each passage, day by day', async () => {
     { ...entry('2025-12-25'), markdown: '只有字' },
   ]);
   expect(slides.map((s) => [s.day.slice(0, 4), s.kind])).toEqual([
-    ['2024', 'text'],
     ['2024', 'photo'],
     ['2024', 'video'],
-    ['2024', 'text'],
-    ['2025', 'text'],
   ]);
-  expect(slides[3]).toMatchObject({ text: '晚上 連結' });
   expect(slideDuration({ day: 'x', kind: 'photo', src: 'a' })).toBe(5000);
   expect(slideDuration({ day: 'x', kind: 'text', text: '短' })).toBe(4000);
 });
@@ -238,7 +234,7 @@ test('a highlight plays the days carrying its #tag, oldest first', () => {
   expect(list.map((entry) => entry.day)).toEqual(['2025-01-01', '2026-03-02']);
 });
 
-test('a recap opens with a summary, then one slide per day', () => {
+test('a recap opens with a summary, then one slide per day with a photo', () => {
   const entry = (day: string, markdown: string) =>
     ({ day, markdown, path: `d/${day}.mdx` }) as Parameters<
       typeof recapSlides
@@ -257,7 +253,7 @@ test('a recap opens with a summary, then one slide per day', () => {
     kind: 'text',
     text: '2026 年 12 月\n寫了 2 天 · 1 張照片\n最常寫 #跑步 #讀書',
   });
-  expect(slides.slice(1).map((slide) => slide.kind)).toEqual(['photo', 'text']);
+  expect(slides.slice(1).map((slide) => slide.kind)).toEqual(['photo']);
 });
 
 test('回顧 groups written days by month or year, newest first', () => {
@@ -339,7 +335,7 @@ test('年度回顧 buttons: years with one, this year, and last year in January'
   expect(yearReviewYears([], '2027-01-03')).toEqual([2027, 2026]);
 });
 
-test('a 年度回顧 story plays its videos and photos first, then its words', () => {
+test('a 年度回顧 story plays its photos and videos, not its words', () => {
   const slides = reviewSlides({
     day: '',
     id: 'r',
@@ -347,12 +343,7 @@ test('a 年度回顧 story plays its videos and photos first, then its words', (
     markdown:
       '今年很忙。\n\n<NoteImage src="2026-年度回顧/a.jpg" alt="" />\n\n最後一段。\n\n<NoteImage src="2026-年度回顧/reel.mp4" alt="" />',
   });
-  expect(slides.map((slide) => slide.kind)).toEqual([
-    'photo',
-    'video',
-    'text',
-    'text',
-  ]);
+  expect(slides.map((slide) => slide.kind)).toEqual(['photo', 'video']);
   expect(slides.every((slide) => slide.day === '')).toBe(true);
 });
 
@@ -367,7 +358,7 @@ test('coming back after 30 minutes starts a timed line', () => {
   expect(needsDiaryTime('', '2026-12-26T08:00:00+08:00', now)).toBe(false);
 });
 
-test('a summarized day plays its photos, then one card with its title and summary', async () => {
+test('a summarized day plays its photos only; the summary is read in the day', async () => {
   const { storySlides } = await import('./DiaryStory');
   const slides = storySlides([
     {
@@ -377,8 +368,7 @@ test('a summarized day plays its photos, then one card with its title and summar
       summaryTitle: '拉麵',
     },
   ]);
-  expect(slides.map((s) => s.kind)).toEqual(['photo', 'text']);
-  expect(slides[1]).toMatchObject({ text: '拉麵\n吃了拉麵。' });
+  expect(slides.map((s) => s.kind)).toEqual(['photo']);
 });
 
 test('the greeting picks the newest open follow-up from the last 7 days', async () => {

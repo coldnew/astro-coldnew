@@ -21,7 +21,12 @@ import { dayString, diaryToday, isValidDay } from '../../lib/date-mention';
 import { diaryTags, linkDiaryTags } from '../../lib/diary-tags';
 import { isVideoSrc } from '../../lib/image-files';
 import { ChatMarkdown } from './ChatMarkdown';
-import { DiaryStory, reviewSlides, type StorySlide } from './DiaryStory';
+import {
+  DiaryStory,
+  reviewSlides,
+  type StorySlide,
+  storySlides,
+} from './DiaryStory';
 import { noteImageUrl } from './page-context';
 import { fetchJson } from './request-utils';
 import '../../styles/diary.css';
@@ -1002,9 +1007,11 @@ function DiaryPeriodCard({
       </button>
       {open && (
         <div className="diary-week-open">
-          <button type="button" className="diary-week-play" onClick={onPlay}>
-            <Play size={15} aria-hidden="true" /> 播放限動
-          </button>
+          {photos.length > 0 && (
+            <button type="button" className="diary-week-play" onClick={onPlay}>
+              <Play size={15} aria-hidden="true" /> 播放限動
+            </button>
+          )}
           {period.entries.map((entry) => (
             <article key={entry.path} className="diary-week-entry">
               <button
@@ -1347,6 +1354,7 @@ export function DiaryHome({
     if (index >= shown) setShown(index + 1);
     else restored.current = true;
   }, [returnTo, entries, shown, periods]);
+  // A circle needs a photo or video to play; the words are read in the day.
   const rings: Ring[] = [
     ...periodRings(entries ?? [], today),
     ...past.map((entry) => ({
@@ -1366,7 +1374,7 @@ export function DiaryHome({
           ]
         : [];
     }),
-  ];
+  ].filter((ring) => storySlides(ring.entries).length > 0);
   const play = (label: string, list: Ring[]) =>
     setStory({
       label,

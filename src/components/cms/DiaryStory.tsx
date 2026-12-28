@@ -13,17 +13,13 @@ export type StorySlide =
   | { day: string; kind: 'photo' | 'video'; src: string }
   | { day: string; kind: 'text'; text: string };
 
-/** Plain words for a text card: links keep their label, marks are dropped. */
-const plain = (text: string) =>
-  text
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\*\*|__|`/g, '')
-    .replace(/^#{1,6}\s+/gm, '');
-
-/** Entries as story slides, in the order given: every photo, then each passage. */
+/**
+ * Entries as story slides, in the order given: only photos and videos. The
+ * words are read in the day itself (開啟這一天), not on a story card.
+ */
 export function storySlides(entries: DiaryEntry[]): StorySlide[] {
-  return entries.flatMap((entry) => {
-    const slides = diarySegments(entry.markdown, entry.path).flatMap(
+  return entries.flatMap((entry) =>
+    diarySegments(entry.markdown, entry.path).flatMap(
       (segment): StorySlide[] =>
         segment.kind === 'photos'
           ? segment.urls.map((src) => ({
@@ -31,34 +27,19 @@ export function storySlides(entries: DiaryEntry[]): StorySlide[] {
               kind: isVideoSrc(src) ? 'video' : 'photo',
               src,
             }))
-          : entry.summary
-            ? []
-            : [{ day: entry.day, kind: 'text', text: plain(segment.text) }]
-    );
-    // A summarized day tells its story in one card, after its photos.
-    return entry.summary
-      ? [
-          ...slides,
-          {
-            day: entry.day,
-            kind: 'text',
-            text: [entry.summaryTitle, entry.summary]
-              .filter(Boolean)
-              .join('\n'),
-          },
-        ]
-      : slides;
-  });
+          : []
+    )
+  );
 }
 
 /**
  * A month's or year's recap: a summary card (days, photos, top #tags), then
- * one slide per day, its chosen photo or else its first passage.
+ * one slide per day with a photo, its chosen one or else its first.
  */
 export function recapSlides(given: DiaryEntry[], title: string): StorySlide[] {
   const entries = [...given].sort((a, b) => a.day.localeCompare(b.day));
   const days = storySlides(entries);
-  const photos = days.filter((slide) => slide.kind !== 'text').length;
+  const photos = days.length;
   const counts = new Map<string, number>();
   for (const entry of entries)
     for (const tag of new Set(diaryTags(entry.markdown)))
@@ -78,24 +59,15 @@ export function recapSlides(given: DiaryEntry[], title: string): StorySlide[] {
     ...entries.flatMap((entry): StorySlide[] => {
       const cover = diaryCover(entry);
       if (cover) return [{ day: entry.day, kind: 'photo', src: cover }];
-      const first = days.find(
-        (slide) => slide.day === entry.day && slide.kind === 'text'
-      );
+      const first = days.find((slide) => slide.day === entry.day);
       return first ? [first] : [];
     }),
   ];
 }
 
-/**
- * A 年度回顧 as a story: its videos and photos first (the reel is the point),
- * then its passages. No day: the header shows the story's name.
- */
+/** A 年度回顧 as a story: its videos and photos. No day: 開啟全文 opens the page. */
 export function reviewSlides(entry: DiaryEntry): StorySlide[] {
-  const all = storySlides([entry]).map((slide) => ({ ...slide, day: '' }));
-  return [
-    ...all.filter((slide) => slide.kind !== 'text'),
-    ...all.filter((slide) => slide.kind === 'text'),
-  ];
+  return storySlides([entry]).map((slide) => ({ ...slide, day: '' }));
 }
 
 /** How long a slide stays: 5 s for a photo, longer for more words (4–10 s). */
@@ -310,7 +282,7 @@ export function DiaryStory({
             dialog.current?.close();
           }}
         >
-          {slide.day ? '開啟這天' : '開啟全文'}
+          {slide.day ? '開啟這一天' : '開啟全文'}
         </button>
       </footer>
     </dialog>
