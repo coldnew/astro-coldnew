@@ -857,7 +857,10 @@ function DiaryRings({
       )}
       {rings.map((ring, index) => {
         const newest = ring.entries.at(-1);
-        const cover = newest && diaryCover(newest);
+        // The newest photo in the circle, so 本月 isn't blank when today has none.
+        const cover = ring.entries
+          .map((entry) => diaryCover(entry))
+          .findLast(Boolean);
         return (
           <button
             key={ring.key}
@@ -869,7 +872,9 @@ function DiaryRings({
               {cover ? (
                 <img src={cover} alt="" />
               ) : (
-                <b>{diaryText(newest?.markdown ?? '').slice(0, 1) || '日'}</b>
+                <b>
+                  {diaryExcerpt(newest?.markdown ?? '').slice(0, 1) || '日'}
+                </b>
               )}
             </span>
             {ring.label}
