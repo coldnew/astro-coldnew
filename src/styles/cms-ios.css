@@ -24,6 +24,9 @@
   --ios-on-tint: #ffffff;
   --ios-orange: #ff9500;
   --ios-red: #ff3b30;
+  /* Text-safe green and red (Apple's increased-contrast colours, at least 4.5:1 on cells). */
+  --ios-positive: #248a3d;
+  --ios-negative: #d70015;
   /* Liquid Glass for the floating tab bar (HIG: glass only on the control layer). */
   --ios-glass: rgba(255, 255, 255, .72);
   --ios-glass-edge: rgba(255, 255, 255, .6);
@@ -49,6 +52,8 @@
   --ios-on-tint: #ffffff;
   --ios-orange: #ff9f0a;
   --ios-red: #ff453a;
+  --ios-positive: #30d158;
+  --ios-negative: #ff6961;
   --ios-glass: rgba(44, 44, 46, .68);
   --ios-glass-edge: rgba(255, 255, 255, .12);
   --ios-glass-shadow: rgba(0, 0, 0, .45);
@@ -58,6 +63,30 @@
 
 .cms-tabbar { display: none; }
 .cms-large-title { display: none; }
+
+/* iPhone (HIG): 筆記, 日記 and 帳本 take the iOS system colours instead of their own. */
+@media (pointer: coarse) and (max-width: 640px) {
+  /* html: beats :root.dark in finance.css and cms-tokens.css whatever the load order. */
+  html:root, html.dark:root {
+    --cms-text: var(--ios-label);
+    --cms-text-muted: var(--ios-label-2);
+    --cms-accent: var(--ios-tint);
+    --fin-bg: var(--ios-cell);
+    --fin-sidebar: var(--ios-grouped);
+    --fin-surface-muted: var(--ios-fill);
+    --fin-surface-subtle: var(--ios-grouped);
+    --fin-text: var(--ios-label);
+    --fin-text-muted: var(--ios-label-2);
+    --fin-accent: var(--ios-tint);
+    --fin-positive: var(--ios-positive);
+    --fin-negative: var(--ios-negative);
+    --fin-border-strong: var(--ios-separator);
+    --fin-border-button: var(--ios-separator);
+    --fin-border: var(--ios-separator);
+    --fin-divider-strong: var(--ios-separator);
+    --fin-divider: var(--ios-separator);
+  }
+}
 
 @media (pointer: coarse) {
   .cms-page {
