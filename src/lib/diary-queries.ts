@@ -23,6 +23,10 @@ export type DiaryEntry = {
   markdown: string;
   updatedAt?: string;
   diaryCover?: string;
+  /** 整理這一天's result (frontmatter), when the day has one. */
+  summary?: string;
+  summaryTitle?: string;
+  summaryQuote?: string;
 };
 
 const inWorkspace = (pages: DiaryPage[], workspaceId: unknown) =>
@@ -70,6 +74,15 @@ export function isBlankDay(
   return body === '' || body === blankDay(template, day).trim();
 }
 
+const summaryOf = (frontmatter: Record<string, unknown>) =>
+  Object.fromEntries(
+    (['summary', 'summaryTitle', 'summaryQuote'] as const).flatMap((key) =>
+      typeof frontmatter[key] === 'string' && frontmatter[key]
+        ? [[key, frontmatter[key]]]
+        : []
+    )
+  ) as Pick<DiaryEntry, 'summary' | 'summaryTitle' | 'summaryQuote'>;
+
 /** Days with something written, newest first; a day only opened does not count. */
 export function writtenEntries(
   pages: DiaryPage[],
@@ -97,6 +110,7 @@ export function writtenEntries(
         typeof page.frontmatter.diaryCover === 'string'
           ? page.frontmatter.diaryCover
           : undefined,
+      ...summaryOf(page.frontmatter),
     }))
     .sort((a, b) => b.day.localeCompare(a.day));
 }

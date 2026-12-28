@@ -24,3 +24,26 @@ test('a reply is parsed from around a fence, and a made-up quote is dropped', ()
   expect(parseDiarySummary(reply('湯頭超級濃'), words).quote).toBe('');
   expect(parseDiarySummary('抱歉，我無法', words).summary).toBe('');
 });
+
+test('written days carry their saved summary', async () => {
+  const { writtenEntries } = await import('./diary-queries');
+  const [entry] = writtenEntries(
+    [
+      {
+        id: '1',
+        path: '2026-12-20.mdx',
+        workspaceId: 'w',
+        markdown: '散步',
+        frontmatter: {
+          daily: '2026-12-20',
+          summary: '散步了。',
+          summaryTitle: '散步',
+          summaryQuote: '',
+        },
+      },
+    ],
+    'w'
+  );
+  expect(entry).toMatchObject({ summary: '散步了。', summaryTitle: '散步' });
+  expect(entry).not.toHaveProperty('summaryQuote');
+});

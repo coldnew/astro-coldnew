@@ -1194,3 +1194,6 @@ li[data-on] .diary-desk-date {
 .diary-pin { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin: 0.5rem 0; padding: 0 14px; border: 1px solid var(--cms-border); border-radius: 999px; color: var(--cms-text); background: none; font: inherit; }
 .diary-pin[aria-pressed='true'] { border-color: var(--cms-accent); color: var(--cms-accent); }
 .diary-pin[aria-pressed='true'] svg { fill: currentColor; }
+/* A summarized day on 記錄: its quote, then the short entry instead of every line. */
+.diary-card-quote { margin: 0.25rem 0 0.5rem; padding-left: 0.75rem; border-left: 3px solid var(--cms-accent); color: var(--cms-text-muted); font-style: italic; }
+.diary-card-summary { margin: 0; line-height: 1.7; }

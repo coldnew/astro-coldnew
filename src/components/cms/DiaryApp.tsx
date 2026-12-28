@@ -33,6 +33,10 @@ export type DiaryEntry = {
   updatedAt?: string;
   /** The chosen representative photo, as its `src` is written. */
   diaryCover?: string;
+  /** 整理這一天's result (frontmatter), when the day has one. */
+  summary?: string;
+  summaryTitle?: string;
+  summaryQuote?: string;
 };
 
 const noon = (day: string) => {
@@ -979,7 +983,8 @@ function DiaryDayCard({
     (url) => !isVideoSrc(url)
   );
   const cover = diaryCover(entry);
-  const title = diaryCardTitle(entry.markdown) ?? '（只有照片）';
+  const title =
+    entry.summaryTitle ?? diaryCardTitle(entry.markdown) ?? '（只有照片）';
   // The template's headings (「## 今天」) are structure, not the day's words.
   const text = diaryText(entry.markdown)
     .replace(/^#{1,6}\s.*$/gm, '')
@@ -999,7 +1004,7 @@ function DiaryDayCard({
           {date}
           <span className="diary-card-fold">
             <strong>{title}</strong>
-            <span>{diaryExcerpt(entry.markdown)}</span>
+            <span>{entry.summary ?? diaryExcerpt(entry.markdown)}</span>
           </span>
           {cover && <img src={cover} alt="" loading="lazy" />}
         </button>
@@ -1012,7 +1017,16 @@ function DiaryDayCard({
         {date}
         <strong>{title}</strong>
       </button>
-      {text && <DiaryText text={text} onOpenPage={onOpenPage} />}
+      {entry.summaryQuote && (
+        <blockquote className="diary-card-quote">
+          {entry.summaryQuote}
+        </blockquote>
+      )}
+      {entry.summary ? (
+        <p className="diary-card-summary">{entry.summary}</p>
+      ) : (
+        text && <DiaryText text={text} onOpenPage={onOpenPage} />
+      )}
       {shown.length > 0 && (
         <div className={`diary-collage n${shown.length}`}>
           {shown.map((src, index) => (

@@ -366,3 +366,17 @@ test('coming back after 30 minutes starts a timed line', () => {
   );
   expect(needsDiaryTime('', '2026-12-26T08:00:00+08:00', now)).toBe(false);
 });
+
+test('a summarized day plays its photos, then one card with its title and summary', async () => {
+  const { storySlides } = await import('./DiaryStory');
+  const slides = storySlides([
+    {
+      ...entry('2024-12-25'),
+      markdown: '早上\n\n![](./a.jpg)\n\n晚上',
+      summary: '吃了拉麵。',
+      summaryTitle: '拉麵',
+    },
+  ]);
+  expect(slides.map((s) => s.kind)).toEqual(['photo', 'text']);
+  expect(slides[1]).toMatchObject({ text: '拉麵\n吃了拉麵。' });
+});

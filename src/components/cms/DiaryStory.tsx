@@ -22,8 +22,8 @@ const plain = (text: string) =>
 
 /** Entries as story slides, in the order given: every photo, then each passage. */
 export function storySlides(entries: DiaryEntry[]): StorySlide[] {
-  return entries.flatMap((entry) =>
-    diarySegments(entry.markdown, entry.path).flatMap(
+  return entries.flatMap((entry) => {
+    const slides = diarySegments(entry.markdown, entry.path).flatMap(
       (segment): StorySlide[] =>
         segment.kind === 'photos'
           ? segment.urls.map((src) => ({
@@ -31,9 +31,24 @@ export function storySlides(entries: DiaryEntry[]): StorySlide[] {
               kind: isVideoSrc(src) ? 'video' : 'photo',
               src,
             }))
-          : [{ day: entry.day, kind: 'text', text: plain(segment.text) }]
-    )
-  );
+          : entry.summary
+            ? []
+            : [{ day: entry.day, kind: 'text', text: plain(segment.text) }]
+    );
+    // A summarized day tells its story in one card, after its photos.
+    return entry.summary
+      ? [
+          ...slides,
+          {
+            day: entry.day,
+            kind: 'text',
+            text: [entry.summaryTitle, entry.summary]
+              .filter(Boolean)
+              .join('\n'),
+          },
+        ]
+      : slides;
+  });
 }
 
 /**
