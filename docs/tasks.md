@@ -4091,7 +4091,8 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] HIG01 浮動玻璃分頁列（2026-12-28）：`.cms-tabbar`（三個 app 共用）改成離左右 16pt、離 Home 指示列 8pt（沒有時 12pt）的 62pt 膠囊，`--ios-glass` 材質（模糊 16px、飽和 180%、細邊、陰影），選中分頁 `--ios-fill` 底；減少透明度時不透明。新變數 `--ios-tabbar-bottom`／`--ios-tabbar-space`，主內容、側欄、日記聊天列（含 AI 分頁）、帳本浮動按鈕都改用它讓位。驗證：theme-tokens 測試、agent-browser iPhone 14 淺色與深色（日記、筆記、帳本）、verify-notes-diary、verify-notes-mobile-topbar、verify-notes-iphone-keyboard、verify-notes-finance-app、verify-notes-finance-entry-sheet。Carryseed：App 鎖定逾時，需重新登入後再看。
   Release decision: minor（介面改版）。
-- [ ] HIG02 大標題（見計畫）。
+- [x] HIG02 大標題（2026-12-28）：`LargeTitle.tsx`（IntersectionObserver）放在筆記首頁、頁面庫、待辦、垃圾桶、日記四個分頁與帳本各分頁；34pt 標題，捲到導覽列下時導覽列才有材質並在中央顯示 17pt 標題；工作區選單改藍色返回樣式。只在 iPhone 寬度顯示，螢幕閱讀器仍讀導覽列標題。驗證：agent-browser iPhone 14（日記記錄捲動前後、筆記首頁）、test:fast 1837、verify-notes-diary、verify-notes-mobile-topbar、verify-notes-finance-app、verify-notes-iphone-keyboard。
+  Release decision: minor（介面改版）。
 - [ ] HIG03 設定改 inset grouped（見計畫）。
 - [ ] HIG04 字級（見計畫）。
 - [ ] HIG05 顏色（見計畫）。

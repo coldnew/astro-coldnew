@@ -57,6 +57,7 @@
 }
 
 .cms-tabbar { display: none; }
+.cms-large-title { display: none; }
 
 @media (pointer: coarse) {
   .cms-page {
@@ -201,6 +202,26 @@
   /* 帳本 and 日記 homes: the workspace name is the title, with the switch arrow after it. */
   .cms-shell:has(.fin-app, .diary-home, .cms-workspace-home) .cms-mobile-workspace-picker { flex: 0 1 auto; }
   .cms-shell:has(.fin-app, .diary-home, .cms-workspace-home) .cms-mobile-workspace-picker select { field-sizing: content; max-width: 60vw; color: var(--ios-label); font-size: 17px; font-weight: 600; }
+  /* Large title (HIG): 34pt under a clear bar; once it scrolls under the bar, the bar
+     gets its material and a 17pt title at its centre (LargeTitle.tsx). */
+  .cms-large-title {
+    display: block; margin: 0 0 6px; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+    color: var(--ios-label); font: 700 34px/41px -apple-system, 'SF Pro Display', 'PingFang TC', system-ui, sans-serif; letter-spacing: .01em;
+  }
+  .fin-app .cms-large-title { padding-inline: 0; }
+  .cms-large-title-inline {
+    position: fixed; z-index: 31; top: env(safe-area-inset-top); left: 50%; translate: -50% 0;
+    display: flex; align-items: center; height: 47px; max-width: 50vw; overflow: hidden;
+    color: var(--ios-label); font: 600 17px/1.2 -apple-system, 'PingFang TC', system-ui, sans-serif; letter-spacing: 0; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity .2s ease;
+  }
+  .cms-large-title[data-collapsed] .cms-large-title-inline { opacity: 1; }
+  .cms-shell:has(.cms-large-title) .cms-topbar > span { display: none; }
+  .cms-shell:has(.cms-large-title) .cms-mobile-workspace-picker select { color: var(--ios-tint); font-weight: 400; }
+  .cms-topbar { transition: background-color .2s ease, border-color .2s ease; }
+  .cms-shell:has(.cms-large-title:not([data-collapsed])) .cms-topbar {
+    background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom-color: transparent;
+  }
   .cms-shell:has(.fin-app, .cms-workspace-home) .cms-topbar > span { display: none; }
   .cms-main { padding-bottom: calc(var(--ios-tabbar-space) + 8px); }
   .cms-workspace-home { padding: 24px 16px 32px; }

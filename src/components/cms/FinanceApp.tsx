@@ -24,6 +24,7 @@ import { ReportsTab } from './finance/ReportsTab';
 import { TransactionsTab } from './finance/TransactionsTab';
 import { financeRequest, message, useFinance } from './finance/use-finance';
 import { type FinanceTab, FINANCE_TAB_LABELS as TABS } from './finance-tabs';
+import { LargeTitle } from './LargeTitle';
 import { LINKED_QUERY } from './notes-history';
 
 export { frequencyLabel } from './finance/schedules';
@@ -248,6 +249,7 @@ export function FinanceApp({
       data-standalone={standalone || undefined}
       data-tab={tab}
     >
+      <LargeTitle title={TABS.find(([key]) => key === tab)?.[1] ?? '理財'} />
       <header className="fin-app-header">
         <h1>理財</h1>
         <span className="fin-muted">{workspaceName}</span>

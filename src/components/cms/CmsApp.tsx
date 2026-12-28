@@ -172,6 +172,7 @@ import {
 import { createInlineAiActions } from './inline-ai-actions';
 import { installIosGestures, swipedDay } from './ios-gestures';
 import { KeyboardViewport } from './KeyboardViewport';
+import { LargeTitle } from './LargeTitle';
 import { Library } from './Library';
 import { LinkRenameRecoveryPanel } from './LinkRenameRecoveryPanel';
 import { LocalDraftsDialog } from './LocalDraftsDialog';
@@ -1673,6 +1674,21 @@ export function CmsApp() {
   const [diaryPane, setDiaryPane] = useState<
     'home' | 'calendar' | 'ai' | 'search'
   >('home');
+  // iPhone large title (HIG): top-level screens only, not an open page, chat or 帳本 (its own).
+  const largeTitle =
+    noLedger || activeRef.current || view === 'chat' || view === 'finance'
+      ? ''
+      : view === 'diary'
+        ? { search: '搜尋', calendar: '日曆', ai: 'AI', home: '記錄' }[
+            diaryPane
+          ]
+        : view === 'library'
+          ? '頁面庫'
+          : view === 'tasks'
+            ? '待辦'
+            : view === 'trash'
+              ? '垃圾桶'
+              : '首頁';
   const [diarySearchQuery, setDiarySearchQuery] = useState('');
   // 日記 on a wide screen: the week desk, with the day chosen in it.
   const [diaryFocus, setDiaryFocus] = useState(() => diaryToday());
@@ -8146,6 +8162,7 @@ export function CmsApp() {
             </button>
           </div>
         </div>
+        {largeTitle && <LargeTitle title={largeTitle} />}
         {trashConfirmation.dialog}
         <KeyboardViewport
           enabled={!pageLocked && !conflict && activeRef.current}
