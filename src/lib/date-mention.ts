@@ -15,6 +15,11 @@ const pad = (value: number) => String(value).padStart(2, '0');
 /** Local calendar day, never UTC, so late evenings stay on the right date. */
 export const dayString = (date: Date) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+/** 日記's day ends at 04:00, so writing after midnight still lands on the evening's day. */
+export const DIARY_DAY_START_HOUR = 4;
+// shortcut: fixed 04:00 for everyone; make it a setting if someone asks for another hour.
+export const diaryToday = (now = new Date()) =>
+  dayString(new Date(now.getTime() - DIARY_DAY_START_HOUR * 3_600_000));
 const addDays = (date: Date, days: number) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 

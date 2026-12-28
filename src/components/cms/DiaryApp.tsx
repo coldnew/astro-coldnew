@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { dayString, isValidDay } from '../../lib/date-mention';
+import { dayString, diaryToday, isValidDay } from '../../lib/date-mention';
 import { diaryTags, linkDiaryTags } from '../../lib/diary-tags';
 import { isVideoSrc } from '../../lib/image-files';
 import { ChatMarkdown } from './ChatMarkdown';
@@ -1158,7 +1158,7 @@ export function DiaryHome({
   /** 補寫錯過的日子 goes to the calendar. */
   onCalendar?: () => void;
 }) {
-  const today = dayString(new Date());
+  const today = diaryToday();
   const past = useSameDay(workspaceId, today.slice(5), undefined).filter(
     (entry) => entry.day !== today
   );
@@ -1745,12 +1745,7 @@ export function DiarySidebar({
   onOpenDay: (day: string) => void;
 }) {
   const nav: [string, typeof Plus, () => void, boolean][] = [
-    [
-      '今天',
-      Plus,
-      onToday,
-      tab === 'today' && current === dayString(new Date()),
-    ],
+    ['今天', Plus, onToday, tab === 'today' && current === diaryToday()],
     ['記錄', BookOpen, onHome, tab === 'home'],
     ['日曆', CalendarDays, onCalendar, tab === 'calendar'],
     ['搜尋', Search, onSearch, tab === 'search'],
@@ -1800,7 +1795,7 @@ export function DiaryPickDay({
       <input
         type="date"
         aria-label="補寫哪一天的日記"
-        max={dayString(new Date())}
+        max={diaryToday()}
         value={day}
         onChange={(event) => setDay(event.currentTarget.value)}
       />
@@ -1928,7 +1923,7 @@ export function DiaryYearGrid({
   /** A date was chosen, as its latest occurrence up to today. */
   onPick: (day: string) => void;
 }) {
-  const today = dayString(new Date());
+  const today = diaryToday();
   const { years, counts } = diaryYearGrid(days, today);
   const covered = counts.size;
   return (
@@ -1979,7 +1974,7 @@ export function DiaryCalendar({
   workspaceId: string;
   onOpenDay: (day: string) => void;
 }) {
-  const today = dayString(new Date());
+  const today = diaryToday();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [loaded, setLoaded] = useState<{
     month: string;

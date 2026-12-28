@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
-import { dayString } from '../../lib/date-mention';
+import { dayString, diaryToday } from '../../lib/date-mention';
 import {
   DiaryCalendar,
   type DiaryEntry,
@@ -101,7 +101,7 @@ export function DiaryMiniCalendar({
   onFocus: (day: string) => void;
   onSearch: () => void;
 }) {
-  const today = dayString(new Date());
+  const today = diaryToday();
   const [month, setMonth] = useState(focus.slice(0, 7));
   useEffect(() => setMonth(focus.slice(0, 7)), [focus]);
   const written = new Set(days);
@@ -229,7 +229,7 @@ export function DiaryDesk({
   /** 限動 circles above the views; the right column is the review. */
   stories: ReactNode;
 }) {
-  const today = dayString(new Date());
+  const today = diaryToday();
   const [mode, setMode] = useState<DeskMode>(log ? 'log' : 'week');
   const [entries, setEntries] = useState<DiaryEntry[]>([]);
   const refresh = `${days.join()}:${String(refreshKey)}`;

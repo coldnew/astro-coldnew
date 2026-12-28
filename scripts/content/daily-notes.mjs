@@ -1,6 +1,6 @@
 // @ts-check
 /** @import { ContentStore, NotePayload, StoredPage } from './note-types' */
-import { dayString, isValidDay } from '../../src/lib/date-mention.ts';
+import { diaryToday, isValidDay } from '../../src/lib/date-mention.ts';
 import {
   blankDay,
   dailyTemplateOf as dailyTemplate,
@@ -60,7 +60,7 @@ export function createDailyNotes({ store, save }) {
         blank: isBlankDay(existing.markdown, template, day),
       };
     const root = await rootOf(pages, workspaceId);
-    const markdown = blankDay(template, day, dayString(new Date()));
+    const markdown = blankDay(template, day, diaryToday());
     const page = await save({
       frontmatter: {
         title: day,

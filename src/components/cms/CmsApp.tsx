@@ -8,7 +8,12 @@ import { createPortal } from 'react-dom';
 import { comparePages } from '../../../scripts/content/page-position.mjs';
 import { createAnnotation } from '../../lib/annotations.mjs';
 import { declaresNotByAi } from '../../lib/authorship';
-import { couldBeDate, dateOptions, dayString } from '../../lib/date-mention';
+import {
+  couldBeDate,
+  dateOptions,
+  dayString,
+  diaryToday,
+} from '../../lib/date-mention';
 import { blankDay, dailyTemplateOf, isBlankDay } from '../../lib/diary-queries';
 import { selectionAnchor } from '../../lib/editor-draft.mjs';
 import {
@@ -411,7 +416,7 @@ import { ReactEditor } from 'slate-react';
 const WIDE_DIARY = '(min-width: 1024px)';
 /** 日記's today: read with the chat bar, even before anything is written. */
 const isChatDay = (day: unknown) =>
-  DIARY_APP && typeof day === 'string' && day === dayString(new Date());
+  DIARY_APP && typeof day === 'string' && day === diaryToday();
 const AnnotationPanel = lazy(() =>
   import('./AnnotationPanel').then((m) => ({ default: m.AnnotationPanel }))
 );
@@ -1668,7 +1673,7 @@ export function CmsApp() {
   );
   const [diarySearchQuery, setDiarySearchQuery] = useState('');
   // 日記 on a wide screen: the week desk, with the day chosen in it.
-  const [diaryFocus, setDiaryFocus] = useState(() => dayString(new Date()));
+  const [diaryFocus, setDiaryFocus] = useState(() => diaryToday());
   const [wideDiary, setWideDiary] = useState(
     () => DIARY_APP && matchMedia(WIDE_DIARY).matches
   );
@@ -4608,7 +4613,7 @@ export function CmsApp() {
   };
   /** Opens (creating if needed) the daily note for `day` in this workspace. */
   const openDaily = async (
-    day = dayString(new Date()),
+    day = DIARY_APP ? diaryToday() : dayString(new Date()),
     history?: 'replace'
   ) => {
     if (savingRef.current || uploadingRef.current) return;
@@ -4617,7 +4622,7 @@ export function CmsApp() {
     // 日記 writes days only into a diary workspace, never into one it links to.
     if (DIARY_APP && !ownWorkspaceIdsRef.current.has(workspaceId)) return;
     // A day that hasn't come yet can't have a diary entry.
-    if (DIARY_APP && day > dayString(new Date())) return;
+    if (DIARY_APP && day > diaryToday()) return;
     if (
       dirty &&
       !window.confirm(
@@ -4715,7 +4720,7 @@ export function CmsApp() {
       { parentId: root?.id ?? '', workspaceId },
       {
         daily: day,
-        markdown: blankDay(template, day, dayString(new Date())),
+        markdown: blankDay(template, day, diaryToday()),
       }
     );
   };
@@ -6426,7 +6431,7 @@ export function CmsApp() {
    * once). Returns the files that stay on this day.
    */
   const sortDiaryPhotos = async (day: string, files: File[]) => {
-    const today = dayString(new Date());
+    const today = diaryToday();
     const others = new Map<string, File[]>();
     for (const file of files) {
       if (isVideoFile(file)) continue;
@@ -7857,8 +7862,7 @@ export function CmsApp() {
                   if (diaryReading) {
                     setDiaryEditing(selectedPath);
                     if (
-                      selectedPost?.frontmatter?.daily ===
-                        dayString(new Date()) &&
+                      selectedPost?.frontmatter?.daily === diaryToday() &&
                       needsDiaryTime(
                         markdown,
                         selectedPost?.modifiedAt,
@@ -8433,12 +8437,12 @@ export function CmsApp() {
                 <DiaryChatBar
                   pending={diaryQueue.filter(
                     (message) =>
-                      message.day === dayString(new Date()) &&
+                      message.day === diaryToday() &&
                       message.workspaceId === workspaceId
                   )}
                   onSend={(text, files) =>
                     sendDiaryChat(text, files, {
-                      day: dayString(new Date()),
+                      day: diaryToday(),
                       workspaceId,
                     })
                   }

@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import {
   couldBeDate,
   dateOptions,
+  diaryToday,
   formatDay,
   formatDayAbsolute,
   isValidDay,
@@ -62,4 +63,10 @@ test('partial input that may still become a date keeps the picker open', () => {
     expect(couldBeDate(partial, today), partial).toBe(true);
   for (const other of ['zzzz', '會議', 'john'])
     expect(couldBeDate(other, today), other).toBe(false);
+});
+
+test('the diary day ends at 04:00', () => {
+  expect(diaryToday(new Date(2026, 11, 28, 3, 59))).toBe('2026-12-27');
+  expect(diaryToday(new Date(2026, 11, 28, 4, 0))).toBe('2026-12-28');
+  expect(diaryToday(new Date(2027, 0, 1, 1, 0))).toBe('2026-12-31');
 });
