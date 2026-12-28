@@ -96,6 +96,7 @@ import { createBlogDeployer } from '../publish/blog-deploy.mjs';
 import { createPublicationStore } from '../publish/publication-store.mjs';
 import { createRepoCache, createRepoTools } from '../repo-access.mjs';
 import { createBackupService } from './backup-schedule.mjs';
+import { createDiaryNight } from './diary-night.mjs';
 import { createBlueprintService } from './workspace-blueprints.mjs';
 import { createWorkspaceGit } from './workspace-git.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
@@ -1388,6 +1389,20 @@ export function createWorkspaceApi({
         message,
       }),
   });
+  // 日記's nightly summary; notes-server starts it, like the backups.
+  const diaryNight = createDiaryNight({
+    ai,
+    daily,
+    workspaces,
+    onError: (message, pagePath) =>
+      errorLog.add({
+        source: 'server',
+        status: 500,
+        method: 'DIARY',
+        path: `/api/cms/daily/summarize ${pagePath}`,
+        message,
+      }),
+  });
   const backupRoutes = createBackupRoutes({
     backups,
     getRequestBody,
@@ -1568,6 +1583,7 @@ export function createWorkspaceApi({
     publications,
     workspaces,
     backups,
+    diaryNight,
     finance: {
       autoSync: async (
         /** @type {Parameters<typeof finance.autoSync>[0]} */ options = {}

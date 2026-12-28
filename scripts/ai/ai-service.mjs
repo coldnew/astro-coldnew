@@ -34,13 +34,24 @@ const defaults = {
   // 待確認: tries per sentence or photo, and minutes between them.
   financeAttempts: 3,
   financeRetryMinutes: 1,
+  // 日記: the private model writes each diary day's summary at this time
+  // (HH:MM, the diary day ends at 04:00); empty turns it off.
+  diarySummaryAt: '22:30',
 };
+const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+/** @param {unknown} value */
+function diarySummaryAtSetting(value) {
+  if (value === '' || (typeof value === 'string' && TIME.test(value)))
+    return value;
+  throw new ContentError('每晚自動整理的時間要是 HH:MM 或關閉', 400);
+}
 /** Added after schema 1; files written before them stay valid. */
 const OPTIONAL_KEYS = [
   'financeEndpoint',
   'financeModel',
   'financeAttempts',
   'financeRetryMinutes',
+  'diarySummaryAt',
 ];
 /**
  * Allowed ranges of the finance retry settings.
@@ -302,6 +313,7 @@ function parseStoredSettings(input) {
     financeEndpointSetting(value.financeEndpoint);
     financeLimit('financeAttempts', value.financeAttempts);
     financeLimit('financeRetryMinutes', value.financeRetryMinutes);
+    diarySummaryAtSetting(value.diarySummaryAt);
   } catch {
     throw storedSettingsError('伺服器設定檔欄位值無效，請檢查原檔');
   }
@@ -436,6 +448,10 @@ export function createAiService(
           payload.financeRetryMinutes === undefined
             ? current.financeRetryMinutes
             : financeLimit('financeRetryMinutes', payload.financeRetryMinutes),
+        diarySummaryAt:
+          payload.diarySummaryAt === undefined
+            ? current.diarySummaryAt
+            : diarySummaryAtSetting(payload.diarySummaryAt),
       };
       await mkdir(root, { recursive: true });
       const temp = `${file}.${randomUUID()}.tmp`;

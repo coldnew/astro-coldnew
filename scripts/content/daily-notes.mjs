@@ -378,7 +378,43 @@ export function createDailyNotes({ store, save }) {
       markdown: page.markdown,
     });
   }
+  /**
+   * The nightly summary (DIARY-AI02): each diary workspace's `day` that has
+   * words and no summary, or one older than the words, is summarized and
+   * saved. One failure is reported and the others still run.
+   * @param {unknown[]} workspaceIds the diary workspaces
+   * @param {string} day
+   * @param {(payload: Record<string, unknown>, signal?: AbortSignal) => Promise<{ text: string }>} generate
+   * @param {(error: unknown, path: string) => void} onError
+   */
+  async function summarizeDue(workspaceIds, day, generate, onError) {
+    const due = (await store.list()).filter(
+      (page) =>
+        !page.deletedAt &&
+        page.frontmatter.daily === day &&
+        workspaceIds.includes(page.workspaceId) &&
+        diaryWords(page.markdown) &&
+        page.frontmatter.summaryRevision !== diaryWordsHash(page.markdown)
+    );
+    const done = [];
+    for (const page of due) {
+      try {
+        const preview = await summarize(
+          page.workspaceId,
+          page.path,
+          page.revision,
+          generate
+        );
+        await saveSummary(page.workspaceId, page.path, preview);
+        done.push(page.path);
+      } catch (error) {
+        onError(error, page.path);
+      }
+    }
+    return done;
+  }
   return {
+    summarizeDue,
     summarize,
     saveSummary,
     append,

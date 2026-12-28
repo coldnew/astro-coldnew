@@ -241,6 +241,8 @@ if (process.env.NOTES_FINANCE_AUTOSYNC !== '0') {
 }
 // Workspace backups on the schedule chosen in Settings → 備份.
 if (process.env.NOTES_BACKUP !== '0') api.backups.start();
+// 日記's nightly summary with the private model (Settings → AI → 私人 AI).
+if (process.env.NOTES_DIARY_SUMMARY !== '0') api.diaryNight.start();
 for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.on(signal, () => {
     // Event streams never end on their own; close them so the server can.

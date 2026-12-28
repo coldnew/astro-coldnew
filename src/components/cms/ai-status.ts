@@ -17,6 +17,7 @@ export type AiPublicSettings = {
   /** 待確認: tries per item and minutes between them. */
   financeAttempts?: number;
   financeRetryMinutes?: number;
+  diarySummaryAt?: string;
   hasApiKey: boolean;
   revision: string;
   provider?: AiProvider;

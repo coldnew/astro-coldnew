@@ -241,3 +241,43 @@ test('整理這一天 previews from the private model, saves to frontmatter only
     daily.saveSummary('personal', page.path, preview)
   ).rejects.toMatchObject({ status: 409 });
 });
+
+test('the nightly summary runs on written diary days without a fresh summary, once', async () => {
+  const { daily } = await setup();
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 20, 22) });
+  const write = (workspaceId: string, text: string) =>
+    daily.append(workspaceId, '2026-12-20', {
+      time: '21:00',
+      text,
+      urls: [],
+      today: '2026-12-20',
+    });
+  await write('personal', '散步');
+  await write('blog', '不是日記');
+  await daily.open('personal', '2026-12-19');
+  let calls = 0;
+  const generate = async () => {
+    calls += 1;
+    return {
+      text: '{"summary":"散步了。","title":"散步","quote":"散步","followUp":""}',
+    };
+  };
+  const errors: string[] = [];
+  const run = () =>
+    daily.summarizeDue(['personal'], '2026-12-20', generate, (_, path) =>
+      errors.push(path)
+    );
+  expect(await run()).toHaveLength(1);
+  expect(await run()).toEqual([]);
+  expect(calls).toBe(1);
+  await write('personal', '又走了一圈');
+  expect(await run()).toHaveLength(1);
+  const failing = async () => ({ text: 'nope' });
+  await write('personal', '回家');
+  expect(
+    await daily.summarizeDue(['personal'], '2026-12-20', failing, (_, path) =>
+      errors.push(path)
+    )
+  ).toEqual([]);
+  expect(errors).toHaveLength(1);
+});

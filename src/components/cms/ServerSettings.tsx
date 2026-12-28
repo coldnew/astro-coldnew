@@ -58,6 +58,7 @@ const FIELD_LABELS: Record<string, string> = {
   financeModel: '私人模型',
   financeAttempts: '整理次數',
   financeRetryMinutes: '重試間隔',
+  diarySummaryAt: '每晚自動整理日記',
   repoFolders: '程式庫資料夾',
   repoRemote: '遠端程式庫',
   archifyPath: 'archify 位置',
@@ -629,6 +630,29 @@ export function ServerSettings({
                         <small>
                           帳本內容只送到這個本機或內網模型，不會用上方的端點；留空則停用理財
                           AI。
+                        </small>
+                      </label>
+                      <label>
+                        每晚自動整理日記
+                        <select
+                          value={settings.diarySummaryAt ?? '22:30'}
+                          onChange={(event) =>
+                            update({ diarySummaryAt: event.target.value })
+                          }
+                        >
+                          <option value="">關閉</option>
+                          {['21:00', '22:00', '22:30', '23:00', '23:30'].map(
+                            (time) => (
+                              <option key={time} value={time}>
+                                {time}
+                              </option>
+                            )
+                          )}
+                        </select>
+                        <small>
+                          到這個時間後，用上面的模型整理當天寫了的日記並保存（一天一次，半夜到清晨
+                          04:00
+                          仍算前一天）；失敗記在錯誤紀錄，隨時可以在日記按「整理這一天」。
                         </small>
                       </label>
                       <label>
