@@ -128,7 +128,7 @@ test('a password locks other devices out until they sign in; this machine stays 
   ).toBe(true);
 });
 
-test('App 鎖定 signs a device out after idle time or a restart; use keeps it open', async () => {
+test('App 鎖定 signs a device out after idle time, also across a restart; use keeps it open', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   try {
     const auth = createNotesAuth(file);
@@ -188,7 +188,7 @@ test('App 鎖定 signs a device out after idle time or a restart; use keeps it o
     expect((await call(auth, '/api/x', { address: '127.0.0.1' })).passed).toBe(
       true
     );
-    // A restart forgets when sessions were used, so they lock too.
+    // A restart keeps when sessions were used: recent ones stay open, idle ones lock.
     const login = await call(auth, '/api/auth/login', {
       method: 'POST',
       body: { password: 'correct horse' },
@@ -196,6 +196,12 @@ test('App 鎖定 signs a device out after idle time or a restart; use keeps it o
     expect((await call(auth, '/api/x', { cookie: login.cookie })).passed).toBe(
       true
     );
+    vi.advanceTimersByTime(30_000);
+    expect(
+      (await call(createNotesAuth(file), '/api/x', { cookie: login.cookie }))
+        .passed
+    ).toBe(true);
+    vi.advanceTimersByTime(90_000);
     expect(
       (await call(createNotesAuth(file), '/api/x', { cookie: login.cookie }))
         .passed

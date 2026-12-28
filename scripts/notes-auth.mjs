@@ -36,7 +36,7 @@ const appLockMinutes = (/** @type {AuthState} */ state) =>
  * A token for an iOS Shortcut: it may only add to 快速記錄 (the inbox).
  * @typedef {{ id: string, digest: string, name: string, createdAt: string }} CaptureToken
  */
-/** @typedef {{ password?: string, sessions: string[], passkeys?: Passkey[], userId?: string, tokens?: CaptureToken[], lockMinutes?: number }} AuthState */
+/** @typedef {{ password?: string, sessions: string[], passkeys?: Passkey[], userId?: string, tokens?: CaptureToken[], lockMinutes?: number, seen?: Record<string, number> }} AuthState */
 /** @typedef {import('node:http').IncomingMessage} Request */
 /** @typedef {import('node:http').ServerResponse} Response */
 
@@ -191,17 +191,24 @@ export function createNotesAuth(file) {
           lockMinutes: APP_LOCK_MINUTES.includes(value.lockMinutes)
             ? value.lockMinutes
             : undefined,
+          seen: value.seen && typeof value.seen === 'object' ? value.seen : {},
         };
       },
       (error) => {
         if (error.code === 'ENOENT')
-          return /** @type {AuthState} */ ({ sessions: [] });
+          return /** @type {AuthState} */ ({ sessions: [], seen: {} });
         // A damaged file must not open the server: fail closed until fixed.
         loaded = undefined;
         throw error;
       }
     ));
   const save = async (/** @type {AuthState} */ state) => {
+    // Last-use times only for sessions that still exist.
+    state.seen = Object.fromEntries(
+      Object.entries(state.seen ?? {}).filter(([key]) =>
+        state.sessions.includes(key)
+      )
+    );
     // Unique per save: two saves sharing one temp name can interleave and leave a damaged file.
     const temporary = `${file}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
     await writeFile(temporary, `${JSON.stringify(state, null, 2)}\n`, {
@@ -212,17 +219,13 @@ export function createNotesAuth(file) {
   const startSession = async (/** @type {AuthState} */ state) => {
     const token = randomBytes(32).toString('base64url');
     state.sessions = [...state.sessions, digest(token)].slice(-MAX_SESSIONS);
-    seen.set(digest(token), Date.now());
+    state.seen = { ...state.seen, [digest(token)]: Date.now() };
     await save(state);
     return token;
   };
-  /**
-   * App 鎖定: when each session was last used. A session idle longer than
-   * the lock time (or unknown after a restart) is ended, so the device signs
-   * in again with Face ID or the password.
-   * @type {Map<string, number>}
-   */
-  const seen = new Map();
+  // App 鎖定: a session idle longer than the lock time is ended, so the device signs in
+  // again with Face ID or the password. Last use is kept in the auth file (state.seen),
+  // so a server restart does not sign every device out.
   /** @type {Map<string, { count: number, at: number }>} */
   const failures = new Map();
   // shortcut: lockout counters live in memory and reset on restart; enough for a VPN-only server.
@@ -286,15 +289,17 @@ export function createNotesAuth(file) {
     if (!token || !state.sessions.includes(digest(token))) return false;
     const key = digest(token);
     const minutes = appLockMinutes(state);
-    const last = seen.get(key);
+    state.seen ??= {};
+    const last = state.seen[key];
     const now = Date.now();
     if (minutes && (last === undefined || now - last > minutes * 60_000)) {
-      seen.delete(key);
       state.sessions = state.sessions.filter((item) => item !== key);
       await save(state);
       return false;
     }
-    seen.set(key, now);
+    state.seen[key] = now;
+    // shortcut: the file copy lags up to a minute, so after a restart a session may lock that much early.
+    if (last === undefined || now - last > 60_000) await save(state);
     return true;
   };
 
