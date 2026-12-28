@@ -987,12 +987,6 @@ export function diaryCardTitle(markdown: string) {
   return line && line.length > 40 ? `${line.slice(0, 39)}…` : line;
 }
 
-/** A day's photo collage: up to four shown, the rest counted on the last. */
-export function diaryCollage(urls: string[]) {
-  const shown = urls.slice(0, 4);
-  return { shown, more: urls.length - shown.length };
-}
-
 const weekdayOf = (day: string) =>
   noon(day).toLocaleDateString('zh-TW', { weekday: 'short' });
 
@@ -1002,81 +996,28 @@ const weekdayOf = (day: string) =>
  */
 function DiaryDayCard({
   entry,
-  open,
-  onToggle,
   onOpenDay,
-  onOpenPage,
 }: {
   entry: DiaryEntry;
-  open: boolean;
-  onToggle: () => void;
   onOpenDay: (day: string) => void;
-  onOpenPage: (id: string) => void;
 }) {
-  const photos = diaryPhotos(entry.markdown, entry.path).filter(
-    (url) => !isVideoSrc(url)
-  );
   const cover = diaryCover(entry);
   const title =
     entry.summaryTitle ?? diaryCardTitle(entry.markdown) ?? '（只有照片）';
-  // The template's headings (「## 今天」) are structure, not the day's words.
-  const text = diaryText(entry.markdown)
-    .replace(/^#{1,6}\s.*$/gm, '')
-    .trim();
-  const date = (
-    <span className="diary-card-date">
-      <b>{Number(entry.day.slice(8))}</b>
-      <span>
-        {Number(entry.day.slice(5, 7))} 月 · {weekdayOf(entry.day)}
-      </span>
-    </span>
-  );
-  if (!open)
-    return (
-      <article id={`diary-day-${entry.day}`} className="diary-card folded">
-        <button type="button" aria-expanded={false} onClick={onToggle}>
-          {date}
-          <span className="diary-card-fold">
-            <strong>{title}</strong>
-            <span>{entry.summary ?? diaryExcerpt(entry.markdown)}</span>
-          </span>
-          {cover && <img src={cover} alt="" loading="lazy" />}
-        </button>
-      </article>
-    );
-  const { shown, more } = diaryCollage(photos);
   return (
-    <article id={`diary-day-${entry.day}`} className="diary-card">
-      <button type="button" aria-expanded onClick={onToggle}>
-        {date}
-        <strong>{title}</strong>
-      </button>
-      {entry.summaryQuote && (
-        <blockquote className="diary-card-quote">
-          {entry.summaryQuote}
-        </blockquote>
-      )}
-      {entry.summary ? (
-        <p className="diary-card-summary">{entry.summary}</p>
-      ) : (
-        text && <DiaryText text={text} onOpenPage={onOpenPage} />
-      )}
-      {shown.length > 0 && (
-        <div className={`diary-collage n${shown.length}`}>
-          {shown.map((src, index) => (
-            <span key={src}>
-              <img src={src} alt="" loading="lazy" />
-              {index === shown.length - 1 && more > 0 && <b>+{more}</b>}
-            </span>
-          ))}
-        </div>
-      )}
-      <button
-        type="button"
-        className="diary-card-open"
-        onClick={() => onOpenDay(entry.day)}
-      >
-        打開這一天
+    <article id={`diary-day-${entry.day}`} className="diary-card folded">
+      <button type="button" onClick={() => onOpenDay(entry.day)}>
+        <span className="diary-card-date">
+          <b>{Number(entry.day.slice(8))}</b>
+          <span>
+            {Number(entry.day.slice(5, 7))} 月 · {weekdayOf(entry.day)}
+          </span>
+        </span>
+        <span className="diary-card-fold">
+          <strong>{title}</strong>
+          <span>{entry.summary ?? diaryExcerpt(entry.markdown)}</span>
+        </span>
+        {cover && <img src={cover} alt="" loading="lazy" />}
       </button>
     </article>
   );
@@ -1259,7 +1200,6 @@ export function DiaryHome({
   const [shown, setShown] = useState(8);
   const [open, setOpen] = useState<string>();
   // Day cards: the newest three start open; a tap flips one.
-  const [flipped, setFlipped] = useState<string[]>([]);
   const [seen, setSeen] = useState(readSeen);
   const [story, setStory] = useState<{
     label: string;
@@ -1448,8 +1388,6 @@ export function DiaryHome({
                 onPick={(day) => {
                   const index = periods.findIndex((item) => item.key === day);
                   if (index >= shown) setShown(index + 1);
-                  if (index >= 3 && !flipped.includes(day))
-                    setFlipped([...flipped, day]);
                   requestAnimationFrame(() =>
                     document
                       .getElementById(`diary-day-${day}`)
@@ -1489,19 +1427,7 @@ export function DiaryHome({
                         <DiaryDayCard
                           key={period.key}
                           entry={period.entries[0]}
-                          open={
-                            periods.indexOf(period) < 3 !==
-                            flipped.includes(period.key)
-                          }
-                          onToggle={() =>
-                            setFlipped(
-                              flipped.includes(period.key)
-                                ? flipped.filter((key) => key !== period.key)
-                                : [...flipped, period.key]
-                            )
-                          }
                           onOpenDay={onOpenDay}
-                          onOpenPage={onOpenPage}
                         />
                       ) : (
                         <DiaryPeriodCard

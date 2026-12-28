@@ -4114,3 +4114,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   Release decision: patch（介面調整）。
 - [x] REL v1.11.0 草稿（2026-12-28）：`release:prepare 1.11.0 --source b5e300af --write`，Unreleased 整理成定稿說明（日記聊天與私人 AI、Apple HIG 重新設計、App 鎖定重啟不登出）。未建立 tag、未 push、未部署。
   Release decision: minor（v1.11.0）。
+- [x] DIARY-CARD02 記錄卡片點了直接打開那天（2026-12-28）：使用者要求卡片都是收合樣式（截圖），點擊直接到對應日記。`DiaryDayCard` 只留精簡一列，按鈕呼叫 `onOpenDay`；移除原地展開（最近三天展開、`flipped` 狀態、拼貼、金句、短日記與「打開這一天」）以及 `diaryCollage` 和其測試、相關 CSS。驗證：agent-browser iPhone 14 記錄→點 26 日打開該日、verify-notes-diary、test:fast、lint、format。
+  Release decision: patch（日記互動調整）。
