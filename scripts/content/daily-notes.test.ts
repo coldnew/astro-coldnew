@@ -1,12 +1,13 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { createContentStore } from './content-store.mjs';
 import { createDailyNotes } from './daily-notes.mjs';
 
 const roots: string[] = [];
 afterEach(async () => {
+  vi.useRealTimers();
   await Promise.all(
     roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))
   );
@@ -37,6 +38,8 @@ test('a day is created once under one root page, from the daily template', async
     },
     markdown: '## <TemplateValue name="weekday" />\n\n- [ ] 今天要做\n',
   });
+  // Written on the day: no 補寫 note.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 8, 12) });
   const [first, again] = await Promise.all([
     daily.open('personal', '2026-11-07'),
     daily.open('personal', '2026-11-07'),
@@ -69,6 +72,7 @@ test('a day is created once under one root page, from the daily template', async
 
 test('workspaces are separate and bad input is rejected', async () => {
   const { daily } = await setup();
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 8, 12) });
   const a = await daily.open('personal', '2026-11-07');
   const b = await daily.open('blog', '2026-11-07');
   expect(a.page.id).not.toBe(b.page.id);
@@ -164,4 +168,20 @@ test('日記 chat appends a timed message once, both of two at once, never a fut
       today,
     })
   ).toThrow('Invalid time');
+});
+
+test('a day opened more than a day late starts with the 補寫 note, and still counts as blank', async () => {
+  const { daily } = await setup();
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 28, 12) });
+  const yesterday = await daily.open('personal', '2026-12-27');
+  expect(yesterday.page.markdown).toBe('');
+  const late = await daily.open('personal', '2026-12-25');
+  expect(late.page.markdown).toBe(
+    '> [!WARNING]\n> 這是事後回顧補寫的日記，記憶不一定精準。\n'
+  );
+  expect((await daily.open('personal', '2026-12-25')).blank).toBe(true);
+  expect(await daily.range('personal', '2026-12-01', '2026-12-28')).toEqual([]);
+  expect(await daily.prune('personal', '2026-12-28', undefined)).toEqual(
+    expect.arrayContaining(['2026-12-25'])
+  );
 });

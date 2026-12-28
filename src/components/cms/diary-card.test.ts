@@ -7,6 +7,10 @@ test('a day card is titled by its first written line, not the template heading o
   );
   expect(diaryCardTitle('## 今天\n\n![](./a.jpg)')).toBeUndefined();
   expect(diaryCardTitle('一'.repeat(50))).toBe(`${'一'.repeat(39)}…`);
+  // The 補寫 note is a callout, not the title.
+  expect(
+    diaryCardTitle('> [!WARNING]\n> 這是事後回顧補寫的日記。\n\n在機場。')
+  ).toBe('在機場。');
 });
 
 test('the collage shows four photos at most and counts the rest', () => {

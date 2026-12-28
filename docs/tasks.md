@@ -4075,3 +4075,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] DIARY-RAY03 精選分頁換成 AI 分頁：釘選移到搜尋的標籤結果；AI 分頁負責問以前的事、回覆主動問候、聊今天（你的話可記到今天，AI 回覆不進日記），對話存在日記工作區 `.chats/`。Release decision: none（只有文件）。
 - [x] DIARY-RAY02 合併設計：記錄（原回顧）、日曆、＋今天（聊天）、精選、搜尋（加問）各做一件事，拿掉頂端聊天｜記錄切換與週列展開，電腦版 desk 加記錄分頁、右欄今天是聊天。Release decision: none（只有文件）。
 - [x] DIARY-RAY01 參考 Ray「記錄」畫面截圖（Threads 貼文）補設計：聊天｜記錄切換、一天一張卡（標題、金句、照片拼貼）、週照片列、睡眠／運動鏡頭（選用）。Release decision: none（只有文件）。
+
+- [x] DIARY-BACKFILL01 補寫提示（2026-12-28）：`blankDay(template, day, today)` 對兩天以前的日子在開頭加 `BACKFILL_NOTE`（`> [!WARNING]` 補寫提示），伺服器 `daily.open` 與離線 `openDaily` 都用；昨天不加。`isBlankDay` 把只有提示（或範本）的日子當空白，`open().blank`、`prune` 與 `writtenEntries` 共用。`ChatMarkdown` 把 GitHub 式 `[!NOTE|TIP|IMPORTANT|WARNING|CAUTION]` 引言畫成 `.cms-chat-alert` 框；`diaryCardTitle`／`diaryExcerpt` 略過提示。驗證：daily-notes 新測試（補寫提示、仍算空白、prune 會清）、diary-card 標題測試、agent-browser 390px 看閱讀畫面。
+  Release decision: minor（新行為，併入同一版）。

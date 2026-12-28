@@ -1,4 +1,4 @@
-import { isValidDay } from './date-mention';
+import { dayString, isValidDay } from './date-mention';
 import { diaryTags } from './diary-tags';
 import { instantiateTemplate } from './templates';
 
@@ -40,10 +40,34 @@ export const dailyTemplateOf = (pages: DiaryPage[]) =>
  * A new day's text: the daily template filled in for that date, or nothing.
  * Noon keeps the weekday right whatever the time zone.
  */
-export function blankDay(template: DiaryPage | undefined, day: string) {
-  if (!template) return '';
+export function blankDay(
+  template: DiaryPage | undefined,
+  day: string,
+  /** Given: a day more than one day back starts with BACKFILL_NOTE. */
+  today?: string
+) {
   const [y, m, d] = day.split('-').map(Number);
-  return instantiateTemplate(template.markdown, new Date(y, m - 1, d, 12));
+  const body = template
+    ? instantiateTemplate(template.markdown, new Date(y, m - 1, d, 12))
+    : '';
+  // Yesterday is still remembered; anything older is written after the fact.
+  const late = today && dayString(new Date(y, m - 1, d + 1, 12)) < today;
+  if (!late) return body;
+  return body ? `${BACKFILL_NOTE}\n\n${body}` : `${BACKFILL_NOTE}\n`;
+}
+
+/** The note on a day written after the fact, more than a day late. */
+export const BACKFILL_NOTE =
+  '> [!WARNING]\n> 這是事後回顧補寫的日記，記憶不一定精準。';
+
+/** A day holding only its blank text, with or without the 補寫 note. */
+export function isBlankDay(
+  markdown: string,
+  template: DiaryPage | undefined,
+  day: string
+) {
+  const body = markdown.trim().replace(BACKFILL_NOTE, '').trim();
+  return body === '' || body === blankDay(template, day).trim();
 }
 
 /** Days with something written, newest first; a day only opened does not count. */
@@ -51,12 +75,14 @@ export function writtenEntries(
   pages: DiaryPage[],
   workspaceId: unknown
 ): DiaryEntry[] {
+  const template = dailyTemplateOf(pages);
   return inWorkspace(pages, workspaceId)
     .filter(
       (page) =>
         typeof page.frontmatter.daily === 'string' &&
         isValidDay(page.frontmatter.daily) &&
-        page.markdown.trim() !== ''
+        // Opened but not written (template or 補寫 note only) does not count.
+        !isBlankDay(page.markdown, template, page.frontmatter.daily)
     )
     .map((page) => ({
       day: page.frontmatter.daily as string,

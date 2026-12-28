@@ -146,10 +146,14 @@ export type DiarySegment =
   | { kind: 'text'; text: string }
   | { kind: 'photos'; urls: string[] };
 
+/** Callouts (`> [!WARNING] …`, like the 補寫 note) are not the day's words. */
+const withoutAlerts = (text: string) =>
+  text.replace(/^>\s*\[![A-Za-z]+\][^\n]*(\n>[^\n]*)*/gm, '');
+
 /** An entry's words on one line, for a preview: no links, headings or bare URLs. */
 export function diaryExcerpt(markdown: string) {
   return (
-    diaryText(markdown)
+    withoutAlerts(diaryText(markdown))
       .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
       // Headings and MDX escapes (`https\://`) read as plain text.
       .replace(/(^|\n)#{1,6}\s+/g, '$1')
@@ -929,7 +933,7 @@ function DiaryPeriodCard({
 
 /** A day card's title: its first line of words, skipping headings and the time. */
 export function diaryCardTitle(markdown: string) {
-  const line = diaryText(markdown)
+  const line = withoutAlerts(diaryText(markdown))
     .split('\n')
     // Headings are the template's structure (「## 今天」), not what was written.
     .filter((text) => !/^#{1,6}\s/.test(text))

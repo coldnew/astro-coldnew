@@ -9,7 +9,7 @@ import { comparePages } from '../../../scripts/content/page-position.mjs';
 import { createAnnotation } from '../../lib/annotations.mjs';
 import { declaresNotByAi } from '../../lib/authorship';
 import { couldBeDate, dateOptions, dayString } from '../../lib/date-mention';
-import { blankDay, dailyTemplateOf } from '../../lib/diary-queries';
+import { blankDay, dailyTemplateOf, isBlankDay } from '../../lib/diary-queries';
 import { selectionAnchor } from '../../lib/editor-draft.mjs';
 import {
   type EmojiEntry,
@@ -4706,17 +4706,17 @@ export function CmsApp() {
     const template = dailyTemplateOf(pages);
     if (existing) {
       await selectPost(existing.path, { confirmed: true, history });
-      if (
-        !isChatDay(day) &&
-        ['', blankDay(template, day).trim()].includes(existing.markdown.trim())
-      )
+      if (!isChatDay(day) && isBlankDay(existing.markdown, template, day))
         setDiaryEditing(existing.path);
       return;
     }
     const root = pages.find((page) => page.frontmatter.dailyRoot === true);
     newPost(
       { parentId: root?.id ?? '', workspaceId },
-      { daily: day, markdown: blankDay(template, day) }
+      {
+        daily: day,
+        markdown: blankDay(template, day, dayString(new Date())),
+      }
     );
   };
   const pageLinkRef = useRef<

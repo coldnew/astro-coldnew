@@ -74,6 +74,11 @@
 .cms-chat-markdown code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
 .cms-chat-markdown :not(pre) > code { padding: 1px 4px; border-radius: 4px; background: var(--cms-c-87837826); color: var(--cms-c-eb5757); }
 .cms-chat-markdown blockquote { margin: 8px 0; padding-left: 12px; border-left: 3px solid var(--cms-text); }
+.cms-chat-alert { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--cms-accent); border-radius: 6px; background: color-mix(in srgb, var(--cms-accent) 10%, transparent); }
+.cms-chat-alert > strong { display: block; margin-bottom: 2px; font-size: 0.8125rem; }
+.cms-chat-alert > p { margin: 0; }
+.cms-chat-alert-warning, .cms-chat-alert-caution { border-left-color: var(--cms-c-c58b20); background: color-mix(in srgb, var(--cms-c-c58b20) 12%, transparent); }
+.cms-chat-alert-warning > strong, .cms-chat-alert-caution > strong { color: var(--cms-c-c58b20); }
 .cms-chat-table { overflow-x: auto; }
 .cms-chat-markdown table { border-collapse: collapse; font-size: 14px; }
 .cms-chat-markdown :is(th, td) { padding: 6px 10px; border: 1px solid var(--cms-border-strong); text-align: left; }

@@ -8,6 +8,13 @@ import { readImage } from './image-model';
 import { noteImageUrl } from './page-context';
 
 const parser = unified().use(remarkParse).use(remarkGfm);
+const ALERT_LABELS = {
+  NOTE: '備註',
+  TIP: '提示',
+  IMPORTANT: '重要',
+  WARNING: '注意',
+  CAUTION: '小心',
+};
 type PreviewImageProps = {
   src: string;
   alt?: string;
@@ -154,8 +161,42 @@ export function ChatMarkdown({
             <code>{node.value}</code>
           </pre>
         );
-      case 'blockquote':
-        return <blockquote key={key}>{children(node, key)}</blockquote>;
+      case 'blockquote': {
+        // GitHub-style alerts (`> [!WARNING]`) read as a callout box.
+        const first = node.children[0];
+        const lead =
+          first?.type === 'paragraph' ? first.children[0] : undefined;
+        const kind =
+          lead?.type === 'text'
+            ? /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i.exec(lead.value)
+            : null;
+        if (!kind || !lead || lead.type !== 'text')
+          return <blockquote key={key}>{children(node, key)}</blockquote>;
+        const type = kind[1].toUpperCase() as keyof typeof ALERT_LABELS;
+        const rest = {
+          ...node,
+          children: [
+            {
+              ...first,
+              children: [
+                { ...lead, value: lead.value.slice(kind[0].length) },
+                ...(first as Parent).children.slice(1),
+              ],
+            },
+            ...node.children.slice(1),
+          ],
+        } as Parent;
+        return (
+          <aside
+            key={key}
+            role="note"
+            className={`cms-chat-alert cms-chat-alert-${type.toLowerCase()}`}
+          >
+            <strong>{ALERT_LABELS[type]}</strong>
+            {children(rest, key)}
+          </aside>
+        );
+      }
       case 'list':
         return node.ordered ? (
           <ol key={key} start={node.start ?? undefined}>

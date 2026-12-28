@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { JSON_TYPE, NOT_FOUND, startApi } from './route-harness';
 
 // Characterization of the quick capture routes (`inbox`, `daily`,
@@ -6,6 +6,9 @@ import { JSON_TYPE, NOT_FOUND, startApi } from './route-harness';
 // the wire, so the routes can move without changing behavior.
 
 const setup = () => startApi({});
+
+// Days in these tests are written on the day after, so no 補寫 note.
+afterEach(() => vi.useRealTimers());
 
 test('POST inbox appends to the workspace inbox page and returns it', async () => {
   const f = await setup();
@@ -453,6 +456,7 @@ test('diary search combines #tags, words and years; tags lists them by use', asy
 
 test('POST daily/photos adds photos to the end of another day, making it', async () => {
   const f = await setup();
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 21, 12) });
   const added = await f.post('/api/cms/daily/photos', {
     workspaceId: 'personal',
     day: '2026-12-20',
@@ -492,6 +496,7 @@ test('POST daily/photos adds photos to the end of another day, making it', async
 
 test('POST daily/append adds a timed message once, escaping MDX', async () => {
   const f = await setup();
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 21, 12) });
   const body = {
     workspaceId: 'personal',
     day: '2026-12-20',
