@@ -115,3 +115,53 @@ test('prune removes past days left empty or as the template, keeping written one
       .sort()
   ).toEqual(['2026-12-02', '2026-12-03', '2026-12-25']);
 });
+
+test('日記 chat appends a timed message once, both of two at once, never a future day', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'daily-'));
+  roots.push(root);
+  const store = createContentStore(root);
+  let count = 0;
+  const daily = createDailyNotes({
+    store,
+    save: (payload: {
+      path?: string;
+      revision?: string;
+      frontmatter: Record<string, unknown>;
+      markdown: string;
+    }) =>
+      payload.path
+        ? store.save(payload)
+        : store.save({ ...payload, path: `page-${++count}.mdx` }),
+  });
+  const today = '2026-12-28';
+  const send = (time: string, text: string, urls: string[] = []) =>
+    daily.append('personal', today, { time, text, urls, today });
+  const [a, b] = await Promise.all([
+    send('09:00', '早餐'),
+    send('09:01', '出門'),
+  ]);
+  expect([a.added, b.added]).toEqual([true, true]);
+  const retry = await send('09:00', '早餐');
+  expect(retry.added).toBe(false);
+  await send('12:30', '', ['2026-12-28/lunch.jpg']);
+  const page = (await store.list()).find((p) => p.frontmatter.daily === today);
+  expect(page?.markdown.trim()).toBe(
+    '09:00 早餐\n\n09:01 出門\n\n12:30\n\n![](2026-12-28/lunch.jpg)'
+  );
+  expect(() =>
+    daily.append('personal', '2026-12-29', {
+      time: '09:00',
+      text: 'x',
+      urls: [],
+      today,
+    })
+  ).toThrow('還沒到');
+  expect(() =>
+    daily.append('personal', today, {
+      time: '9:00',
+      text: 'x',
+      urls: [],
+      today,
+    })
+  ).toThrow('Invalid time');
+});

@@ -489,3 +489,32 @@ test('POST daily/photos adds photos to the end of another day, making it', async
       JSON.stringify(urls)
     ).toBe(400);
 });
+
+test('POST daily/append adds a timed message once, escaping MDX', async () => {
+  const f = await setup();
+  const body = {
+    workspaceId: 'personal',
+    day: '2026-12-20',
+    time: '21:05',
+    text: '吃了 <拉麵> {好吃}',
+    urls: ['./r.jpg'],
+  };
+  const added = await f.post('/api/cms/daily/append', body);
+  expect(added.status).toBe(201);
+  expect(added.json.added).toBe(true);
+  expect(added.json.post.markdown).toBe(
+    '21:05 吃了 \\<拉麵> \\{好吃\\}\n\n![](./r.jpg)\n'
+  );
+  const retry = await f.post('/api/cms/daily/append', body);
+  expect([retry.status, retry.json.added]).toEqual([200, false]);
+  for (const bad of [
+    { ...body, text: '', urls: [] },
+    { ...body, urls: ['../x.jpg'] },
+    { ...body, time: '25:00' },
+    { ...body, day: '2999-01-01' },
+  ])
+    expect(
+      (await f.post('/api/cms/daily/append', bad)).status,
+      JSON.stringify(bad)
+    ).toBe(400);
+});

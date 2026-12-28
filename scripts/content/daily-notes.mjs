@@ -269,7 +269,52 @@ export function createDailyNotes({ store, save }) {
       throw error;
     }
   }
+  /** @type {Map<string, Promise<unknown>>} */
+  const appending = new Map();
+  /**
+   * 日記 chat: adds `HH:MM text` and photos to the end of a day, creating the
+   * day first. Add-only and queued per day, so messages sent at once from two
+   * devices both land. A message already there (a retried send) is not added
+   * again.
+   *
+   * @param {unknown} workspaceId
+   * @param {string} day
+   * @param {{ time: string, text: string, urls: string[], today: string }} message
+   * @returns {Promise<{ page: StoredPage, added: boolean }>}
+   */
+  function append(workspaceId, day, { time, text, urls, today }) {
+    if (!isValidDay(day)) throw new ContentError('Invalid day', 400);
+    if (day > today) throw new ContentError('還沒到的日子不能寫', 400);
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
+      throw new ContentError('Invalid time', 400);
+    const block = [
+      text ? `${time} ${text}` : time,
+      ...urls.map((url) => `![](${url})`),
+    ].join('\n\n');
+    const key = `${workspaceId}:${day}`;
+    const run = (appending.get(key) ?? Promise.resolve())
+      .catch(() => {})
+      .then(async () => {
+        const { page } = await open(workspaceId, day);
+        const body = page.markdown.trimEnd();
+        if (`\n\n${body}\n\n`.includes(`\n\n${block}\n\n`))
+          return { page, added: false };
+        const saved = await save({
+          path: page.path,
+          revision: page.revision,
+          frontmatter: {},
+          markdown: `${body}${body ? '\n\n' : ''}${block}\n`,
+        });
+        return { page: saved, added: true };
+      });
+    appending.set(key, run);
+    void run
+      .finally(() => appending.get(key) === run && appending.delete(key))
+      .catch(() => {});
+    return run;
+  }
   return {
+    append,
     open,
     openYear,
     month,

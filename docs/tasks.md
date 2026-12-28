@@ -4052,7 +4052,8 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 ## 日記：用聊天寫、AI 幫忙整理（參考 Ray，設計見 docs/diary-chat-plan.md）
 
-- [ ] DIARY-CHAT01 追加 API：`POST /api/cms/daily/append { workspace, date, text, attachments[], requestId }` 在當天檔案結尾加 `HH:MM 文字` 與附件；只追加不取代、寫入鎖與 git 提交、`requestId` 冪等、頁面不存在先建立、未來日期拒絕。驗證：單元測試（追加、冪等、並行兩次都在、未來日期 400）。
+- [x] DIARY-CHAT01 追加 API（2026-12-28）：`POST /api/cms/daily/append { workspaceId, day, time, text, urls[] }`（`daily.append`）在當天檔案結尾加 `HH:MM 文字` 與照片；依每天排隊寫入，同時送出的兩則都留下；同一段已在檔案裡就不加（`added: false`），取代原計畫的 `requestId`；文字用 `safeMdx` 跳脫；頁面不存在先建立；未來日期、錯誤時間、空訊息、不安全連結回 400；照片連結檢查和 `daily/photos` 共用 `relativeLink`。驗證：daily-notes 與 daily-routes 單元測試。
+  Release decision: none（還沒有介面，併入 DIARY-CHAT02）。
 - [ ] DIARY-CHAT02 聊天式的今天：「＋今天」分頁上方是往年今日（全部／年輪尺），今天的 `HH:MM` 行顯示為訊息泡泡，底部（分頁列上方）輸入列有文字框、照片、送出，送出後不必進編輯；`HH:MM` 段落在閱讀畫面顯示成時間軸。離線時訊息進 IndexedDB 佇列（照片用既有附件佇列），顯示「等待送出」，回到線上依序送出。驗證：verify-notes-diary 加一段（送出、離線送出後補送）；Carryseed 主畫面日記 App。
 - [ ] DIARY-CHAT03 換日時間：設定「日記一天結束於」（預設 04:00），`diaryToday(now, cutoff)` 取代日記裡的 `dayString(new Date())`（首頁、＋今天、輸入列、自動時間）；筆記的每日筆記不受影響。驗證：單元測試（03:59 算前一天、04:00 算當天）。
 - [ ] DIARY-LOG01 記錄：「回顧」分頁改名「記錄」，「日」卡片改成 Ray 式一天一張卡（限動、週／月／年照舊）。月份列與「已記 N 篇」、週照片列（左右滑換週，不展開整月）、捲動與週列同步；過去的一天打開時用同一張卡的完整版；卡片有大日期、標題、金句、內文、照片拼貼，最近三天展開、較早收合；今天沒內容時「聊聊」與「補寫錯過的日子」。沒整理過的日子用第一行當標題。驗證：diary-app 單元測試（拼貼排法、標題退回）、verify-notes-diary、Carryseed。

@@ -47,7 +47,7 @@ iPhone 分頁列：回顧 · 日曆 · ＋今天 · 精選 · 搜尋。電腦版
 6. **照片與影片**：加照片時讀拍攝日期，其他天拍的會問要不要放到那天；影片轉 mp4。點照片全螢幕看，可設為那天的代表照片（frontmatter `diaryCover`）。
 7. **清理**：過去開過但沒寫（或只有範本）的日子會自動移除。
 
-API：`/api/cms/daily`（開啟或建立一天，回傳 `blank`）、`daily/photos`、`daily/same-day`、`daily/search`、`daily/tags`、`daily/range`、`daily/month`。標籤和筆記的 frontmatter `tags` 分開，不互通（使用者決定）。
+API：`/api/cms/daily`（開啟或建立一天，回傳 `blank`）、`daily/photos`、`daily/append`（聊天訊息：`HH:MM 文字` 與照片加到一天的結尾）、`daily/same-day`、`daily/search`、`daily/tags`、`daily/range`、`daily/month`。標籤和筆記的 frontmatter `tags` 分開，不互通（使用者決定）。
 
 ## 先不做（PWA 限制或非核心）
 

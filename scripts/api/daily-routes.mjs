@@ -53,6 +53,20 @@ export function inboxFileEntry({ url, name, size, extension, caption }) {
 }
 
 /**
+ * A relative link into a day's folder: no leading slash, `..`, spaces,
+ * brackets or quotes.
+ *
+ * @param {unknown} url
+ */
+function relativeLink(url) {
+  return (
+    typeof url === 'string' &&
+    /^(?!\/)[^\\()\s<>"]+$/u.test(url) &&
+    !url.split('/').includes('..')
+  );
+}
+
+/**
  * Quick capture routes: adding to the workspace inbox, opening a daily
  * note and listing the daily notes of a month.
  *
@@ -180,6 +194,37 @@ export function createDailyRoutes({
       },
     },
     {
+      // 日記 chat: one message (a time, text and uploaded photos) added to a day.
+      method: 'POST',
+      path: '/api/cms/daily/append',
+      handler: async ({ req, res }) => {
+        const payload = parseJsonObject(await getRequestBody(req));
+        await workspaces.require(payload.workspaceId);
+        const urls = payload.urls ?? [];
+        if (
+          !Array.isArray(urls) ||
+          urls.length > 20 ||
+          !urls.every(relativeLink)
+        )
+          throw new ContentError('urls must be relative links', 400);
+        const text = safeMdx(String(payload.text ?? '').slice(0, 20000));
+        if (!text && !urls.length)
+          throw new ContentError('Message is empty', 400);
+        const { page, added } = await daily.append(
+          payload.workspaceId,
+          String(payload.day ?? ''),
+          {
+            time: String(payload.time ?? ''),
+            text,
+            urls,
+            today: dayString(new Date()),
+          }
+        );
+        sendJson(res, added ? 201 : 200, { post: detail(page), added });
+        return;
+      },
+    },
+    {
       // 日記: photos taken on another day, already uploaded into that day's folder.
       method: 'POST',
       path: '/api/cms/daily/photos',
@@ -187,16 +232,7 @@ export function createDailyRoutes({
         const payload = parseJsonObject(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
         const urls = payload.urls;
-        if (
-          !Array.isArray(urls) ||
-          !urls.length ||
-          !urls.every(
-            (url) =>
-              typeof url === 'string' &&
-              /^(?!\/)[^\\()\s<>"]+$/u.test(url) &&
-              !url.split('/').includes('..')
-          )
-        )
+        if (!Array.isArray(urls) || !urls.length || !urls.every(relativeLink))
           throw new ContentError('urls must be relative links', 400);
         const page = await daily.addPhotos(
           payload.workspaceId,
