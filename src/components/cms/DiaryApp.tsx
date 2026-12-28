@@ -162,8 +162,10 @@ export function diaryExcerpt(markdown: string) {
   return (
     withoutAlerts(diaryText(markdown))
       .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-      // Headings and MDX escapes (`https\://`) read as plain text.
-      .replace(/(^|\n)#{1,6}\s+/g, '$1')
+      // The template's headings (「## 今天」) and chat stamps (`10:57`) aren't the day's words.
+      .replace(/^#{1,6}\s.*$/gm, '')
+      .replace(/^\d{1,2}:\d{2}\s*/gm, '')
+      // MDX escapes (`https\://`) read as plain text.
       .replace(/\\([^\s\w])/g, '$1')
       .replace(/\*\*|__/g, '')
       .replace(/https?:\/\/\S+/g, '')
@@ -970,7 +972,7 @@ function DiaryPeriodCard({
 }
 
 /** A day card's title: its first line of words, skipping headings and the time. */
-export function diaryCardTitle(markdown: string) {
+export function diaryCardTitle(markdown: string, max = 40) {
   const line = withoutAlerts(diaryText(markdown))
     .split('\n')
     // Headings are the template's structure (「## 今天」), not what was written.
@@ -984,7 +986,7 @@ export function diaryCardTitle(markdown: string) {
         .trim()
     )
     .find(Boolean);
-  return line && line.length > 40 ? `${line.slice(0, 39)}…` : line;
+  return line && line.length > max ? `${line.slice(0, max - 1)}…` : line;
 }
 
 const weekdayOf = (day: string) =>
@@ -994,6 +996,9 @@ const weekdayOf = (day: string) =>
  * 記錄's day card, after Ray: a big date, a title, the words and a collage.
  * Folded, it is three lines and one photo; a tap unfolds it.
  */
+/** The card last opened from 記錄; coming back scrolls to it, as a native list does. */
+let returnDay: string | undefined;
+
 function DiaryDayCard({
   entry,
   onOpenDay,
@@ -1004,9 +1009,26 @@ function DiaryDayCard({
   const cover = diaryCover(entry);
   const title =
     entry.summaryTitle ?? diaryCardTitle(entry.markdown) ?? '（只有照片）';
+  // Without a summary, the preview goes on after the line the title already shows.
+  // Cleaned like the excerpt, so a link in the first line still matches.
+  const line = diaryExcerpt(
+    diaryCardTitle(entry.markdown, Number.POSITIVE_INFINITY) ?? ''
+  );
+  const excerpt = diaryExcerpt(entry.markdown);
+  const preview =
+    entry.summary ??
+    (line && excerpt.startsWith(line)
+      ? excerpt.slice(line.length).trim()
+      : excerpt);
   return (
     <article id={`diary-day-${entry.day}`} className="diary-card folded">
-      <button type="button" onClick={() => onOpenDay(entry.day)}>
+      <button
+        type="button"
+        onClick={() => {
+          returnDay = entry.day;
+          onOpenDay(entry.day);
+        }}
+      >
         <span className="diary-card-date">
           <b>{Number(entry.day.slice(8))}</b>
           <span>
@@ -1015,7 +1037,7 @@ function DiaryDayCard({
         </span>
         <span className="diary-card-fold">
           <strong>{title}</strong>
-          <span>{entry.summary ?? diaryExcerpt(entry.markdown)}</span>
+          {preview && <span>{preview}</span>}
         </span>
         {cover && <img src={cover} alt="" loading="lazy" />}
       </button>
@@ -1252,6 +1274,28 @@ export function DiaryHome({
   }, [workspaceId, today]);
   const weeks = diaryWeeks(entries ?? []);
   const periods = diaryPeriods(entries ?? [], by);
+  // Taken when the list mounts, so the re-render right after a tap doesn't use it up.
+  const [returnTo] = useState(() => {
+    const day = returnDay;
+    returnDay = undefined;
+    return day;
+  });
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!returnTo || !entries || restored.current) return;
+    const card = document.getElementById(`diary-day-${returnTo}`);
+    if (card) {
+      restored.current = true;
+      // After the frame: opening a view scrolls the page to the top first.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => card.scrollIntoView({ block: 'center' }))
+      );
+      return;
+    }
+    const index = periods.findIndex((item) => item.key === returnTo);
+    if (index >= shown) setShown(index + 1);
+    else restored.current = true;
+  }, [returnTo, entries, shown, periods]);
   const thisWeek = weeks.find((week) => week.from === weekStart(today));
   const rings: Ring[] = [
     ...(thisWeek
