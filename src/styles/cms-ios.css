@@ -64,6 +64,11 @@
 .cms-tabbar { display: none; }
 .cms-large-title { display: none; }
 
+/* Every size (HIG07): 帳本 shares the system accent and amount colours with 筆記 and 日記.
+   Here, not in finance.css: the public blog's charts load finance.css without these tokens. */
+html:root, html.dark:root { --fin-accent: var(--ios-tint); --fin-positive: var(--ios-positive); --fin-negative: var(--ios-negative); }
+.fin-app button.fin-primary { border-color: var(--ios-tint); background: var(--ios-tint); color: var(--ios-on-tint); }
+
 /* iPhone (HIG): 筆記, 日記 and 帳本 take the iOS system colours instead of their own. */
 @media (pointer: coarse) and (max-width: 640px) {
   /* html: beats :root.dark in finance.css and cms-tokens.css whatever the load order. */

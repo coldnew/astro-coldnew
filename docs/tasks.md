@@ -4106,3 +4106,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   Release decision: patch（修正）。
 - [x] HIG02a 導覽列字發糊（2026-12-28）：iPhone Safari 在導覽列從毛玻璃漸變成透明後（切換日記分頁時），列上的文字留下模糊殘影，要捲一下才清楚。拿掉 `.cms-topbar` 的 background／border 漸變。驗證：Carryseed 日記 日曆→記錄後導覽列文字清楚。
   Release decision: patch（修正）。
+- [x] HIG07a 桌面帳本顏色（2026-12-28）：`--fin-accent`／`--fin-positive`／`--fin-negative` 在所有尺寸對應 `--ios-tint`／`--ios-positive`／`--ios-negative`，`.fin-primary` 改藍底；覆寫寫在 cms-ios.css（公開 blog 圖表載入 finance.css 但沒有 `--ios-*`）。驗證：理財示範 1440×900 淺色與深色、test:fast、verify-notes-finance-app、verify-notes-finance-entry-sheet、verify-notes-finance-invest。
+  Release decision: minor（介面改版）。

@@ -26,6 +26,9 @@
 - HIG04 字級：手機上的字對到 HIG 文字樣式（Body 17、Subheadline 15、Footnote 13、Caption 12、最小 11），清掉 11px 以下；帳本先處理。
 - HIG05 顏色：帳本與日記在手機上改用 `--ios-*` 語意色（label、secondaryLabel、grouped 背景、系統藍／綠／紅），深色模式用提高一層的背景；文字對比 ≥ 4.5:1。
 - HIG06 Sheet 與動作：sheet 有拖曳把手、medium／large 高度、左「取消」右「完成」；破壞性動作紅色並確認。
-- HIG07 桌面版（macOS HIG）：側欄、工具列、視窗標題，另開計畫。
+- HIG07 桌面版（macOS HIG）。Mac 視窗 1440×900 看過三個 app 與設定後，分成小步：
+  - HIG07a 顏色（完成）：帳本在所有尺寸用系統藍、綠、紅，主要按鈕由黑底改藍底，和筆記、日記一致。覆寫放在 cms-ios.css，因為公開 blog 的圖表也載入 finance.css。
+  - HIG07b 帳本標題：「理財 理財示範」和左上工作區名稱重複，改成只顯示分頁名稱（總覽、交易…），和 iPhone 的大標題一致。
+  - HIG07c 設定視窗：關閉鈕改成 macOS 的左上或「完成」，側欄選取改成強調色底，不只是焦點框。
 
 每一步都要：Carryseed 在虛擬 iPhone 看筆記、帳本、日記三個 app（點主畫面圖示），對應的 `verify:*` 檢查通過。
