@@ -574,6 +574,25 @@
   /* Sheets on <body> that take the bottom edge: inline AI, block selection. */
   /* Finance dialogs are role=dialog divs (editor, import), not <dialog>. */
   body:has(.cms-inline-ai-sheet, .cms-block-selection-tools, .fin-dialog-backdrop) .cms-tabbar { display: none; }
+  /* 帳本 panels (HIG): bottom sheets; the actions stay pinned at the bottom, in thumb reach.
+     Panels that close on Escape (forms) get the grabber and pull-to-close (ios-gestures.ts). */
+  .fin-dialog-backdrop { place-items: end stretch; padding: 0; background: color-mix(in srgb, var(--ios-scrim) calc(100% - var(--sheet-pull, 0) * 100%), transparent); }
+  .fin-dialog {
+    width: 100%; max-height: calc(100dvh - var(--keyboard-bottom, 0px) - max(12px, env(safe-area-inset-top)));
+    margin-bottom: var(--keyboard-bottom, 0px); padding: 8px 16px 0; border-radius: 12px 12px 0 0;
+    background: var(--ios-cell);
+  }
+  form.fin-dialog::before { content: ''; display: block; width: 36px; height: 5px; margin: 0 auto 10px; border-radius: 999px; background: var(--ios-label-3); }
+  form.fin-dialog:has(:is(input:not([type='date']), select, textarea):focus)::before { visibility: hidden; }
+  .fin-dialog header h2 { text-align: center; font-size: 17px; font-weight: 600; }
+  .fin-dialog footer {
+    position: sticky; bottom: 0; z-index: 1; margin: 14px -16px 0; padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+    background: var(--ios-bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+    border-top: .5px solid var(--ios-separator);
+  }
+  .fin-app .fin-dialog footer button { min-height: 44px; padding-inline: 14px; border-radius: 10px; font-size: 17px; }
+  .fin-app .fin-dialog footer button.fin-primary { border-color: var(--ios-tint); background: var(--ios-tint); color: var(--ios-on-tint); font-weight: 600; }
+  .fin-app .fin-dialog footer button.fin-danger { border-color: transparent; background: transparent; color: var(--ios-red); }
   /* Tag picker: a full-width sheet at the top so the iOS keyboard never covers
      the field or the matches (it opens with the keyboard up). Inline placement
      from menu-placement is overridden. */

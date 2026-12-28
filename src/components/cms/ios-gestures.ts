@@ -12,6 +12,8 @@ const SHEETS = [
   ".cms-context-menu[aria-label='工作區操作']",
   '.cms-workspace-menu[open] > div',
   '.fin-entry-sheet:popover-open',
+  // 帳本's edit panels: forms that close on Escape (TransactionEditor, ScheduleEditor).
+  'form.fin-dialog',
 ].join(', ');
 /** Fields that raise the keyboard; checkboxes and the like do not. */
 const TYPING =
