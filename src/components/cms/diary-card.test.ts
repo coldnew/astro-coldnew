@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { diaryCardTitle, diaryExcerpt } from './DiaryApp';
+import { diaryCardTitle, diaryExcerpt, periodRings } from './DiaryApp';
 
 test('a day card is titled by its first written line, not the template heading or time', () => {
   expect(diaryCardTitle('## 今天\n\n21:05 吃了**拉麵**\n\n晚上散步')).toBe(
@@ -27,4 +27,33 @@ test('the card preview logic: the excerpt starts with the full title line', () =
   const line = diaryExcerpt(diaryCardTitle(md, Number.POSITIVE_INFINITY) ?? '');
   expect(diaryExcerpt(md).startsWith(line)).toBe(true);
   expect(diaryExcerpt(md).slice(line.length).trim()).toBe('網址： 這邊寫');
+});
+
+test('story circles: 今日, 本週, 上週 and 本月, only when written', () => {
+  const day = (d: string) => ({
+    day: d,
+    path: `${d}.mdx`,
+    id: d,
+    markdown: 'x',
+  });
+  // 2026-12-28 is a Monday: 本週 is only today, 上週 is 12/21–12/27.
+  const rings = periodRings(
+    [
+      day('2026-12-28'),
+      day('2026-12-24'),
+      day('2026-12-20'),
+      day('2026-12-02'),
+      day('2026-11-30'),
+    ],
+    '2026-12-28'
+  );
+  expect(
+    rings.map((ring) => [ring.label, ring.entries.map((e) => e.day)])
+  ).toEqual([
+    ['今日', ['2026-12-28']],
+    ['本週', ['2026-12-28']],
+    ['上週', ['2026-12-24']],
+    ['本月', ['2026-12-02', '2026-12-20', '2026-12-24', '2026-12-28']],
+  ]);
+  expect(periodRings([day('2026-11-30')], '2026-12-28')).toEqual([]);
 });

@@ -4118,3 +4118,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   Release decision: patch（日記互動調整）。
 
 - [x] DIARY-CARD03 記錄卡片摘要與返回位置：`diaryExcerpt` 略過範本標題與 `HH:MM` 時間戳；沒有 AI 摘要時，預覽從標題那行之後接著顯示；從某一天返回記錄時捲回剛才點的卡片（列表掛載時取用，必要時多載入幾張）。驗證：test:fast 1838 通過、verify-notes-diary、format、Carryseed 實機看卡片與返回。Release decision: patch（日記列表的小修正）。
+
+- [x] DIARY-RING01 限動加入今日、上週、本月：`periodRings` 依今天算出今日／本週／上週／本月，有寫才出現，排在年度回顧之後、那年今日之前；key 含篇數與最後更新時間，多寫一篇會重新亮起。驗證：test:fast 1839、verify-notes-diary、format、Carryseed 實機。Release decision: patch（日記首頁的小改進）。

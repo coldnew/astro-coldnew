@@ -768,7 +768,54 @@ const readSeen = (): string[] => {
 
 type Ring = { key: string; label: string; entries: DiaryEntry[] };
 
-/** Instagram-style circles: 本週, then each earlier year of today's date. */
+/**
+ * 今日, 本週, 上週 and 本月, each only when it has a written day, oldest day
+ * first. A key changes when a day is added, so the circle lights up again.
+ */
+export function periodRings(entries: DiaryEntry[], today: string): Ring[] {
+  const sorted = [...entries].sort((a, b) => a.day.localeCompare(b.day));
+  const week = weekStart(today);
+  const lastWeekDate = noon(week);
+  lastWeekDate.setDate(lastWeekDate.getDate() - 7);
+  const lastWeek = dayString(lastWeekDate);
+  const month = today.slice(0, 7);
+  const ring = (key: string, label: string, list: DiaryEntry[]) =>
+    list.length
+      ? [
+          {
+            key: `${key}:${list.length}:${list.at(-1)?.updatedAt ?? ''}`,
+            label,
+            entries: list,
+          },
+        ]
+      : [];
+  return [
+    ...ring(
+      `today:${today}`,
+      '今日',
+      sorted.filter((entry) => entry.day === today)
+    ),
+    ...ring(
+      `week:${week}`,
+      '本週',
+      sorted.filter((entry) => entry.day >= week && entry.day <= today)
+    ),
+    ...ring(
+      `lastweek:${lastWeek}`,
+      '上週',
+      sorted.filter((entry) => entry.day >= lastWeek && entry.day < week)
+    ),
+    ...ring(
+      `month:${month}`,
+      '本月',
+      sorted.filter(
+        (entry) => entry.day.startsWith(month) && entry.day <= today
+      )
+    ),
+  ];
+}
+
+/** Instagram-style circles: 今日, 本週, 上週, 本月, earlier years of today, pinned #tags. */
 function DiaryRings({
   rings,
   seen,
@@ -1272,7 +1319,6 @@ export function DiaryHome({
       live = false;
     };
   }, [workspaceId, today]);
-  const weeks = diaryWeeks(entries ?? []);
   const periods = diaryPeriods(entries ?? [], by);
   // Taken when the list mounts, so the re-render right after a tap doesn't use it up.
   const [returnTo] = useState(() => {
@@ -1296,17 +1342,8 @@ export function DiaryHome({
     if (index >= shown) setShown(index + 1);
     else restored.current = true;
   }, [returnTo, entries, shown, periods]);
-  const thisWeek = weeks.find((week) => week.from === weekStart(today));
   const rings: Ring[] = [
-    ...(thisWeek
-      ? [
-          {
-            key: `week:${thisWeek.from}:${thisWeek.entries.length}`,
-            label: '本週',
-            entries: thisWeek.entries,
-          },
-        ]
-      : []),
+    ...periodRings(entries ?? [], today),
     ...past.map((entry) => ({
       key: `day:${entry.day}`,
       label: `${Number(today.slice(0, 4)) - Number(entry.day.slice(0, 4))} 年前`,
