@@ -55,7 +55,7 @@ const FIELD_LABELS: Record<string, string> = {
   allowEdits: '直接修改筆記',
   commitEdits: '自動提交',
   financeEndpoint: '理財 API 網址',
-  financeModel: '理財模型',
+  financeModel: '私人模型',
   financeAttempts: '整理次數',
   financeRetryMinutes: '重試間隔',
   repoFolders: '程式庫資料夾',
@@ -603,7 +603,9 @@ export function ServerSettings({
                       </small>
                     </label>
                     <fieldset className="notes-settings-finance-ai">
-                      <legend>理財 AI（一句話記帳、收據）</legend>
+                      <legend>
+                        私人 AI（理財與日記：記帳、收據、整理日記）
+                      </legend>
                       <label>
                         本機模型網址
                         <input

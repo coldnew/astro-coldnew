@@ -86,7 +86,7 @@
 
 - 伺服器讀該頁，把文字行（照片只帶 `alt` 與說明）交給私人 AI，指示：以第一人稱、繁體中文，寫成 3–6 句的短日記，只寫內文提到的事；同時給一個 12 字內的標題、一句從原文挑出的金句（原文照抄，不改寫），以及最多一個「之後可以追問」的問題（沒有適合的就空白）。輸出 JSON，伺服器檢查金句確實出現在原文，否則丟掉金句。
 - 沿用 `scripts/ai/ai-summary.mjs` 的 `generatePageSummary` 流程（revision 檢查、逾時與取消），只換指示文字與輸出格式。
-- 回傳預覽，使用者按「保存」才寫入 frontmatter：`summary`、`summaryTitle`、`summaryQuote`、`summaryRevision`（整理時的 revision）、`followUp`。可以先修改文字再保存。
+- 回傳預覽，使用者按「保存」才寫入 frontmatter：`summary`、`summaryTitle`、`summaryQuote`、`summaryRevision`（整理時文字的指紋 `diaryWordsHash`，只看文字、不看 frontmatter，所以保存整理本身不會讓它過期）、`followUp`。可以先修改文字再保存。
 
 **顯示**：閱讀畫面在標題下方顯示整理後的短日記卡片，底下才是原本的時間軸。之後又新增內容（revision 和 `summaryRevision` 不同）時，卡片標「有新內容」與「重新整理」。回顧卡片與限動優先使用 `summary` 當文字。
 

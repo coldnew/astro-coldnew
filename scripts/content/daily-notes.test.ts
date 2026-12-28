@@ -19,9 +19,11 @@ async function setup() {
   const store = createContentStore(root);
   let count = 0;
   const save = (payload: {
+    path?: string;
+    revision?: string;
     frontmatter: Record<string, unknown>;
     markdown: string;
-  }) => store.save({ ...payload, path: `page-${++count}.mdx` });
+  }) => store.save({ ...payload, path: payload.path ?? `page-${++count}.mdx` });
   return { store, daily: createDailyNotes({ store, save }) };
 }
 
@@ -184,4 +186,58 @@ test('a day opened more than a day late starts with the 補寫 note, and still c
   expect(await daily.prune('personal', '2026-12-28', undefined)).toEqual(
     expect.arrayContaining(['2026-12-25'])
   );
+});
+
+test('整理這一天 previews from the private model, saves to frontmatter only, and refuses stale days', async () => {
+  const { daily } = await setup();
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 20, 22) });
+  const { page } = await daily.append('personal', '2026-12-20', {
+    time: '21:05',
+    text: '吃了拉麵，湯頭很濃',
+    urls: [],
+    today: '2026-12-20',
+  });
+  const asked: Record<string, unknown>[] = [];
+  const generate = async (request: Record<string, unknown>) => {
+    asked.push(request);
+    return {
+      text: '{"summary":"晚上吃了拉麵。","title":"拉麵","quote":"湯頭很濃","followUp":"下次還去嗎？"}',
+    };
+  };
+  await expect(
+    daily.summarize('personal', page.path, 'old', generate)
+  ).rejects.toMatchObject({ status: 409 });
+  await expect(
+    daily.summarize('blog', page.path, page.revision, generate)
+  ).rejects.toMatchObject({ status: 404 });
+  const preview = await daily.summarize(
+    'personal',
+    page.path,
+    page.revision,
+    generate
+  );
+  expect(asked[0]).toMatchObject({ use: 'finance' });
+  expect(asked[0].context).toBe('21:05 吃了拉麵，湯頭很濃');
+  expect(preview).toMatchObject({
+    summary: '晚上吃了拉麵。',
+    quote: '湯頭很濃',
+  });
+  const saved = await daily.saveSummary('personal', page.path, preview);
+  expect(saved.markdown).toBe(page.markdown);
+  expect(saved.frontmatter).toMatchObject({
+    summary: '晚上吃了拉麵。',
+    summaryTitle: '拉麵',
+    summaryQuote: '湯頭很濃',
+    followUp: '下次還去嗎？',
+    summaryRevision: preview.summaryRevision,
+  });
+  await daily.append('personal', '2026-12-20', {
+    time: '23:00',
+    text: '又吃了宵夜',
+    urls: [],
+    today: '2026-12-20',
+  });
+  await expect(
+    daily.saveSummary('personal', page.path, preview)
+  ).rejects.toMatchObject({ status: 409 });
 });

@@ -297,6 +297,22 @@
 /* The words come after the heading (a 年度回顧 shows its title; a day hides it). */
 .cms-page-heading:has(> .diary-reader) { display: flex; flex-direction: column; }
 .cms-page-heading > .diary-reader { order: 1; margin-top: 1rem; }
+/* 整理這一天: the model's short entry above the day's own words. */
+.cms-page-heading > .diary-summary { order: 1; margin-top: 1rem; }
+.diary-summary { padding: 0.875rem 1rem; border-radius: 14px; background: var(--cms-surface-muted); }
+.diary-summary.preview { outline: 2px dashed var(--cms-accent); outline-offset: -2px; }
+.diary-summary h3 { margin: 0 0 0.375rem; font-size: 1.125rem; }
+.diary-summary blockquote { margin: 0 0 0.5rem; padding-left: 0.75rem; border-left: 3px solid var(--cms-accent); color: var(--cms-text-muted); font-style: italic; }
+.diary-summary p { margin: 0; line-height: 1.7; }
+.diary-summary .diary-summary-ask { margin-top: 0.5rem; color: var(--cms-text-muted); font-size: 0.9375rem; }
+.diary-summary-actions { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.625rem; }
+.diary-summary-actions:empty { display: none; }
+.diary-summary-actions span { color: var(--cms-text-muted); font-size: 0.875rem; }
+.diary-summary-actions button, .diary-summary-start { min-height: 2.25rem; padding: 0 0.875rem; border: 0; border-radius: 999px; background: var(--cms-accent); color: #fff; font: inherit; font-size: 0.9375rem; }
+.diary-summary-actions button + button { background: transparent; color: var(--cms-accent); }
+.diary-summary-start { display: inline-flex; align-items: center; gap: 0.375rem; }
+.diary-summary:has(> .diary-summary-start) { padding: 0; background: none; }
+.diary-summary [role='status'] { margin-top: 0.5rem; color: var(--cms-text-muted); font-size: 0.875rem; }
 .cms-page-heading:has(> .diary-reader) > .cms-page-icon-large { align-self: flex-start; }
 .diary-reader > * + * { margin-top: 1rem; }
 .diary-reader-photo > .diary-photo-button :is(img, video) { display: block; width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px; background: var(--cms-surface-muted); }

@@ -102,6 +102,7 @@ import {
   readDiaryQueue,
 } from './DiaryChat';
 import { DiaryDesk, DiaryMiniCalendar } from './DiaryDesk';
+import { DiarySummaryCard } from './DiarySummary';
 import { DocumentOutline } from './DocumentOutline';
 import { type DocumentTool, DocumentTools } from './DocumentTools';
 import { DraftCompareDialog } from './DraftCompareDialog';
@@ -9188,6 +9189,15 @@ export function CmsApp() {
                           imageInputRef.current?.click();
                         }
                   }
+                />
+              )}
+            {diaryReading &&
+              typeof selectedPost?.frontmatter?.daily === 'string' && (
+                <DiarySummaryCard
+                  key={selectedPath}
+                  post={selectedPost}
+                  markdown={markdown}
+                  onSaved={(post) => void syncRemotePage(post)}
                 />
               )}
             {diaryReading && (

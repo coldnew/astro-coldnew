@@ -72,7 +72,7 @@ function financeEndpointSetting(value) {
   const endpoint = normalizeGatewayEndpoint(value);
   if (providerKind(endpoint) !== 'local')
     throw new ContentError(
-      '理財 AI 只能用本機或內網的模型端點（例如 http://127.0.0.1:11434/v1）',
+      '私人 AI（理財與日記）只能用本機或內網的模型端點（例如 http://127.0.0.1:11434/v1）',
       400
     );
   return endpoint;
@@ -465,7 +465,7 @@ export function createAiService(
     const finance = payload.use === 'finance';
     if (finance && !(base.financeEndpoint && base.financeModel))
       throw aiError(
-        '請先在設定 → AI 填寫理財用的本機模型（網址與模型名稱）',
+        '請先在設定 → AI 的「私人 AI」填寫本機模型（網址與模型名稱）',
         409,
         'finance_unconfigured'
       );

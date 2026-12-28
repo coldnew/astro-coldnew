@@ -686,7 +686,7 @@ test('finance AI uses only its own local model, never the main endpoint, key or 
   expect((await ai.settings()).financeEndpoint).toBe('');
   await expect(
     ai.generate({ instruction: '記帳', context: '{}', use: 'finance' })
-  ).rejects.toThrow('理財用的本機模型');
+  ).rejects.toThrow('「私人 AI」填寫本機模型');
   await expect(
     ai.save({
       ...settings,

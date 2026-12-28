@@ -70,10 +70,11 @@ function relativeLink(url) {
  * Quick capture routes: adding to the workspace inbox, opening a daily
  * note and listing the daily notes of a month.
  *
- * @param {Pick<RouteServices, 'workspaces' | 'inbox' | 'daily' | 'detail' | 'getRequestBody' | 'sendJson' | 'BLOG_DIR'>} services
+ * @param {Pick<RouteServices, 'ai' | 'workspaces' | 'inbox' | 'daily' | 'detail' | 'getRequestBody' | 'sendJson' | 'BLOG_DIR'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createDailyRoutes({
+  ai,
   workspaces,
   inbox,
   daily,
@@ -217,6 +218,67 @@ export function createDailyRoutes({
           }
         );
         sendJson(res, added ? 201 : 200, { post: detail(page), added });
+        return;
+      },
+    },
+    {
+      // 整理這一天: a preview from the private (local) model, nothing written.
+      method: 'POST',
+      path: '/api/cms/daily/summarize',
+      handler: async ({ req, res }) => {
+        const payload = parseJsonObject(await getRequestBody(req));
+        await workspaces.require(payload.workspaceId);
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        res.on('close', cancel);
+        res.setHeader('Cache-Control', 'no-store');
+        try {
+          sendJson(
+            res,
+            200,
+            await daily.summarize(
+              payload.workspaceId,
+              String(payload.path ?? ''),
+              String(payload.revision ?? ''),
+              (request, signal) =>
+                ai.generate({ ...request, tier: 'fast' }, signal),
+              controller.signal
+            )
+          );
+        } finally {
+          res.off('close', cancel);
+        }
+        return;
+      },
+    },
+    {
+      // Saves a previewed summary to the day's frontmatter.
+      method: 'POST',
+      path: '/api/cms/daily/summary',
+      handler: async ({ req, res }) => {
+        const payload = parseJsonObject(await getRequestBody(req));
+        await workspaces.require(payload.workspaceId);
+        const text = (
+          /** @type {unknown} */ value,
+          /** @type {number} */ max
+        ) =>
+          String(value ?? '')
+            .trim()
+            .slice(0, max);
+        const summary = text(payload.summary, 600);
+        if (!summary) throw new ContentError('Summary is empty', 400);
+        const page = await daily.saveSummary(
+          payload.workspaceId,
+          String(payload.path ?? ''),
+          {
+            summary,
+            title: text(payload.title, 12),
+            quote: text(payload.quote, 120),
+            followUp: text(payload.followUp, 80),
+            summaryRevision: text(payload.summaryRevision, 16),
+          }
+        );
+        sendJson(res, 200, { post: detail(page) });
         return;
       },
     },

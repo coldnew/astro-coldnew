@@ -1259,6 +1259,7 @@ export function createWorkspaceApi({
     sendJson,
   });
   const dailyRoutes = createDailyRoutes({
+    ai,
     workspaces,
     inbox,
     daily,

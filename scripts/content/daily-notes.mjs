@@ -12,6 +12,12 @@ import {
   tagCounts,
   writtenEntries,
 } from '../../src/lib/diary-queries.ts';
+import {
+  DIARY_SUMMARY_INSTRUCTION,
+  diaryWords,
+  diaryWordsHash,
+  parseDiarySummary,
+} from '../../src/lib/diary-summary.ts';
 import { ContentError } from './content-errors.mjs';
 
 const ROOT_TITLE = '每日筆記';
@@ -22,7 +28,7 @@ const ROOT_TITLE = '每日筆記';
  * `dailyRoot: true`). A template page with `dailyTemplate: true` fills new
  * days. Requests for the same day are serialized so it is created once.
  *
- * @param {{ store: Pick<ContentStore, 'list' | 'trash' | 'purge'>, save: (payload: NotePayload) => Promise<StoredPage> }} options
+ * @param {{ store: Pick<ContentStore, 'list' | 'read' | 'trash' | 'purge'>, save: (payload: NotePayload) => Promise<StoredPage> }} options
  */
 export function createDailyNotes({ store, save }) {
   /** @type {Map<string, ReturnType<typeof create>>} */
@@ -311,7 +317,70 @@ export function createDailyNotes({ store, save }) {
       .catch(() => {});
     return run;
   }
+  /** @param {unknown} workspaceId @param {string} path */
+  async function readDay(workspaceId, path) {
+    const page = await store.read(path);
+    if (
+      page.frontmatter?.deletedAt ||
+      typeof page.frontmatter.daily !== 'string' ||
+      page.workspaceId !== workspaceId
+    )
+      throw new ContentError('找不到這一天', 404);
+    return page;
+  }
+  /**
+   * 整理這一天: a preview from the private model; nothing is written.
+   * @param {unknown} workspaceId
+   * @param {string} path
+   * @param {string} revision the revision the reader saw
+   * @param {(payload: Record<string, unknown>, signal?: AbortSignal) => Promise<{ text: string }>} generate
+   * @param {AbortSignal} [signal]
+   */
+  async function summarize(workspaceId, path, revision, generate, signal) {
+    const page = await readDay(workspaceId, path);
+    if (page.revision !== revision)
+      throw new ContentError('這一天已變更，請重新整理', 409);
+    const words = diaryWords(page.markdown);
+    if (!words) throw new ContentError('這一天還沒有內容', 400);
+    const { text } = await generate(
+      {
+        use: 'finance',
+        instruction: DIARY_SUMMARY_INSTRUCTION,
+        context: words,
+      },
+      signal
+    );
+    const result = parseDiarySummary(text, words);
+    if (!result.summary)
+      throw new ContentError('模型沒有給出整理結果，請再試一次', 502);
+    return { ...result, summaryRevision: diaryWordsHash(page.markdown) };
+  }
+  /**
+   * Saves a previewed summary to frontmatter; the writing itself is untouched.
+   * @param {unknown} workspaceId
+   * @param {string} path
+   * @param {{ summary: string, title: string, quote: string, followUp: string, summaryRevision: string }} fields
+   */
+  async function saveSummary(workspaceId, path, fields) {
+    const page = await readDay(workspaceId, path);
+    if (diaryWordsHash(page.markdown) !== fields.summaryRevision)
+      throw new ContentError('這一天在整理之後又改過了，請重新整理', 409);
+    return save({
+      path,
+      revision: page.revision,
+      frontmatter: {
+        summary: fields.summary,
+        summaryTitle: fields.title,
+        summaryQuote: fields.quote,
+        followUp: fields.followUp,
+        summaryRevision: fields.summaryRevision,
+      },
+      markdown: page.markdown,
+    });
+  }
   return {
+    summarize,
+    saveSummary,
     append,
     open,
     openYear,
