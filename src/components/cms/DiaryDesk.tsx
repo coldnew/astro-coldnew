@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Search, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { dayString } from '../../lib/date-mention';
 import {
@@ -95,13 +95,11 @@ export function DiaryMiniCalendar({
   focus,
   onFocus,
   onSearch,
-  onHighlights,
 }: {
   days: string[];
   focus: string;
   onFocus: (day: string) => void;
   onSearch: () => void;
-  onHighlights: () => void;
 }) {
   const today = dayString(new Date());
   const [month, setMonth] = useState(focus.slice(0, 7));
@@ -190,9 +188,6 @@ export function DiaryMiniCalendar({
         </div>
       </dl>
       <div className="diary-mini-links">
-        <button type="button" onClick={onHighlights}>
-          <Star size={15} aria-hidden="true" /> 精選
-        </button>
         <button type="button" onClick={onSearch}>
           <Search size={15} aria-hidden="true" /> 搜尋
         </button>

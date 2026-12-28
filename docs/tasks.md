@@ -4065,7 +4065,8 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [ ] DIARY-AI02 每晚自動整理：設定關閉／時間（預設 22:30），伺服器排程每 10 分鐘檢查，今天有內容且沒有或過期的 `summary` 就產生並保存；失敗寫錯誤紀錄。驗證：單元測試（到期判斷、已整理不重做）。
 - [ ] DIARY-AI03 回顧與限動使用 `summary`：回顧卡片、限動文字優先用整理後的短日記，沒有時照舊。驗證：diary-app 單元測試。
 - [ ] DIARY-AI04 AI 分頁（取代精選）：和日記聊天。問以前的事（`daily.search` 取最相關 20 天交給私人 AI，回答附來源日期連結）、「記到今天」開關（預設開，你的話用 DIARY-CHAT01 追加到今天，AI 回覆不進日記）、對話存在日記工作區 `.chats/`（沿用 chat-store）。沒設定私人 AI 時顯示設定說明。驗證：單元測試（只讀該工作區、雲端端點拒絕、AI 回覆不寫入日記檔）、瀏覽器用假模型端點、Carryseed。
-- [ ] DIARY-PIN01 精選移到搜尋：拿掉精選分頁，搜尋的標籤結果加「釘選／取消釘選」，`diaryHighlights` 與記錄的釘選限動不變。驗證：verify-notes-diary 改走搜尋釘選。
+- [x] DIARY-PIN01 精選移到搜尋（2026-12-28）：手機分頁列與電腦側欄拿掉「精選」，刪掉 `DiaryHighlights` 與 `highlights` 分頁。`DiarySearch` 收 `highlights`／`onPin`，搜尋剛好一個 `#標籤` 時顯示「釘選 #標籤（在記錄播放）／取消釘選」，標籤列表以星號標已釘選；`diaryHighlights` 存法與記錄的限動圈不變。搜尋摘要改用 `diaryExcerpt`。分頁列暫時四格（記錄、日曆、＋今天、搜尋），AI 分頁在 DIARY-AI04 補上。驗證：verify-notes-diary 改走搜尋釘選、確認沒有精選分頁；agent-browser 390px。
+  Release decision: minor（行為變更，併入同一版）。
 - [ ] DIARY-AI05 主動問候：首頁最上方顯示最近 7 天未處理的一個 `followUp`，「回覆」在 AI 分頁開新對話並先問那個問題，「略過」記在 `localStorage`。驗證：單元測試（挑選規則）、verify-notes-diary。
 - [ ] DIARY-LENS01（選用）睡眠與運動（放在日曆分頁）：iPhone 捷徑自動化每天 `POST /api/cms/daily/metrics`（API 權杖）寫入那天 frontmatter `sleep`／`steps`／`workout`；月曆加「日記｜睡眠｜運動」切換與月平均。音樂先不做。驗證：單元測試（權杖、欄位檢查、只寫 frontmatter）。
 - [ ] DIARY-BOOK01（選用）日記本樣式：紙張閱讀主題與字型、照片紙膠帶、iPad 橫向雙頁。驗證：Carryseed／iPad 寬度截圖。

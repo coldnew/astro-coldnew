@@ -355,16 +355,22 @@ try {
     );
     await page.locator('.diary-reader').getByText('三年前的今天。').waitFor();
     await page.locator('.diary-date').tap();
-    // 精選: pinning a #tag makes a tile and a circle on 記錄.
+    // Pinning: searching one #tag offers 釘選; it plays as a circle on 記錄.
+    assert.equal(
+      await page
+        .getByRole('navigation', { name: '日記' })
+        .getByRole('button', { name: '精選' })
+        .count(),
+      0,
+      'no 精選 tab'
+    );
     await page
       .getByRole('navigation', { name: '日記' })
-      .getByRole('button', { name: '精選' })
+      .getByRole('button', { name: '搜尋' })
       .click();
-    await page.getByRole('button', { name: '釘選 #旅行' }).click();
-    await page
-      .locator('.diary-highlight-rows')
-      .getByRole('button', { name: /^#旅行.*2 天$/ })
-      .waitFor();
+    await page.getByRole('searchbox', { name: '搜尋日記' }).fill('#旅行');
+    await page.getByRole('button', { name: /^釘選 #旅行/ }).click();
+    await page.getByRole('button', { name: '取消釘選 #旅行' }).waitFor();
     await page
       .getByRole('navigation', { name: '日記' })
       .getByRole('button', { name: '記錄' })
