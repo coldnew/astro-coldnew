@@ -472,8 +472,6 @@ html:root, html.dark:root { --fin-accent: var(--ios-tint); --fin-positive: var(-
   .notes-settings-dialog { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
   .notes-settings-dialog :is(input, textarea, pre, code, .notes-error-log details) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
   .notes-settings-layout nav.notes-settings-groups { overscroll-behavior-x: contain; }
-  .notes-settings-close-x { display: none; }
-  .notes-settings-close-done { display: inline; }
   /* The close button stays in reach however far the page scrolls. */
   .notes-settings-content > header { position: sticky; top: -16px; z-index: 2; margin: -16px -16px 0; padding: 8px 16px; background: var(--cms-bg); }
   .notes-settings-content > header button { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--ios-tint); font-size: 17px; font-weight: 600; }

@@ -8,7 +8,11 @@
 .notes-settings-layout nav span { background: var(--cms-c-ebebe8); border-radius: 5px; padding: 7px 10px; font-size: 14px; }
 .notes-settings-layout nav small { color: var(--cms-text-muted); line-height: 1.7; }
 .notes-settings-content { padding: 30px 36px; min-width: 0; }
-.notes-settings-close-done { display: none; }
+/* Mac (HIG07c): 完成 closes the sheet, and the selected page is filled with the accent. */
+@media not ((pointer: coarse) and (max-width: 640px)) {
+  .notes-settings-content > header > button:last-child { padding: 5px 14px; border: 0; border-radius: 6px; background: var(--ios-tint); color: var(--ios-on-tint); font-weight: 600; }
+  .notes-settings-layout nav .notes-settings-tab[aria-current='page'], .notes-settings-layout nav .notes-settings-tab[aria-current='page']:hover { background: var(--ios-tint); color: var(--ios-on-tint); }
+}
 .notes-settings-content header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .notes-settings-content h1 { font-size: 24px; margin: 0; }
 .notes-settings-content p, .notes-settings-content footer { color: var(--cms-text-muted); font-size: 13px; line-height: 1.7; }

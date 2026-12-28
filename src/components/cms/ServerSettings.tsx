@@ -412,12 +412,7 @@ export function ServerSettings({
                   onClose();
               }}
             >
-              <span className="notes-settings-close-x" aria-hidden="true">
-                ✕
-              </span>
-              <span className="notes-settings-close-done" aria-hidden="true">
-                完成
-              </span>
+              <span aria-hidden="true">完成</span>
             </button>
           </header>
           {page === 'preferences' && personal ? (

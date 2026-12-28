@@ -4101,7 +4101,7 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   Release decision: minor（介面改版）。
 - [x] HIG06 Sheet 與動作（2026-12-28）：盤點後，刪除前確認與紅色破壞性按鈕（`fin-ask` iOS 樣式警示）原本就有；交易刪除是可還原的軟刪除，不需確認。這次把 iPhone 上全部 `.fin-dialog` 改成底部面板（圓角上緣、`--ios-cell`、底部固定毛玻璃動作列、44pt 按鈕、儲存藍底、刪除 `--ios-red`），會處理 Escape 的表單（編輯交易、排程）加 grabber 並加入 ios-gestures 的下拉關閉；對帳、帳單付款、匯入沒有 Escape 關閉，只有底部面板、沒有 grabber。驗證：理財示範在 agent-browser iPhone 14 淺色與深色（編輯交易）、theme-tokens、test:fast、verify-notes-finance-app、verify-notes-finance-entry-sheet、verify-notes-finance-bills、verify-notes-finance-reconcile、verify-notes-mobile-topbar。
   Release decision: minor（介面改版）。
-- [ ] HIG07 桌面版 macOS HIG（另開計畫）。
+- [x] HIG07 桌面版 macOS HIG（拆成 HIG07a–c，見下）。
 - [x] AUTH-LOCK02 重啟不再登出（2026-12-28）：App 鎖定原本把「重啟後不知道最後使用時間」當成閒置，每次重啟伺服器所有裝置都要重新登入（Carryseed 上每次都被登出）。最後使用時間改存在登入檔 `seen`（每個登入最多每分鐘寫一次，存檔時只留還在的登入）；重啟後照原本的閒置規則判斷，檔案落後最多一分鐘，只會提早鎖、不會延後。驗證：notes-auth 測試（重啟後 30 秒仍登入、閒置超過鎖定時間才登出）、test:fast。
   Release decision: patch（修正）。
 - [x] HIG02a 導覽列字發糊（2026-12-28）：iPhone Safari 在導覽列從毛玻璃漸變成透明後（切換日記分頁時），列上的文字留下模糊殘影，要捲一下才清楚。拿掉 `.cms-topbar` 的 background／border 漸變。驗證：Carryseed 日記 日曆→記錄後導覽列文字清楚。
@@ -4109,4 +4109,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] HIG07a 桌面帳本顏色（2026-12-28）：`--fin-accent`／`--fin-positive`／`--fin-negative` 在所有尺寸對應 `--ios-tint`／`--ios-positive`／`--ios-negative`，`.fin-primary` 改藍底；覆寫寫在 cms-ios.css（公開 blog 圖表載入 finance.css 但沒有 `--ios-*`）。驗證：理財示範 1440×900 淺色與深色、test:fast、verify-notes-finance-app、verify-notes-finance-entry-sheet、verify-notes-finance-invest。
   Release decision: minor（介面改版）。
 - [x] HIG07b 桌面帳本標題（2026-12-28）：`fin-app-header` 的 h1 由「理財＋工作區名稱」改成目前分頁名稱，移除不再使用的 `workspaceName` prop（FinanceApp、CmsApp）。驗證：理財示範 1440×900、tsc、test:fast、verify-notes-finance-app、verify-notes-finance-bills、verify-notes-mobile-topbar。
+  Release decision: patch（介面調整）。
+- [x] HIG07c 桌面設定視窗（2026-12-28）：關閉鈕在所有尺寸都顯示「完成」（移除 ✕ 與兩個切換 class；aria-label 仍是「關閉設定」），桌面版為藍底按鈕；側欄 `aria-current` 頁面改 `--ios-tint` 底與 `--ios-on-tint` 字。驗證：1440×900 淺色與深色、test:fast、tsc、verify-notes-ai-status、verify-notes-preferences、verify-notes-about、verify-workspace-backup、verify-notes-mobile-topbar。
   Release decision: patch（介面調整）。
