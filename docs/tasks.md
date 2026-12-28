@@ -4112,3 +4112,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   Release decision: patch（介面調整）。
 - [x] HIG07c 桌面設定視窗（2026-12-28）：關閉鈕在所有尺寸都顯示「完成」（移除 ✕ 與兩個切換 class；aria-label 仍是「關閉設定」），桌面版為藍底按鈕；側欄 `aria-current` 頁面改 `--ios-tint` 底與 `--ios-on-tint` 字。驗證：1440×900 淺色與深色、test:fast、tsc、verify-notes-ai-status、verify-notes-preferences、verify-notes-about、verify-workspace-backup、verify-notes-mobile-topbar。
   Release decision: patch（介面調整）。
+- [x] REL v1.11.0 草稿（2026-12-28）：`release:prepare 1.11.0 --source b5e300af --write`，Unreleased 整理成定稿說明（日記聊天與私人 AI、Apple HIG 重新設計、App 鎖定重啟不登出）。未建立 tag、未 push、未部署。
+  Release decision: minor（v1.11.0）。
