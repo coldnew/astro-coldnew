@@ -4103,3 +4103,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [ ] HIG07 桌面版 macOS HIG（另開計畫）。
 - [x] AUTH-LOCK02 重啟不再登出（2026-12-28）：App 鎖定原本把「重啟後不知道最後使用時間」當成閒置，每次重啟伺服器所有裝置都要重新登入（Carryseed 上每次都被登出）。最後使用時間改存在登入檔 `seen`（每個登入最多每分鐘寫一次，存檔時只留還在的登入）；重啟後照原本的閒置規則判斷，檔案落後最多一分鐘，只會提早鎖、不會延後。驗證：notes-auth 測試（重啟後 30 秒仍登入、閒置超過鎖定時間才登出）、test:fast。
   Release decision: patch（修正）。
+- [x] HIG02a 導覽列字發糊（2026-12-28）：iPhone Safari 在導覽列從毛玻璃漸變成透明後（切換日記分頁時），列上的文字留下模糊殘影，要捲一下才清楚。拿掉 `.cms-topbar` 的 background／border 漸變。驗證：Carryseed 日記 日曆→記錄後導覽列文字清楚。
+  Release decision: patch（修正）。

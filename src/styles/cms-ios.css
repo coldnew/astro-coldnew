@@ -247,7 +247,7 @@
   .cms-large-title[data-collapsed] .cms-large-title-inline { opacity: 1; }
   .cms-shell:has(.cms-large-title) .cms-topbar > span { display: none; }
   .cms-shell:has(.cms-large-title) .cms-mobile-workspace-picker select { color: var(--ios-tint); font-weight: 400; }
-  .cms-topbar { transition: background-color .2s ease, border-color .2s ease; }
+  /* No fade on the bar: iOS Safari leaves its text blurred after animating to clear. */
   .cms-shell:has(.cms-large-title:not([data-collapsed])) .cms-topbar {
     background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom-color: transparent;
   }
