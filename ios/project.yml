@@ -21,6 +21,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        NSFaceIDUsageDescription: 用 Face ID 登入筆記，不必每次輸入密碼。
         # Long-press the icon: open one app directly. The type is the path to load.
         UIApplicationShortcutItems:
           - UIApplicationShortcutItemType: /diary

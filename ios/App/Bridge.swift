@@ -21,6 +21,20 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
           "app": "ios",
           "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
         ], nil)
+    case "hasKey":
+      replyHandler(AppKey.exists ? "saved" : AppKey.available ? "none" : "unavailable", nil)
+    case "saveKey":
+      guard let key = body["key"] as? String else { return replyHandler(nil, "no key") }
+      replyHandler(AppKey.save(key), nil)
+    case "unlock":
+      Task { @MainActor in
+        if let key = await AppKey.unlock() { replyHandler(key, nil) } else {
+          replyHandler(nil, "已取消 Face ID")
+        }
+      }
+    case "forgetKey":
+      AppKey.forget()
+      replyHandler(true, nil)
     default:
       replyHandler(nil, "unknown message \(type)")
     }

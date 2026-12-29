@@ -7,7 +7,9 @@
 - `ios/project.yml`：XcodeGen 設定（`.xcodeproj` 不進 git）；`ios/build.sh` 產生 Carryseed 可安裝的 ad-hoc 簽章 `.ipa`。
 - `App/WebShell.swift`：WKWebView，`limitsNavigationsToAppBoundDomains` 加上 Info.plist 的 `WKAppBoundDomains`（`coldnew.duckdns.org`），service worker 才能在 App 裡運作；其他網站改用 Safari 開。
 - `App/Bridge.swift`：網頁 `await window.webkit.messageHandlers.native.postMessage({ type })` 呼叫原生，只接受本伺服器主頁面的訊息。
-- 之後：`PhotoUploads.swift`（背景 URLSession 上傳原圖）、`LocalPhotos.swift`（未傳完的照片以自訂網址給網頁顯示）、`AppLock.swift`（Face ID＋Keychain）；網頁端 `native-bridge.ts` 只在 App 裡啟用。
+- `App/AppKey.swift`：Face ID 登入。密碼登入後登入頁向伺服器要一把 App 金鑰（`/api/auth/app-key/create`），交給 App 存進鑰匙圈（Face ID 保護，換臉即失效）；之後登入頁請 App 以 Face ID 取出，換成工作階段（`/api/auth/app-key/login`）。設定 → 密碼的「移除所有 Face ID 登入」一併撤銷。
+- 長按圖示：日記／筆記／帳本 快速動作（`UIApplicationShortcutItems`，類型就是路徑）；平常開啟 `/app` 啟動器。
+- 之後：`PhotoUploads.swift`（背景 URLSession 上傳原圖）、`LocalPhotos.swift`（未傳完的照片以自訂網址給網頁顯示）；網頁端 `native-bridge.ts` 只在 App 裡啟用。
 
 ## 測試結果（2026-12-29，Carryseed iOS 27）
 

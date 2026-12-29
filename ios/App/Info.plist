@@ -20,6 +20,8 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>用 Face ID 登入筆記，不必每次輸入密碼。</string>
 	<key>UIApplicationShortcutItems</key>
 	<array>
 		<dict>
