@@ -4128,3 +4128,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] IMG-UPLOAD01 日記照片先存手機、背景上傳：`DIARY_APP` 裡 `uploadImage` 先用 `queuePhoto` 存進 IndexedDB（顯示立即可用），再呼叫 `uploadQueuedPhotos()` 背景上傳原圖（raw bytes，不再 base64）；`uploadQueuedPhotos` 改成一次只跑一輪、期間的呼叫讓它再跑一次，避免多張照片重複上傳。只用在不會發佈的日記；筆記照舊直接上傳。HEIC 或超過 20 MB 的照片照舊直接上傳。`_offline` 照片網址也加 `&w=1600`。驗證：test:fast 1840、verify-notes-diary／diary-offline-sync／offline-attachments／images（chromium）。Release decision: patch（日記加照片更快，資料格式沿用既有離線照片）。
 
 - [x] IMG-UPLOAD02 回到 App 立刻續傳照片：iOS PWA 在背景會被暫停，`startOfflineMirror` 加上 `visibilitychange`，畫面回到前景時只呼叫 `uploadQueuedPhotos()`（不跑整輪鏡像），不用等 10 分鐘那一輪。驗證：test:fast 1840、verify-notes-diary-offline-sync／offline-attachments（chromium）。Release decision: patch。
+
+- [x] IOS01 Swift iOS App 外殼測試：`ios/`（XcodeGen、WKWebView、App-Bound Domains、原生訊息橋接、`build.sh` 產生 ad-hoc 簽章 ipa）。Carryseed 上驗證：登入、service worker 註冊並控制頁面、原生訊息往返、飛航模式下日記與 記錄 仍可開啟。結果與架構記在 `docs/ios-app-plan.md`。Release decision: none（App 尚未提供給使用者，網頁與 PWA 不變）。
