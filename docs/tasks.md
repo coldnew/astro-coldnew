@@ -4126,3 +4126,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] IMG-PREVIEW01 照片顯示用縮小版，原圖保留：`/api/workspace/assets?path=…&w=1600` 對 300 KB 以上的 JPEG／PNG／WebP 回傳縮小的 WebP（`scripts/content/image-preview.mjs`，快取在 `.generated/image-previews/`，可刪除重建，原檔不動）；`noteImageUrl` 對照片加上 `&w=1600`，影片與其他附件不變；service worker 對看過的照片改成先用裝置上的副本，背景再更新。驗證：image-preview 單元測試、test:fast、verify-notes-images／diary／pwa／offline-reading／diary-offline-sync（chromium）。Release decision: patch（使用者可感的載入速度改進，不改資料格式）。
 
 - [x] IMG-UPLOAD01 日記照片先存手機、背景上傳：`DIARY_APP` 裡 `uploadImage` 先用 `queuePhoto` 存進 IndexedDB（顯示立即可用），再呼叫 `uploadQueuedPhotos()` 背景上傳原圖（raw bytes，不再 base64）；`uploadQueuedPhotos` 改成一次只跑一輪、期間的呼叫讓它再跑一次，避免多張照片重複上傳。只用在不會發佈的日記；筆記照舊直接上傳。HEIC 或超過 20 MB 的照片照舊直接上傳。`_offline` 照片網址也加 `&w=1600`。驗證：test:fast 1840、verify-notes-diary／diary-offline-sync／offline-attachments／images（chromium）。Release decision: patch（日記加照片更快，資料格式沿用既有離線照片）。
+
+- [x] IMG-UPLOAD02 回到 App 立刻續傳照片：iOS PWA 在背景會被暫停，`startOfflineMirror` 加上 `visibilitychange`，畫面回到前景時只呼叫 `uploadQueuedPhotos()`（不跑整輪鏡像），不用等 10 分鐘那一輪。驗證：test:fast 1840、verify-notes-diary-offline-sync／offline-attachments（chromium）。Release decision: patch。

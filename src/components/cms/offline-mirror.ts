@@ -80,7 +80,15 @@ export function startOfflineMirror() {
   const first = window.setTimeout(run, 5000);
   const timer = window.setInterval(run, 10 * 60 * 1000);
   window.addEventListener('online', run);
+  // iOS pauses the app in the background: photos left waiting go on as soon
+  // as it is back on screen (only the photos, not the whole mirror round).
+  const resume = () => {
+    if (document.visibilityState === 'visible')
+      void uploadQueuedPhotos().catch(() => 0);
+  };
+  document.addEventListener('visibilitychange', resume);
   return () => {
+    document.removeEventListener('visibilitychange', resume);
     controller.abort();
     clearTimeout(first);
     clearInterval(timer);
