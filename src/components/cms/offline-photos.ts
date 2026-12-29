@@ -86,6 +86,8 @@ export async function queuePhoto(
   workspaceId: string
 ): Promise<{ fileName: string; url: string; path: string }> {
   if (!crypto.subtle) throw new Error('離線加入照片需要使用 HTTPS 網址');
+  // An empty file can never upload; it would stay 待同步 for good.
+  if (!file.size) throw new Error(`「${file.name}」是空的檔案`);
   if (file.size > MAX_BYTES)
     throw new Error(`「${file.name}」超過離線照片 20 MB 上限`);
   const bytes = await file.arrayBuffer();
@@ -143,9 +145,14 @@ export function uploadQueuedPhotos(): Promise<number> {
 }
 
 async function uploadRound() {
-  const photos = (await run('readonly', (store) =>
+  const queued = (await run('readonly', (store) =>
     store.getAll()
   )) as QueuedPhoto[];
+  // Queued before empty files were refused: they can never upload.
+  for (const photo of queued)
+    if (!photo.bytes.byteLength)
+      await run('readwrite', (store) => store.delete(photo.url));
+  const photos = queued.filter((photo) => photo.bytes.byteLength);
   let sent = 0;
   for (const photo of photos) {
     const query = new URLSearchParams({

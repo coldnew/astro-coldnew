@@ -4136,3 +4136,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] A11Y-CHEVRON01 手機設定清單（HIG 重設計 `442ec8a6` 起）與帳本帳戶群組的 `::after`／`::before` 箭頭「›」被算進按鈕的無障礙名稱（「主畫面 App ›」），VoiceOver 會唸出，也讓 verify-notes-pwa-settings 在手機寬度找不到按鈕。改用 CSS 替代文字 `content: '›' / ''`。驗證：verify-notes-pwa-settings（chromium、webkit）通過。Release decision: patch（無障礙修正）。
 
 - [x] DIARY-PHOTO-FIX01 日記輸入列附照片送出失敗（「400: urls must be relative links」）：`2fd479ad` 讓日記照片先存在手機、網址是 `/blog/_offline/<資料夾>/<sha256>.<副檔名>`，但 `daily/append`、`daily/photos` 只收相對連結。兩個路由改成也接受這個固定格式（其他絕對路徑仍拒絕）。在 Carryseed 的 iPhone App 測試時發現。驗證：daily-routes 測試新增離線照片與 `/etc/passwd` 案例，10 個通過。Release decision: patch（修正日記送照片）。
+
+- [x] DIARY-PHOTO-FIX02 空照片：裝置交出 0 位元組的照片時（在 Carryseed 的虛擬 iPhone 上，相簿給 App 的照片都是空的），日記會插入以空內容雜湊 `e3b0c442…` 命名的破圖，且伺服器拒收（`!size`），永遠留在「待同步」。`queuePhoto` 現在拒收空檔案並顯示錯誤，每輪上傳前也會清掉之前排進去的空照片。驗證：test:fast 1842 通過；verify-notes-offline-attachments、verify-notes-diary、verify-notes-diary-offline-sync（chromium）通過。Release decision: patch（修正日記照片佇列）。
