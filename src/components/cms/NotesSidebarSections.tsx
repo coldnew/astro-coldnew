@@ -1,4 +1,6 @@
 import {
+  CalendarDays,
+  CalendarRange,
   ChevronDown,
   ChevronRight,
   Download,
@@ -7,7 +9,12 @@ import {
   FolderPlus,
   GitBranch,
   Globe,
+  Home,
+  Inbox as InboxIcon,
+  Library as LibraryIcon,
+  ListTodo,
   MessageSquare,
+  MessageSquarePlus,
   MoreHorizontal,
   Plus,
   Settings,
@@ -17,9 +24,11 @@ import {
   SunMoon,
   Trash2,
   Upload,
+  Wallet,
   X,
 } from 'lucide-react';
-import type { KeyboardEvent, SyntheticEvent } from 'react';
+import type { ComponentProps, KeyboardEvent, SyntheticEvent } from 'react';
+import { MiniCalendar } from './MiniCalendar';
 import type { PostSummary } from './post-values';
 import { TemplateMenu } from './TemplateMenu';
 import { readThemePreference, type ThemePreference } from './theme';
@@ -438,5 +447,125 @@ export function SidebarHeader({
         <SquarePen size={18} aria-hidden="true" />
       </button>
     </div>
+  );
+}
+
+/** The sidebar's quick actions: home, today (with a day picker), 待辦, 理財, capture, chat, library. */
+export function SidebarQuickNav({
+  view,
+  showHome,
+  finance,
+  calendar,
+  onHome,
+  onToday,
+  onPickDay,
+  onTasks,
+  onFinance,
+  onCapture,
+  onNewChat,
+  onLibrary,
+}: {
+  view: string;
+  showHome: boolean;
+  finance: boolean;
+  calendar: Omit<ComponentProps<typeof MiniCalendar>, 'onPick'>;
+  onHome: () => void;
+  onToday: () => void;
+  onPickDay: (day: string) => void;
+  onTasks: () => void;
+  onFinance: () => void;
+  onCapture: () => void;
+  onNewChat: () => void;
+  onLibrary: () => void;
+}) {
+  return (
+    <nav className="cms-side-nav" aria-label="快速動作">
+      {showHome && (
+        <button
+          className="cms-home-nav cms-on-tabbar"
+          type="button"
+          onClick={onHome}
+        >
+          <Home size={16} aria-hidden="true" /> 工作區首頁
+        </button>
+      )}
+      <div className="cms-side-row">
+        <button
+          className="cms-home-nav"
+          type="button"
+          title="今天的每日筆記（⌘⇧D）"
+          onClick={onToday}
+        >
+          <CalendarDays size={16} aria-hidden="true" /> 今天
+        </button>
+        {/* Other days are one click away instead of a calendar that
+        always takes a fifth of the sidebar. */}
+        <details className="cms-daily-picker" onKeyDown={closeOnEscape}>
+          <summary aria-label="選擇每日筆記日期" title="選擇每日筆記日期">
+            <CalendarRange size={14} aria-hidden="true" />
+          </summary>
+          <div className="cms-daily-popover">
+            <MiniCalendar
+              {...calendar}
+              onPick={(day) => {
+                document
+                  .querySelector('.cms-daily-picker')
+                  ?.removeAttribute('open');
+                onPickDay(day);
+              }}
+            />
+          </div>
+        </details>
+      </div>
+      <button
+        className="cms-home-nav cms-on-tabbar"
+        type="button"
+        aria-current={view === 'tasks' ? 'page' : undefined}
+        onClick={onTasks}
+      >
+        <ListTodo size={16} aria-hidden="true" /> 待辦
+      </button>
+      {finance && (
+        <button
+          className="cms-home-nav"
+          type="button"
+          aria-current={view === 'finance' ? 'page' : undefined}
+          onClick={onFinance}
+        >
+          <Wallet size={16} aria-hidden="true" /> 理財
+        </button>
+      )}
+      {/* Desktop shows these three as one icon row (cms-sidebar-nav.css). */}
+      <div className="cms-side-icons">
+        <button
+          className="cms-home-nav"
+          type="button"
+          title="快速記錄到收件匣（⌥⌘N）"
+          onClick={onCapture}
+        >
+          <InboxIcon size={16} aria-hidden="true" />{' '}
+          <span className="cms-side-label">快速記錄</span>
+        </button>
+        <button
+          className="cms-home-nav"
+          type="button"
+          title="新對話"
+          onClick={onNewChat}
+        >
+          <MessageSquarePlus size={16} aria-hidden="true" />{' '}
+          <span className="cms-side-label">新對話</span>
+        </button>
+        <button
+          className="cms-home-nav"
+          type="button"
+          title="頁面庫"
+          aria-current={view === 'library' ? 'page' : undefined}
+          onClick={onLibrary}
+        >
+          <LibraryIcon size={16} aria-hidden="true" />{' '}
+          <span className="cms-side-label">頁面庫</span>
+        </button>
+      </div>
+    </nav>
   );
 }

@@ -171,7 +171,6 @@ import { LargeTitle } from './LargeTitle';
 import { Library } from './Library';
 import { LinkRenameRecoveryPanel } from './LinkRenameRecoveryPanel';
 import { LocalDraftsDialog } from './LocalDraftsDialog';
-import { MiniCalendar } from './MiniCalendar';
 import { MobileEditHistory } from './MobileEditHistory';
 import { FinanceTabBar, MobileTabBar } from './MobileTabBar';
 import { blockShortcut, inlineShortcut } from './markdown-shortcuts';
@@ -187,12 +186,12 @@ import { NoteConflictReview } from './NoteConflictReview';
 import { NotePageSettings } from './NotePageSettings';
 import { NotesHome } from './NotesHome';
 import {
-  closeOnEscape,
   SidebarChats,
   SidebarFavorites,
   SidebarFooter,
   SidebarHeader,
   SidebarPagesHead,
+  SidebarQuickNav,
 } from './NotesSidebarSections';
 import { NoteTags } from './NoteTags';
 import { NotionImportDialog } from './NotionImportDialog';
@@ -333,7 +332,6 @@ import { BlockDndContext, FloatingToolbar, SortableBlock } from '@yoopta/ui';
 import {
   Bold as BoldIcon,
   CalendarDays,
-  CalendarRange,
   ChevronDown,
   Code,
   Code2,
@@ -342,16 +340,11 @@ import {
   Globe,
   Hash,
   History,
-  Home,
   ImageIcon,
-  Inbox as InboxIcon,
   Italic as ItalicIcon,
-  Library as LibraryIcon,
   Link2,
-  ListTodo,
   ListTree,
   MessageSquare,
-  MessageSquarePlus,
   MoreHorizontal,
   PanelLeft,
   Plus,
@@ -365,7 +358,6 @@ import {
   Tag as TagIcon,
   Trash2,
   Underline as UnderlineIcon,
-  Wallet,
   X,
 } from 'lucide-react';
 import {
@@ -6990,106 +6982,32 @@ export function CmsApp() {
               />
             </label>
 
-            <nav className="cms-side-nav" aria-label="快速動作">
-              {showInSidebar('home') && (
-                <button
-                  className="cms-home-nav cms-on-tabbar"
-                  type="button"
-                  onClick={() => switchWorkspace(workspaceId)}
-                >
-                  <Home size={16} aria-hidden="true" /> 工作區首頁
-                </button>
-              )}
-              <div className="cms-side-row">
-                <button
-                  className="cms-home-nav"
-                  type="button"
-                  title="今天的每日筆記（⌘⇧D）"
-                  onClick={() => void openDaily()}
-                >
-                  <CalendarDays size={16} aria-hidden="true" /> 今天
-                </button>
-                {/* Other days are one click away instead of a calendar that
-                always takes a fifth of the sidebar. */}
-                <details className="cms-daily-picker" onKeyDown={closeOnEscape}>
-                  <summary
-                    aria-label="選擇每日筆記日期"
-                    title="選擇每日筆記日期"
-                  >
-                    <CalendarRange size={14} aria-hidden="true" />
-                  </summary>
-                  <div className="cms-daily-popover">
-                    <MiniCalendar
-                      month={calendarMonth}
-                      days={dailyDays}
-                      selected={
-                        typeof selectedPost?.frontmatter?.daily === 'string'
-                          ? selectedPost.frontmatter.daily
-                          : undefined
-                      }
-                      onMonth={setCalendarMonth}
-                      weekStart={preferences.weekStart}
-                      onPick={(day) => {
-                        document
-                          .querySelector('.cms-daily-picker')
-                          ?.removeAttribute('open');
-                        setSidebarOpen(false);
-                        void openDaily(day);
-                      }}
-                    />
-                  </div>
-                </details>
-              </div>
-              <button
-                className="cms-home-nav cms-on-tabbar"
-                type="button"
-                aria-current={view === 'tasks' ? 'page' : undefined}
-                onClick={() => openTasks()}
-              >
-                <ListTodo size={16} aria-hidden="true" /> 待辦
-              </button>
-              {workspaceFeatureIds.includes('finance') && (
-                <button
-                  className="cms-home-nav"
-                  type="button"
-                  aria-current={view === 'finance' ? 'page' : undefined}
-                  onClick={() => openFinance()}
-                >
-                  <Wallet size={16} aria-hidden="true" /> 理財
-                </button>
-              )}
-              {/* Desktop shows these three as one icon row (cms-sidebar-nav.css). */}
-              <div className="cms-side-icons">
-                <button
-                  className="cms-home-nav"
-                  type="button"
-                  title="快速記錄到收件匣（⌥⌘N）"
-                  onClick={() => setCaptureOpen(true)}
-                >
-                  <InboxIcon size={16} aria-hidden="true" />{' '}
-                  <span className="cms-side-label">快速記錄</span>
-                </button>
-                <button
-                  className="cms-home-nav"
-                  type="button"
-                  title="新對話"
-                  onClick={() => void newChat()}
-                >
-                  <MessageSquarePlus size={16} aria-hidden="true" />{' '}
-                  <span className="cms-side-label">新對話</span>
-                </button>
-                <button
-                  className="cms-home-nav"
-                  type="button"
-                  title="頁面庫"
-                  aria-current={view === 'library' ? 'page' : undefined}
-                  onClick={() => openLibrary()}
-                >
-                  <LibraryIcon size={16} aria-hidden="true" />{' '}
-                  <span className="cms-side-label">頁面庫</span>
-                </button>
-              </div>
-            </nav>
+            <SidebarQuickNav
+              view={view}
+              showHome={showInSidebar('home')}
+              finance={workspaceFeatureIds.includes('finance')}
+              calendar={{
+                month: calendarMonth,
+                days: dailyDays,
+                selected:
+                  typeof selectedPost?.frontmatter?.daily === 'string'
+                    ? selectedPost.frontmatter.daily
+                    : undefined,
+                onMonth: setCalendarMonth,
+                weekStart: preferences.weekStart,
+              }}
+              onHome={() => switchWorkspace(workspaceId)}
+              onToday={() => void openDaily()}
+              onPickDay={(day) => {
+                setSidebarOpen(false);
+                void openDaily(day);
+              }}
+              onTasks={() => openTasks()}
+              onFinance={() => openFinance()}
+              onCapture={() => setCaptureOpen(true)}
+              onNewChat={() => void newChat()}
+              onLibrary={() => openLibrary()}
+            />
 
             <SidebarFavorites
               pages={favoritePages}
