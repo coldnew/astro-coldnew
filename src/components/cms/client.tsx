@@ -22,6 +22,7 @@ import '../../styles/reading.css';
 import '../../styles/x-post.css';
 import { AppLauncher } from './AppLauncher';
 import { startAppLock } from './app-lock';
+import { syncBillReminders } from './bill-reminders';
 import { CmsApp } from './CmsApp';
 import { initializeDraftSession } from './draft-session';
 import { reportError } from './error-report';
@@ -33,6 +34,11 @@ startKeyTrace();
 
 const root = document.getElementById('cms-root');
 startAppLock();
+// iPhone app: refresh the charge reminders at launch and on return.
+void syncBillReminders();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void syncBillReminders();
+});
 
 window.addEventListener('error', (event) => {
   if (root?.classList.contains('cms-boot')) {

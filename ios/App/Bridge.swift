@@ -48,6 +48,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       }
     case "uploaded":
       Task { @MainActor in replyHandler(Uploads.shared.finished(), nil) }
+    case "billReminders":
+      guard let items = body["items"] as? [[String: Any]] else { return replyHandler(nil, "no items") }
+      Task { @MainActor in replyHandler(await Reminders.replace(items), nil) }
     case "forgetKey":
       AppKey.forget()
       replyHandler(true, nil)
