@@ -10,7 +10,8 @@
   z-index: 10000;
   box-sizing: border-box;
   max-width: min(28rem, calc(100vw - 24px));
-  padding: 8px 12px;
+  /* Room for the pinned close button: a float is left out of max-content, so the text squeezed beside it. */
+  padding: 8px 44px 8px 12px;
   border: 1px solid var(--cms-border, #d4d4d4);
   border-radius: 8px;
   background: var(--cms-bg, #fff);
@@ -24,10 +25,11 @@
 .notes-pwa-pending button { min-height: 44px; margin-top: 4px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--ios-tint, #007aff); color: #fff; font: 600 15px/1 system-ui, sans-serif; cursor: pointer; }
 .notes-pwa-status p button { display: block; min-height: 44px; margin-top: 8px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--ios-tint, #007aff); color: #fff; font: 600 15px/1 system-ui, sans-serif; cursor: pointer; }
 .notes-pwa-status > button {
-  float: right;
+  position: absolute;
+  top: 4px;
+  right: 4px;
   width: 36px;
   height: 36px;
-  margin: -4px -8px 0 4px;
   border: 0;
   border-radius: 4px;
   background: transparent;

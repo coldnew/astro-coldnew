@@ -4154,3 +4154,7 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] SAVE-OFFLINE01 編輯器儲存連不上伺服器時視為離線：`sendPendingNoteSave` 的 fetch 連線失敗（非逾時）時設定 `setServingOffline(true)` 並丟出 `OFFLINE`，顯示平靜的離線提示並由既有的伺服器輪詢與重試以同一個 requestId 送出（伺服器以 requestId 去重，請求若其實已送達也安全）。原本伺服器剛停掉、頁面還不知道時，第一次儲存會跳出「無法連線到筆記服務，完成狀態尚未確認」錯誤框。測試共用的離線旗標在每個測試後重設。Carryseed：伺服器停止時在編輯器修改→只顯示「離線中 · 1 項待同步」→啟動伺服器約 5 秒後寫入。Release decision: patch。
 
 - [x] SAVE-OFFLINE02 區分「伺服器回覆遺失」與「連不上伺服器」：儲存連線失敗時先以 3 秒探測 `/api/workspace/workspaces`；伺服器有回應代表回覆遺失（伺服器可能已寫入），維持原本的「待確認儲存」面板與重試；沒有回應才視為離線（SAVE-OFFLINE01）。verify-notes-save-state 的瀏覽器離線段落改為預期平靜的「尚未儲存 · 已暫存在此裝置」而非待確認面板，其餘（同一 requestId 重送、連線後自動確認）不變。verify-notes-save-state、offline-editing、drafts、diary-offline-sync、offline-reading（chromium）通過。Release decision: patch（併入 SAVE-OFFLINE01）。
+
+- [x] IOS-PHOTO01 iPhone App 離線加照片：照片放進佇列後等 App 收下（`postMessage` upload）才回傳給編輯器，避免第一次載入在 App 拿到照片前就失敗且不重試；App 傳完照片以 `app-uploaded` 事件通知網頁，網頁立刻詢問並移出佇列（原本要等下一次觸發，「1 張照片待同步」一直留著；App 重啟後已傳完清單也會遺失）。Carryseed（真的 iOS）：測試伺服器停止時貼上圖片立即顯示，伺服器回來約 5 秒內頁面與照片送達（大小與 SHA-256 正確），待同步提示自動消失。Release decision: patch（修正 App 測試中功能）。
+- [x] VIEWER01 照片檢視器關閉鈕避開狀態列：`top: calc(env(safe-area-inset-top) + 12px)`；Carryseed 上原本點關閉鈕只會捲到頂端、關不掉檢視器。Release decision: patch。
+- [x] TOAST01 待同步提示的關閉鈕改為絕對定位並預留右側空間：float 不計入 `max-content`，短文字（「1 項待同步」）被擠成一字一行。Playwright WebKit 與 Chromium 量測：寬 92→124 px、摘要高 63→36 px（一行）。Release decision: patch。
