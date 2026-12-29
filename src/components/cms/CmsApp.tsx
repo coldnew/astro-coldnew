@@ -288,6 +288,7 @@ import {
   slashFeature,
   slashOpensAfter,
 } from './slash-complete';
+import { handleSlashMenuKey } from './slash-menu-keys';
 import type { SourceEditorHandle } from './source-editor';
 import { HttpError, sourceReadFailure } from './source-read-failure';
 import { retainSyncHistory } from './sync-editor-history';
@@ -5681,115 +5682,20 @@ export function CmsApp() {
     }
 
     if (yooptaSlash.open) {
-      // Keys that confirm an IME candidate belong to the IME, not the menu.
-      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-      if (event.key === 'ArrowDown') {
-        event.preventDefault();
-        setYooptaSlash((current) => ({
-          ...current,
-          selected:
-            filteredYooptaSlashItems.length > 0
-              ? (current.selected + 1) % filteredYooptaSlashItems.length
-              : 0,
-        }));
-        return;
-      }
-
-      if (event.key === 'ArrowUp') {
-        event.preventDefault();
-        setYooptaSlash((current) => ({
-          ...current,
-          selected:
-            filteredYooptaSlashItems.length > 0
-              ? (current.selected - 1 + filteredYooptaSlashItems.length) %
-                filteredYooptaSlashItems.length
-              : 0,
-        }));
-        return;
-      }
-
-      if (event.key === 'Enter') {
-        // The last keystroke may not have reached the menu yet: filter by the
-        // text as it is now, keeping the highlighted item when nothing changed.
-        // Read the editor's model, as Tab does: the page's text can lag a
-        // render behind it, and Enter would then pick from the full list.
-        const slate = slashBlockRef.current
+      handleSlashMenuKey(event, {
+        slate: slashBlockRef.current
           ? editor.blockEditorsMap[slashBlockRef.current]
-          : undefined;
-        const text = slate ? SlateNode.string(slate) : '';
-        const live =
-          text.lastIndexOf('/') >= 0
-            ? text.slice(text.lastIndexOf('/') + 1).trimStart()
-            : yooptaSlash.search;
-        const item =
-          live === yooptaSlash.search
-            ? filteredYooptaSlashItems[yooptaSlash.selected]
-            : slashItemsFor(live, availableSlashItems)[0];
-        if (item) {
-          event.preventDefault();
-          // Lists would otherwise also start a new item on this Enter.
-          event.stopPropagation();
-          applyYooptaSlashItem(item);
-        }
-        return;
-      }
-
-      if (event.key === 'Tab' && !event.shiftKey) {
-        // Tab completes the typed name, as in a shell: /lin → /link.
-        // It never indents or leaves the note while the menu is open.
-        event.preventDefault();
-        event.stopPropagation();
-        const slate = slashBlockRef.current
-          ? editor.blockEditorsMap[slashBlockRef.current]
-          : undefined;
-        const text = slate ? SlateNode.string(slate) : '';
-        const slash = text.lastIndexOf('/');
-        if (!slate || slash < 0 || !slate.selection) return;
-        const live = text.slice(slash + 1);
-        const items =
-          live === yooptaSlash.search
-            ? filteredYooptaSlashItems
-            : slashItemsFor(live, availableSlashItems);
-        const highlighted =
-          items[live === yooptaSlash.search ? yooptaSlash.selected : 0];
-        // A complete /tag opens its picker; partial names still complete.
-        if (
-          highlighted?.id === 'PageTags' &&
-          /^(tag|tags|標籤)$/i.test(live.trim())
-        ) {
-          applyYooptaSlashItem(highlighted);
-          return;
-        }
-        const completion = slashCompletion(
-          live,
-          live === yooptaSlash.search
-            ? filteredYooptaSlashItems
-            : slashItemsFor(live, availableSlashItems),
-          live === yooptaSlash.search ? yooptaSlash.selected : 0
-        );
-        if (!completion) return;
-        SlateTransforms.insertText(
-          slate,
-          completion.text.slice(live.trim().length)
-        );
-        const search = completion.text;
-        const selected = Math.max(
-          0,
-          slashItemsFor(search, availableSlashItems).findIndex(
-            (item) => item.id === completion.item.id
-          )
-        );
-        setYooptaSlash((current) => ({ ...current, search, selected }));
-        return;
-      }
-
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        closeYooptaSlash();
-        return;
-      }
-
-      requestAnimationFrame(() => syncYooptaSlashSearch());
+          : undefined,
+        search: yooptaSlash.search,
+        selected: yooptaSlash.selected,
+        filtered: filteredYooptaSlashItems,
+        available: availableSlashItems,
+        setMenu: (patch) =>
+          setYooptaSlash((current) => ({ ...current, ...patch(current) })),
+        apply: applyYooptaSlashItem,
+        close: closeYooptaSlash,
+        resync: () => requestAnimationFrame(() => syncYooptaSlashSearch()),
+      });
       return;
     }
 
