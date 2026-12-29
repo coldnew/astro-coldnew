@@ -6404,9 +6404,19 @@ export function CmsApp() {
   useEffect(() => {
     if (!DIARY_APP) return;
     const flush = () => void flushDiaryRef.current();
+    const visible = () => {
+      if (document.visibilityState === 'visible') flush();
+    };
     flush();
+    // The phone can stay online while the server was away: the live stream's hello says it is back.
+    const unsubscribe = subscribeWorkspaceEvents('hello', flush);
     window.addEventListener('online', flush);
-    return () => window.removeEventListener('online', flush);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('online', flush);
+      document.removeEventListener('visibilitychange', visible);
+    };
   }, []);
   /** 日記 chat: a message and photos to the end of today, without the editor. */
   const sendDiaryChat = async (

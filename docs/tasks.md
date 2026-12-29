@@ -4148,3 +4148,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] IOS06 介面內建在 iPhone App：`ios/App/LocalWeb.swift` 以 `app://notes` 提供 App 內的 `dist-notes`（`build.sh` 複製為 `web/`），其他請求串流轉給伺服器；看過的照片與待上傳照片存在 App 的 Caches（取代 service worker 的照片快取與 `_offline/` 回應）。移除 App-Bound Domains；原生訊息只接受 `app://notes`；上傳改用 App 連線的 cookie。網頁：`downloadOfflinePage` 在 App 裡略過 service worker 檢查（`offline-download.ts`），否則離線副本不會建立。Carryseed：`app://` 頁面 `isSecureContext`、`crypto.subtle`、IndexedDB 皆可用；伺服器指向關閉的埠時冷啟動仍可開啟日記並顯示記錄與照片。test:fast 1842 通過，verify-notes-offline-attachments、verify-notes-pwa（chromium）通過。Release decision: patch（網頁離線副本檢查調整；`ios/` 仍在測試）。
 
 - [x] IOS07 iPhone App 自動更新介面：`ios/App/UIFiles.swift` 在 App 回到前景時比對伺服器 `notes-shell.json`，下載新版介面到 `ui-<版本>/`（已有的雜湊 assets 直接複製），完整後才標記使用，下次啟動生效；失敗就刪除半成品並繼續用原本的介面。下載綁定 App 內建介面版本，安裝新 App 後回到內建介面。Carryseed 以假舊版內建介面驗證下載與下次啟動改用下載版。Release decision: none（`ios/` 仍在測試）。
+
+- [x] DIARY-SYNC01 日記輸入列的待送訊息在伺服器回來時自動送出：原本只在開啟頁面與 `online` 事件時重送，但手機沒斷網、只是伺服器停掉（Tailscale 關閉、Mac 睡眠、重啟）時不會觸發。改為同時聽即時連線的 `hello`（重新連上伺服器）與回到前景。Carryseed：測試伺服器停止時送出訊息→強制結束 App 再開仍在「等待送出」→啟動伺服器後約 5 秒寫入檔案，未碰手機。Release decision: patch（修正離線訊息未自動送出）。
