@@ -4168,3 +4168,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] CI-FIX02 LeetCode 匯入對話框改為開啟時才掛載：原本每次啟動都載入它的程式，伺服器剛好重啟時 Firefox 記錄載入錯誤（verify-notes-publication-recovery）。Release decision: none（使用者看不到差異）。
 - [x] CI-FIX03 手機上 `.notes-pwa-status` 與帳本 `.fin-fab` 重疊，提示出現時無法點「記一筆」（CI verify-notes-finance-entry-sheet）。有 FAB 時提示移到它上方。Release decision: patch。
 - [x] CI-FIX04 verify-notes-workspace-ai 等模型欄位清空再檢查；verify-notes-git-commit 不是 409 時印出回應內容（CI 曾回 503，原因待下次 CI 確認）。Release decision: none。
+- [x] CON03-MNT04f 頁面設定彈出視窗移到 `NotePageSettings.tsx`（2026-12-29）：移動、離線、系列、版面、統計、屬性、寫作宣告、發布、頁面連結與匯出原樣搬移；需要編輯器的動作（插入頁面連結、移至垃圾桶／還原）留在 CmsApp 以 callback 傳入。CmsApp.tsx 11,176 → 10,765 行。驗證：tsc、Biome（同既有 9 警告）、Vitest 1842、page-settings／authorship／offline-reading／summary／move-to-blog／template-scope／tags／publication／template-gallery／series／trash-chat／cms-knowledge 瀏覽器檢查通過。Release decision: none（重構，行為不變）。

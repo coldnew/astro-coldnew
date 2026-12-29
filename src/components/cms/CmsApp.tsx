@@ -7,7 +7,6 @@ import { markdown as yooptaMarkdown } from '@yoopta/exports';
 import { createPortal } from 'react-dom';
 import { comparePages } from '../../../scripts/content/page-position.mjs';
 import { createAnnotation } from '../../lib/annotations.mjs';
-import { declaresNotByAi } from '../../lib/authorship';
 import {
   couldBeDate,
   dateOptions,
@@ -39,7 +38,7 @@ import {
 } from '../../lib/note-preferences';
 import { summaryFreshness, summaryProvenance } from '../../lib/page-notes.mjs';
 import { photoTakenDay } from '../../lib/photo-date';
-import { templateAvailable, templateFeature } from '../../lib/template-scope';
+import { templateAvailable } from '../../lib/template-scope';
 import { instantiateTemplate, templateTitle } from '../../lib/templates';
 import { trashedWith as groupedTrashPages } from '../../lib/trash-pages.mjs';
 import type {
@@ -179,7 +178,6 @@ import { LocalDraftsDialog } from './LocalDraftsDialog';
 import { MiniCalendar } from './MiniCalendar';
 import { MobileEditHistory } from './MobileEditHistory';
 import { FinanceTabBar, MobileTabBar } from './MobileTabBar';
-import { MovePage } from './MovePage';
 import { blockShortcut, inlineShortcut } from './markdown-shortcuts';
 import {
   hasExcerptBoundaryBlock,
@@ -190,6 +188,7 @@ import {
 import { type MenuPlacement, menuStyle, placeMenu } from './menu-placement';
 import { NewWorkspaceDialog } from './NewWorkspaceDialog';
 import { NoteConflictReview } from './NoteConflictReview';
+import { NotePageSettings } from './NotePageSettings';
 import { NotesHome } from './NotesHome';
 import { NoteTags } from './NoteTags';
 import { NotionImportDialog } from './NotionImportDialog';
@@ -218,7 +217,6 @@ import {
   type SelectOptions,
   sameNotesEntry,
 } from './notes-history';
-import { OfflinePageControl } from './OfflinePageControl';
 import { isServingOffline, onOfflineChange } from './offline-api';
 import { queuePhoto, uploadQueuedPhotos } from './offline-photos';
 import { listOfflinePages } from './offline-store';
@@ -227,7 +225,6 @@ import { PageBacklinks } from './PageBacklinks';
 import { CoverPicker, IconPicker } from './PageDecor';
 import { PagePresence } from './PagePresence';
 import { type PageMove, PageTree } from './PageTree';
-import { PublicationPanel } from './PublicationPanel';
 import { PublicSummaryPanel } from './PublicSummaryPanel';
 import {
   FileUploadContext,
@@ -294,7 +291,6 @@ import { retainSyncHistory } from './sync-editor-history';
 import { traceSync } from './sync-timing';
 import { TasksView } from './TasksView';
 import { TemplateMenu } from './TemplateMenu';
-import { TemplateScope } from './TemplateScope';
 import { useTrashConfirmation } from './TrashConfirmation';
 import { MoveResults, PurgeResults } from './TrashOperationResults';
 import { TrashRecoveryPanel } from './TrashRecoveryPanel';
@@ -9396,471 +9392,64 @@ export function CmsApp() {
               onChange={(tags) => updateForm('tags', tags.join(', '))}
             />
           </div>
-          <div
-            ref={pageSettingsRef}
-            id="note-page-settings"
-            popover="auto"
-            role="dialog"
-            className="cms-page-settings"
-            aria-label="頁面設定"
-          >
-            <div className="cms-settings-heading">
-              <strong>頁面設定</strong>
-              <button
-                type="button"
-                aria-label="關閉頁面設定"
-                popoverTarget="note-page-settings"
-                popoverTargetAction="hide"
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
-            {/* Scrolls on its own: iOS leaves a scrolled top-layer popover unpainted (PWA-SHEET01). */}
-            <div className="cms-page-settings-body">
-              {selectedPath && (
-                <MovePage
-                  workspaces={workspaces}
-                  current={workspaceId}
-                  disabled={
-                    saving || conflict || Boolean(selectedPost?.deletedAt)
-                  }
-                  onMove={(target) => void moveToWorkspace(target)}
-                />
-              )}
-              <OfflinePageControl
-                key={selectedPost?.id}
-                id={selectedPost?.id}
-                revision={revisionRef.current}
-                disabled={
-                  dirty ||
-                  saving ||
-                  conflict ||
-                  Boolean(selectedPost?.deletedAt)
-                }
-              />
-              {publishingEnabled &&
-                selectedPost &&
-                // A chapter of a series is not offered to become one itself.
-                !allPosts.find((page) => page.id === selectedPost.parentId)
-                  ?.frontmatter?.seriesSlug && (
-                  <fieldset
-                    className="cms-layout-settings"
-                    disabled={Boolean(selectedPost.deletedAt)}
-                  >
-                    <legend>系列</legend>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(form.seriesSlug)}
-                        onChange={(event) =>
-                          updateForm(
-                            'seriesSlug',
-                            event.target.checked
-                              ? form.title
-                                  .trim()
-                                  .toLowerCase()
-                                  .replace(/[\s/]+/g, '-') || 'series'
-                              : ''
-                          )
-                        }
-                      />
-                      這一頁是系列，子頁面是各篇文章
-                    </label>
-                    {form.seriesSlug ? (
-                      <label className="cms-series-slug">
-                        <span>
-                          系列代號（公開網站用，已發布的章節重新發布才會改）
-                        </span>
-                        <input
-                          value={form.seriesSlug}
-                          onChange={(event) =>
-                            updateForm('seriesSlug', event.target.value)
-                          }
-                        />
-                      </label>
-                    ) : null}
-                  </fieldset>
-                )}
-              <fieldset
-                className="cms-layout-settings"
-                disabled={Boolean(selectedPost?.deletedAt)}
-              >
-                <legend>版面</legend>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(form.fullWidth)}
-                    onChange={(event) =>
-                      updateForm('fullWidth', event.target.checked)
-                    }
-                  />
-                  全寬
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(form.smallText)}
-                    onChange={(event) =>
-                      updateForm('smallText', event.target.checked)
-                    }
-                  />
-                  小字
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(form.template)}
-                    onChange={(event) =>
-                      updateForm('template', event.target.checked)
-                    }
-                  />
-                  設為範本
-                </label>
-                {!form.template && selectedPath && (
-                  <button
-                    type="button"
-                    className="cms-save-as-template"
-                    disabled={saving || conflict}
-                    onClick={() => void saveAsTemplate()}
-                  >
-                    另存為範本
-                  </button>
-                )}
-                {form.template && (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(form.dailyTemplate)}
-                      onChange={(event) =>
-                        updateForm('dailyTemplate', event.target.checked)
-                      }
-                    />
-                    用於每日筆記
-                  </label>
-                )}
-                {form.template && (
-                  <TemplateScope
-                    own={form.workspaceId}
-                    value={form.templateWorkspaces ?? []}
-                    workspaces={workspaces}
-                    feature={templateFeature(selectedPost?.frontmatter)}
-                    onChange={(next) => updateForm('templateWorkspaces', next)}
-                  />
-                )}
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(form.locked)}
-                    onChange={(event) =>
-                      updateForm('locked', event.target.checked)
-                    }
-                  />
-                  鎖定頁面
-                </label>
-                <div
-                  className="cms-font-choice"
-                  role="radiogroup"
-                  aria-label="字型"
-                >
-                  {(
-                    [
-                      ['', '預設', 'Ag'],
-                      ['serif', '襯線', 'Ag'],
-                      ['mono', '等寬', 'Ag'],
-                    ] as const
-                  ).map(([value, label, sample]) => (
-                    <button
-                      key={value || 'default'}
-                      type="button"
-                      role="radio"
-                      aria-checked={(form.font ?? '') === value}
-                      className={value ? `note-font-${value}` : ''}
-                      onClick={() => updateForm('font', value)}
-                    >
-                      <span aria-hidden="true">{sample}</span>
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-              <section className="cms-stats-bar" aria-label="Post stats">
-                <strong>
-                  私人工作版本
-                  {selectedPost?.published ? ' · Blog 已有匯出版本' : ''}
-                </strong>
-                <span>約 {stats.minutes} 分鐘</span>
-                <span>{stats.words} 字</span>
-                <span>{stats.chars} 字元</span>
-                {selectedStats && (
-                  <span role="status">
-                    選取 {selectedStats.words} 字・{selectedStats.chars} 字元
-                  </span>
-                )}
-                <span>{stats.headings} headings</span>
-                <span>{stats.codeBlocks} code blocks</span>
-                <span className="cms-stats-file">
-                  {selectedPost?.path ?? 'New draft'}
-                </span>
-              </section>
-
-              <details className="cms-metadata">
-                <summary>筆記屬性</summary>
-                <fieldset
-                  className="cms-form cms-readonly-fields"
-                  disabled={Boolean(selectedPost?.deletedAt)}
-                >
-                  <label className="wide">
-                    <span>標題</span>
-                    <input
-                      value={form.title}
-                      onChange={(event) => {
-                        updateForm('title', event.target.value);
-                      }}
-                    />
-                  </label>
-                  <label>
-                    <span>父頁面</span>
-                    <select
-                      value={form.parentId}
-                      onChange={(event) =>
-                        updateForm('parentId', event.target.value)
-                      }
-                    >
-                      <option value="">工作區根目錄</option>
-                      {posts
-                        .filter(
-                          (post) =>
-                            post.path !== selectedPath && !post.deletedAt
-                        )
-                        .map((post) => (
-                          <option key={post.id} value={post.id}>
-                            {post.title}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                  <label>
-                    <span>排序（較小在前）</span>
-                    <input
-                      type="number"
-                      value={form.order}
-                      onChange={(event) =>
-                        updateForm('order', Number(event.target.value))
-                      }
-                    />
-                  </label>
-                  <label className="wide">
-                    <span>筆記摘要</span>
-                    <input
-                      value={form.description}
-                      onChange={(event) =>
-                        updateForm('description', event.target.value)
-                      }
-                    />
-                  </label>
-                  <datalist id="cms-categories">
-                    {allCategories.map((category) => (
-                      <option key={category} value={category} />
-                    ))}
-                  </datalist>
-                </fieldset>
-              </details>
-
-              <fieldset
-                className="cms-authorship-settings"
-                disabled={Boolean(pageLocked || conflict)}
-                aria-describedby="note-authorship-help"
-              >
-                <legend>寫作宣告</legend>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={declaresNotByAi(form.notByAi)}
-                    onChange={(event) =>
-                      // Declared is the default (no field); opting out writes false.
-                      updateForm('notByAi', event.target.checked ? null : false)
-                    }
-                  />
-                  本文符合 Not By AI 人工作品規則
-                </label>
-                <p id="note-authorship-help">
-                  預設所有文章皆為作者親自撰寫：至少 90% 內容由人創作，AI
-                  未決定核心意義或創作方向。若某篇不符合，取消勾選即可排除。
-                  儲存只更新私人筆記；重新發布後才更新公開版本的宣告。
-                  <a
-                    href="https://notbyai.fyi/not-by-ai-90-rule"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    閱讀 Not By AI 規則
-                  </a>
-                </p>
-                {form.notByAi != null && typeof form.notByAi !== 'boolean' && (
-                  <p role="status">
-                    此文件使用尚未支援的宣告格式，已保留原值，不視為已確認。
-                    勾選後才會改用目前的宣告格式。
-                  </p>
-                )}
-              </fieldset>
-
-              <button type="button" onClick={() => openInsights('annotations')}>
-                開啟個人批注
-              </button>
-              <button type="button" onClick={() => openInsights('summary')}>
-                編輯對外摘要
-              </button>
-              {selectedPath &&
-                (publishingEnabled || selectedPost?.published) && (
-                  <PublicationPanel
-                    key={selectedPath}
-                    onPublicationState={refreshPublication}
-                    path={selectedPath}
-                    revision={revisionRef.current || ''}
-                    title={form.title}
-                    description={form.description}
-                    tags={form.tags}
-                    markdown={markdown}
-                    annotations={form.annotations}
-                    notByAi={declaresNotByAi(form.notByAi)}
-                    annotationDisabled={Boolean(
-                      form.locked ||
-                        conflict ||
-                        syntaxError ||
-                        selectedPost?.deletedAt
-                    )}
-                    onAnnotationsChange={(values) =>
-                      updateForm('annotations', values)
-                    }
-                    summaryReviewRequired={
-                      summaryState !== 'empty' && summaryState !== 'current'
-                    }
-                    onReviewSummary={() =>
-                      updateForm(
-                        'aiSummarySource',
-                        summaryProvenance(markdown, form.aiSummary ?? '')
-                      )
-                    }
-                    onEditSummary={() => openInsights('summary')}
-                    canPublish={publishingEnabled}
-                    blocked={
-                      dirty ||
-                      saving ||
-                      conflict ||
-                      Boolean(syntaxError) ||
-                      Boolean(selectedPost?.deletedAt)
-                    }
-                    onChanged={loadPosts}
-                  />
-                )}
-
-              <details className="cms-metadata">
-                <summary>頁面連結</summary>
-                <div className="cms-form">
-                  <label>
-                    <span>插入頁面連結</span>
-                    <select
-                      aria-label="插入頁面連結"
-                      disabled={Boolean(selectedPost?.deletedAt)}
-                      value=""
-                      onChange={(event) => {
-                        const page = allPosts.find(
-                          (post) => post.id === event.target.value
-                        );
-                        if (page) {
-                          if (mode === 'visual') {
-                            editor.insertBlock('Paragraph', {
-                              focus: true,
-                              elements: editor.y('paragraph', {
-                                children: [
-                                  editor.y.inline('link', {
-                                    props: { url: `page:${page.id}` },
-                                    children: [editor.y.text(page.title)],
-                                  }),
-                                ],
-                              }),
-                            });
-                          } else
-                            insertSnippet(
-                              `[${page.title.replace(/[[\]]/g, '')}](page:${page.id})`
-                            );
-                        }
-                      }}
-                    >
-                      <option value="">選擇頁面…</option>
-                      {allPosts
-                        .filter((post) => !post.deletedAt)
-                        .map((post) => (
-                          <option key={post.id} value={post.id}>
-                            {post.title}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                </div>
-              </details>
-              <div className="cms-settings-actions">
-                {' '}
-                {selectedPost && !selectedPost.deletedAt && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={dirty || saving || conflict}
-                      onClick={() =>
-                        void downloadNotesExport(selectedPost.id, 'mdx')
-                      }
-                    >
-                      匯出 MDX
-                    </button>
-                    <button
-                      type="button"
-                      disabled={dirty || saving || conflict}
-                      onClick={() => void downloadNotesExport(selectedPost.id)}
-                    >
-                      匯出頁面、子頁面與附件 Zip
-                    </button>
-                    <button
-                      type="button"
-                      disabled={dirty || saving || conflict}
-                      onClick={() =>
-                        window.open(
-                          `/preview?page=${encodeURIComponent(selectedPost.id)}`,
-                          '_blank',
-                          'noopener'
-                        )
-                      }
-                    >
-                      列印／儲存 PDF
-                    </button>
-                  </>
-                )}
-                {selectedPath && (
-                  <button
-                    type="button"
-                    disabled={dirty || saving || restoreBusy}
-                    onClick={async () => {
-                      try {
-                        if (selectedPost?.deletedAt)
-                          await restorePage(selectedPost);
-                        else if (selectedPost)
-                          await trashSelectedPages([selectedPost]);
-                      } catch (err) {
-                        setError(errorText(err));
-                      }
-                    }}
-                  >
-                    {selectedPost?.deletedAt ? '還原為私人筆記' : '移至垃圾桶'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={savePost}
-                  disabled={!canSave || saving || conflict}
-                >
-                  儲存
-                </button>
-              </div>
-            </div>
-          </div>
+          <NotePageSettings
+            popoverRef={pageSettingsRef}
+            selectedPath={selectedPath}
+            selectedPost={selectedPost}
+            workspaces={workspaces}
+            workspaceId={workspaceId}
+            form={form}
+            updateForm={updateForm}
+            allPosts={allPosts}
+            posts={posts}
+            allCategories={allCategories}
+            stats={stats}
+            selectedStats={selectedStats}
+            markdown={markdown}
+            revision={revisionRef.current}
+            summaryState={summaryState}
+            syntaxError={syntaxError}
+            saving={saving}
+            dirty={dirty}
+            conflict={Boolean(conflict)}
+            pageLocked={Boolean(pageLocked)}
+            restoreBusy={restoreBusy}
+            canSave={canSave}
+            publishingEnabled={publishingEnabled}
+            onMove={(target) => void moveToWorkspace(target)}
+            onSaveAsTemplate={() => void saveAsTemplate()}
+            onOpenInsights={openInsights}
+            onPublicationState={refreshPublication}
+            onChanged={loadPosts}
+            onInsertPageLink={(page) => {
+              if (mode === 'visual') {
+                editor.insertBlock('Paragraph', {
+                  focus: true,
+                  elements: editor.y('paragraph', {
+                    children: [
+                      editor.y.inline('link', {
+                        props: { url: `page:${page.id}` },
+                        children: [editor.y.text(page.title)],
+                      }),
+                    ],
+                  }),
+                });
+              } else
+                insertSnippet(
+                  `[${page.title.replace(/[[\]]/g, '')}](page:${page.id})`
+                );
+            }}
+            onExport={(id, format) => void downloadNotesExport(id, format)}
+            onTrashOrRestore={async () => {
+              try {
+                if (selectedPost?.deletedAt) await restorePage(selectedPost);
+                else if (selectedPost) await trashSelectedPages([selectedPost]);
+              } catch (err) {
+                setError(errorText(err));
+              }
+            }}
+            onSave={savePost}
+          />
           <div
             ref={insightsRef}
             id="note-insights"
