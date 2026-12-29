@@ -1,4 +1,15 @@
-import { MoreHorizontal } from 'lucide-react';
+import {
+  Code2,
+  ExternalLink,
+  FileText,
+  Globe,
+  History,
+  ListTree,
+  MessageSquare,
+  MoreHorizontal,
+  Settings,
+  Star,
+} from 'lucide-react';
 import {
   type CSSProperties,
   type ReactNode,
@@ -105,5 +116,138 @@ export function CompactNoteActions({ children }: { children: ReactNode }) {
         {children}
       </div>
     </details>
+  );
+}
+
+/**
+ * The note's ⋯ menu: publishing and page settings, history and favorite,
+ * reading tools, then the source/visual switch. Phone-only items carry
+ * `cms-phone-menu-only`; the rest also show as desktop top-bar icons.
+ */
+export function NoteMenuItems({
+  publishing,
+  hasPage,
+  favorite,
+  favoriteDisabled,
+  previewUrl,
+  visual,
+  onPublish,
+  onHistory,
+  onFavorite,
+  onAnnotations,
+  onToggleMode,
+}: {
+  publishing: boolean;
+  hasPage: boolean;
+  favorite: boolean;
+  favoriteDisabled: boolean;
+  previewUrl: string;
+  visual: boolean;
+  onPublish: () => void;
+  onHistory: () => void;
+  onFavorite: () => void;
+  onAnnotations: () => void;
+  onToggleMode: () => void;
+}) {
+  return (
+    <>
+      {/* Phones: one menu in groups — publishing and page, reading tools, then source. */}
+      {publishing && hasPage && (
+        <button
+          type="button"
+          className="cms-phone-menu-only"
+          popoverTarget="note-page-settings"
+          popoverTargetAction="show"
+          onClick={onPublish}
+        >
+          <Globe size={16} aria-hidden="true" />
+          <span className="cms-secondary-action-label">發布</span>
+        </button>
+      )}
+      <button
+        type="button"
+        className="cms-phone-menu-only"
+        popoverTarget="note-page-settings"
+        popoverTargetAction="show"
+      >
+        <Settings size={16} aria-hidden="true" />
+        <span className="cms-secondary-action-label">頁面設定</span>
+      </button>
+      {hasPage && (
+        <button
+          type="button"
+          aria-label="版本紀錄"
+          title="版本紀錄"
+          onClick={onHistory}
+        >
+          <History size={16} aria-hidden="true" />
+          <span className="cms-secondary-action-label">版本紀錄</span>
+        </button>
+      )}
+      {hasPage && (
+        <button
+          type="button"
+          disabled={favoriteDisabled}
+          aria-label={favorite ? '取消收藏' : '收藏'}
+          title={favorite ? '取消收藏' : '收藏'}
+          onClick={onFavorite}
+        >
+          <Star
+            size={17}
+            aria-hidden="true"
+            fill={favorite ? 'currentColor' : 'none'}
+          />
+          <span className="cms-secondary-action-label">
+            {favorite ? '取消收藏' : '收藏'}
+          </span>
+        </button>
+      )}
+      <button
+        type="button"
+        className="cms-phone-menu-only cms-menu-break cms-outline-menu"
+        onClick={() =>
+          document
+            .querySelector<HTMLButtonElement>('.cms-outline-toggle')
+            ?.click()
+        }
+      >
+        <ListTree size={16} aria-hidden="true" />
+        <span className="cms-secondary-action-label">目錄</span>
+      </button>
+      <button
+        type="button"
+        className="cms-phone-menu-only"
+        onClick={onAnnotations}
+      >
+        <MessageSquare size={16} aria-hidden="true" />
+        <span className="cms-secondary-action-label">批注</span>
+      </button>
+      {previewUrl && (
+        <a
+          href={previewUrl}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="筆記預覽"
+          title="筆記預覽"
+        >
+          <ExternalLink size={16} aria-hidden="true" />
+          <span className="cms-secondary-action-label">筆記預覽</span>
+        </a>
+      )}
+      <button
+        type="button"
+        className="cms-phone-menu-only cms-menu-break"
+        onClick={onToggleMode}
+      >
+        {visual ? (
+          <Code2 size={16} aria-hidden="true" />
+        ) : (
+          <FileText size={16} aria-hidden="true" />
+        )}
+        <span className="cms-secondary-action-label">
+          {visual ? 'MDX 原始碼' : '視覺編輯'}
+        </span>
+      </button>
+    </>
   );
 }

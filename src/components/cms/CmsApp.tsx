@@ -59,7 +59,7 @@ import {
 import { BlockDeletionControls, TouchBlockMenu } from './BlockDeletionControls';
 import { copyText, uniqueId } from './browser-utils';
 import type { ChatEditorDraft, ChatProposal } from './ChatView';
-import { CompactNoteActions } from './CompactNoteActions';
+import { CompactNoteActions, NoteMenuItems } from './CompactNoteActions';
 import { CrossBlockSelection } from './CrossBlockSelection';
 import { CrossSelectionColorTrigger } from './CrossSelectionColorTrigger';
 import { caretElement, syncPathToCaret } from './caret-block';
@@ -335,15 +335,12 @@ import {
   ChevronDown,
   Code,
   Code2,
-  ExternalLink,
   FileText,
   Globe,
   Hash,
-  History,
   ImageIcon,
   Italic as ItalicIcon,
   Link2,
-  ListTree,
   MessageSquare,
   MoreHorizontal,
   PanelLeft,
@@ -353,7 +350,6 @@ import {
   Settings,
   SlidersHorizontal,
   Smile,
-  Star,
   Strikethrough,
   Tag as TagIcon,
   Trash2,
@@ -6820,6 +6816,34 @@ export function CmsApp() {
       if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
     },
   };
+  // ⋯ › 收藏: flips the favorite flag in the page frontmatter.
+  const toggleFavorite = async () => {
+    savingRef.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      const result = await fetchJson<{ post: PostDetail }>(
+        '/api/workspace/page',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            path: selectedPath,
+            revision: revisionRef.current,
+            frontmatter: { favorite: !selectedPost?.favorite },
+          }),
+        }
+      );
+      revisionRef.current = result.post.revision;
+      await loadPosts();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
   return (
     <div
       className={`cms-shell${sidebarOpen ? ' sidebar-open' : ''}`}
@@ -7557,149 +7581,38 @@ export function CmsApp() {
               ✦ AI
             </button>
             <CompactNoteActions>
-              {/* Phones: one menu in groups — publishing and page, reading tools, then source. */}
-              {publishingEnabled && selectedPath && (
-                <button
-                  type="button"
-                  className="cms-phone-menu-only"
-                  popoverTarget="note-page-settings"
-                  popoverTargetAction="show"
-                  onClick={() => {
-                    const panel =
-                      pageSettingsRef.current?.querySelector<HTMLDetailsElement>(
-                        '.cms-publication-panel'
-                      );
-                    if (panel) panel.open = true;
-                  }}
-                >
-                  <Globe size={16} aria-hidden="true" />
-                  <span className="cms-secondary-action-label">發布</span>
-                </button>
-              )}
-              <button
-                type="button"
-                className="cms-phone-menu-only"
-                popoverTarget="note-page-settings"
-                popoverTargetAction="show"
-              >
-                <Settings size={16} aria-hidden="true" />
-                <span className="cms-secondary-action-label">頁面設定</span>
-              </button>
-              {selectedPath && (
-                <button
-                  type="button"
-                  aria-label="版本紀錄"
-                  title="版本紀錄"
-                  onClick={() => setHistoryOpen(true)}
-                >
-                  <History size={16} aria-hidden="true" />
-                  <span className="cms-secondary-action-label">版本紀錄</span>
-                </button>
-              )}
-              {selectedPath && (
-                <button
-                  type="button"
-                  disabled={
-                    dirty ||
-                    saving ||
-                    conflict ||
-                    Boolean(selectedPost?.deletedAt)
-                  }
-                  aria-label={selectedPost?.favorite ? '取消收藏' : '收藏'}
-                  title={selectedPost?.favorite ? '取消收藏' : '收藏'}
-                  onClick={async () => {
-                    savingRef.current = true;
-                    setSaving(true);
-                    setError('');
-                    try {
-                      const result = await fetchJson<{ post: PostDetail }>(
-                        '/api/workspace/page',
-                        {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            path: selectedPath,
-                            revision: revisionRef.current,
-                            frontmatter: { favorite: !selectedPost?.favorite },
-                          }),
-                        }
-                      );
-                      revisionRef.current = result.post.revision;
-                      await loadPosts();
-                    } catch (err) {
-                      setError(
-                        err instanceof Error ? err.message : String(err)
-                      );
-                    } finally {
-                      savingRef.current = false;
-                      setSaving(false);
-                    }
-                  }}
-                >
-                  <Star
-                    size={17}
-                    aria-hidden="true"
-                    fill={selectedPost?.favorite ? 'currentColor' : 'none'}
-                  />
-                  <span className="cms-secondary-action-label">
-                    {selectedPost?.favorite ? '取消收藏' : '收藏'}
-                  </span>
-                </button>
-              )}
-              <button
-                type="button"
-                className="cms-phone-menu-only cms-menu-break cms-outline-menu"
-                onClick={() =>
-                  document
-                    .querySelector<HTMLButtonElement>('.cms-outline-toggle')
-                    ?.click()
+              <NoteMenuItems
+                publishing={publishingEnabled}
+                hasPage={Boolean(selectedPath)}
+                favorite={Boolean(selectedPost?.favorite)}
+                favoriteDisabled={
+                  dirty ||
+                  saving ||
+                  conflict ||
+                  Boolean(selectedPost?.deletedAt)
                 }
-              >
-                <ListTree size={16} aria-hidden="true" />
-                <span className="cms-secondary-action-label">目錄</span>
-              </button>
-              <button
-                type="button"
-                className="cms-phone-menu-only"
-                onClick={() =>
+                previewUrl={previewUrl}
+                visual={mode === 'visual'}
+                onPublish={() => {
+                  const panel =
+                    pageSettingsRef.current?.querySelector<HTMLDetailsElement>(
+                      '.cms-publication-panel'
+                    );
+                  if (panel) panel.open = true;
+                }}
+                onHistory={() => setHistoryOpen(true)}
+                onFavorite={() => void toggleFavorite()}
+                onAnnotations={() =>
                   annotationController.open
                     ? annotationController.close()
                     : annotationController.show()
                 }
-              >
-                <MessageSquare size={16} aria-hidden="true" />
-                <span className="cms-secondary-action-label">批注</span>
-              </button>
-              {previewUrl && (
-                <a
-                  href={previewUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="筆記預覽"
-                  title="筆記預覽"
-                >
-                  <ExternalLink size={16} aria-hidden="true" />
-                  <span className="cms-secondary-action-label">筆記預覽</span>
-                </a>
-              )}
-              <button
-                type="button"
-                className="cms-phone-menu-only cms-menu-break"
-                onClick={() =>
+                onToggleMode={() =>
                   mode === 'visual'
                     ? setMode('markdown')
                     : syncYooptaFromMarkdown()
                 }
-              >
-                {mode === 'visual' ? (
-                  <Code2 size={16} aria-hidden="true" />
-                ) : (
-                  <FileText size={16} aria-hidden="true" />
-                )}
-                <span className="cms-secondary-action-label">
-                  {mode === 'visual' ? 'MDX 原始碼' : '視覺編輯'}
-                </span>
-              </button>
+              />
             </CompactNoteActions>
           </div>
           <div
