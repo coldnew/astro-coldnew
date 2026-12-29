@@ -324,11 +324,7 @@ import { lastOpenedId, useRecentPages } from './use-recent-pages';
 import { useSaveReconnect } from './use-save-reconnect';
 import { ViewportToolbar, ViewportToolbarRoot } from './ViewportToolbar';
 import { WorkspaceContextMenu } from './WorkspaceContextMenu';
-import {
-  type WorkspaceRecord,
-  WorkspaceSettings,
-  type WorkspaceSettingsPage,
-} from './WorkspaceSettings';
+import type { WorkspaceRecord } from './WorkspaceSettings';
 import { subscribeWorkspaceEvents } from './workspace-events';
 import { xPostCardSource } from './x-post-card-source';
 import type { XPostSnapshot } from './x-post-model';
@@ -1139,9 +1135,6 @@ export function CmsApp() {
         : [],
     [hiddenSlashItems, yooptaSlash.search]
   );
-  const [workspaceSettingsOpen, setWorkspaceSettingsOpen] = useState<
-    boolean | WorkspaceSettingsPage
-  >(false);
   /** A workspace as the server returned it: cleared overrides disappear. */
   const replaceWorkspace = (updated: WorkspaceRecord) =>
     setWorkspaces((current) =>
@@ -6921,7 +6914,7 @@ export function CmsApp() {
           disabled={saving || uploadingImages > 0}
           onSwitch={switchWorkspace}
           onClose={() => setSidebarOpen(false)}
-          onSettings={() => setWorkspaceSettingsOpen(true)}
+          onSettings={() => setServerSettingsOpen('workspace')}
           onNewWorkspace={() => setNewWorkspaceOpen(true)}
           onLeetCode={
             workspaceFeatureIds.includes('leetcode')
@@ -7945,23 +7938,6 @@ export function CmsApp() {
             }}
           />
         )}
-        {workspaceSettingsOpen &&
-          workspaces.some((item) => item.id === workspaceId) && (
-            <WorkspaceSettings
-              workspace={
-                workspaces.find((item) => item.id === workspaceId) as Workspace
-              }
-              preferences={preferences}
-              initialPage={
-                typeof workspaceSettingsOpen === 'string'
-                  ? workspaceSettingsOpen
-                  : undefined
-              }
-              onSaved={replaceWorkspace}
-              onPagesAdded={refreshPages}
-              onClose={() => setWorkspaceSettingsOpen(false)}
-            />
-          )}
         <NewWorkspaceDialog
           isOpen={newWorkspaceOpen}
           finance={FINANCE_APP}
@@ -10251,7 +10227,7 @@ export function CmsApp() {
                             type="button"
                             onClick={() => {
                               closeYooptaSlash();
-                              setWorkspaceSettingsOpen('features');
+                              setServerSettingsOpen('features');
                             }}
                           >
                             工作區設定…

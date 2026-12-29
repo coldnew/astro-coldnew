@@ -153,7 +153,13 @@ try {
   await hint.getByRole('button', { name: '工作區設定…' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('heading', { name: '功能', exact: true }).waitFor();
-  assert.match(await dialog.locator('nav strong').innerText(), /Blog/);
+  assert(
+    (
+      await dialog
+        .getByRole('group', { name: /^工作區：/ })
+        .getAttribute('aria-label')
+    )?.includes('Blog')
+  );
   await dialog.getByRole('checkbox', { name: /刷題/ }).check();
   for (let i = 0; ; i++) {
     const registry = JSON.parse(
@@ -169,7 +175,7 @@ try {
     if (i > 50) throw new Error(JSON.stringify(registry));
     await delay(100);
   }
-  await dialog.getByRole('button', { name: '關閉工作區設定' }).click();
+  await dialog.getByRole('button', { name: '關閉設定' }).click();
   await dialog.waitFor({ state: 'detached' });
   await page.keyboard.press('ControlOrMeta+z');
   await delay(200);
@@ -211,7 +217,7 @@ try {
     true,
     'Blog cannot be marked private'
   );
-  await dialog.getByRole('button', { name: '關閉工作區設定' }).click();
+  await dialog.getByRole('button', { name: '關閉設定' }).click();
   assert.equal(await financeNav.count(), 0);
   assert((await read()).markdown.includes(runner));
   assert.deepEqual(errors, []);

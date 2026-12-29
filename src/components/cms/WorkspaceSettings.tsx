@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   effectivePageDefaults,
   type NotePreferences,
@@ -112,8 +112,6 @@ function WorkspaceAi({
     </>
   );
 }
-
-export type WorkspaceSettingsPage = 'general' | 'features';
 
 /** Sends one change to a workspace's settings; the server returns it whole. */
 function useWorkspaceSave(
@@ -488,85 +486,5 @@ export function WorkspaceFeaturesPanel({
       </div>
       <p role="status">{templateMessage}</p>
     </>
-  );
-}
-
-/** A workspace's own settings, from its ⋯ menu or a feature hint. */
-export function WorkspaceSettings({
-  workspace,
-  preferences,
-  initialPage = 'general',
-  onSaved,
-  onPagesAdded,
-  onClose,
-}: {
-  workspace: WorkspaceRecord;
-  preferences: NotePreferences;
-  initialPage?: WorkspaceSettingsPage;
-  onSaved: (workspace: WorkspaceRecord) => void;
-  onPagesAdded?: () => void;
-  onClose: () => void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [page, setPage] = useState<WorkspaceSettingsPage>(initialPage);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-  return (
-    <dialog
-      ref={dialog}
-      className="notes-settings-dialog"
-      aria-labelledby="workspace-settings-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-    >
-      <div className="notes-settings-layout">
-        <nav aria-label="工作區設定分類">
-          <strong>{workspace.name}</strong>
-          {(
-            [
-              ['general', '一般'],
-              ['features', '功能'],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className="notes-settings-tab"
-              aria-current={page === id ? 'page' : undefined}
-              onClick={() => setPage(id)}
-            >
-              {label}
-            </button>
-          ))}
-          <small>只套用到這個工作區</small>
-        </nav>
-        <section className="notes-settings-content">
-          <header>
-            <h1 id="workspace-settings-title">
-              {page === 'general' ? '一般' : '功能'}
-            </h1>
-            <button type="button" aria-label="關閉工作區設定" onClick={onClose}>
-              ✕
-            </button>
-          </header>
-          {page === 'general' ? (
-            <WorkspaceGeneralPanel
-              workspace={workspace}
-              preferences={preferences}
-              onSaved={onSaved}
-            />
-          ) : (
-            <WorkspaceFeaturesPanel
-              workspace={workspace}
-              onSaved={onSaved}
-              onPagesAdded={onPagesAdded}
-            />
-          )}
-        </section>
-      </div>
-    </dialog>
   );
 }

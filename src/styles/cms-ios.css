@@ -380,6 +380,8 @@ html:root, html.dark:root { --fin-accent: var(--ios-tint); --fin-positive: var(-
   }
   /* Dim layer under the sheet, inside the sidebar so the sheet stays above it; a tap on it hits the summary and closes the menu. */
   .cms-workspace-menu[open] > summary::before { content: ''; position: fixed; inset: 0; z-index: 999; background: var(--ios-scrim); }
+  /* The sheet lives in the sidebar's layer, under the tab bar: an action sheet covers the tab bar, as on iOS. */
+  .cms-shell:has(.cms-workspace-menu[open]) .cms-tabbar { visibility: hidden; }
 
   /* Note screen: a navigation bar and one slim action row, then the text. */
   /* Set by KeyboardViewport: keeps the bar in sight while the keyboard is up. */
