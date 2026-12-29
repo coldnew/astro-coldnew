@@ -63,12 +63,19 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     webView.callAsyncJavaScript(
       """
       const sw = 'serviceWorker' in navigator;
-      const reg = sw ? await navigator.serviceWorker.getRegistration() : null;
+      // The web app registers its worker after it starts: wait for it, else try once here.
+      let reg = sw ? await Promise.race([navigator.serviceWorker.ready,
+        new Promise((done) => setTimeout(() => done(null), 8000))]) : null;
+      let error = null;
+      if (sw && !reg)
+        reg = await navigator.serviceWorker.register('/notes-sw.js', { scope: '/' })
+          .catch((reason) => { error = String(reason); return null; });
       let bridge = null;
       try { bridge = await window.webkit.messageHandlers.native.postMessage({ type: 'ping' }); }
       catch (error) { bridge = String(error); }
       return JSON.stringify({ url: location.href, online: navigator.onLine, sw, registered: !!reg,
-        controlled: !!(sw && navigator.serviceWorker.controller), bridge });
+        controlled: !!(sw && navigator.serviceWorker.controller), caches: 'caches' in window,
+        error, bridge });
       """, arguments: [:], in: nil, in: .page
     ) { [onProbe] result in
       let text: String
