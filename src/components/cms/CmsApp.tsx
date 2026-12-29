@@ -237,6 +237,7 @@ import {
   PagePathContext,
   type UploadedFile,
 } from './page-context';
+import { duplicatePage } from './page-duplicate';
 import {
   findLinkTrigger,
   headingQuery,
@@ -5186,32 +5187,10 @@ export function CmsApp() {
     },
     onDuplicate: async (path: string) => {
       if (savingRef.current) return;
-      const { post } = await fetchJson<{ post: PostDetail }>(
-        `/api/workspace/page?path=${encodeURIComponent(path)}`
-      );
-      // A copy is a new private note: new id, no trash or publication state.
-      const {
-        id: _id,
-        deletedAt: _deleted,
-        published: _published,
-        ...frontmatter
-      } = post.frontmatter;
-      const title = `${String(frontmatter.title || '未命名筆記')} 的副本`;
-      const copy = await fetchJson<{ post: PostDetail }>(
-        '/api/workspace/page',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            path: workspaceDirectories ? undefined : `note-${uniqueId()}.mdx`,
-            frontmatter: { ...frontmatter, title },
-            markdown: post.markdown,
-          }),
-        }
-      );
+      const copy = await duplicatePage(path, workspaceDirectories);
       await loadPosts();
-      await selectPost(copy.post.path);
-      setStatus(`已建立「${title}」`);
+      await selectPost(copy.path);
+      setStatus(`已建立「${copy.title}」`);
     },
     onTrash: async (path: string) => {
       const page = pageByPath(path);
