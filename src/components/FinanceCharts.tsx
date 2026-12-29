@@ -10,6 +10,8 @@ export type FinanceReport = {
   expense: CategoryTotal[];
   income: CategoryTotal[];
   payees: { payee: string; amount: number; count: number }[];
+  /** Spending by the account that paid; older servers leave it out. */
+  accounts?: { accountId: string; amount: number; count: number }[];
   netWorth: {
     month: string;
     assets: number;

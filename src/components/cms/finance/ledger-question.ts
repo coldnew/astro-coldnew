@@ -19,6 +19,8 @@ export type Summary = {
   count: number;
   /** Where the money went: sub-categories of the asked category, else top-level ones. */
   parts: { label: string; currency: string; amount: number }[];
+  /** The same money by payment method (account), largest first. */
+  accounts: { accountId: string; currency: string; amount: number }[];
   largest: Entry[];
 };
 
@@ -36,6 +38,10 @@ export function summarize(entries: Entry[], query: LedgerQuery): Summary {
     { label: string; currency: string; amount: number }
   >();
   const counted: { entry: Entry; amount: number }[] = [];
+  const accounts = new Map<
+    string,
+    { accountId: string; currency: string; amount: number }
+  >();
   const payee = query.payee.normalize('NFKC').toLowerCase();
   for (const entry of entries) {
     if (entry.deleted || entry.kind !== query.kind) continue;
@@ -62,12 +68,20 @@ export function summarize(entries: Entry[], query: LedgerQuery): Summary {
     }
     if (!amount) continue;
     totals[entry.currency] = (totals[entry.currency] ?? 0) + amount;
+    const byAccount = accounts.get(entry.accountId) ?? {
+      accountId: entry.accountId,
+      currency: entry.currency,
+      amount: 0,
+    };
+    byAccount.amount += amount;
+    accounts.set(entry.accountId, byAccount);
     counted.push({ entry, amount });
   }
   return {
     totals,
     count: counted.length,
     parts: [...parts.values()].sort((a, b) => b.amount - a.amount),
+    accounts: [...accounts.values()].sort((a, b) => b.amount - a.amount),
     largest: counted
       .sort((a, b) => b.amount - a.amount)
       .slice(0, 3)

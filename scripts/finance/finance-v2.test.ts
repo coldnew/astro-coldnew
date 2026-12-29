@@ -625,6 +625,11 @@ it('reports: cash flow by month, categories with sub-categories, payees and net 
   expect(
     report.payees.find((p: { payee: string }) => p.payee === '麵店')
   ).toMatchObject({ amount: 20000, count: 2 });
+  // 付款方式: what each account paid; income and transfers do not count.
+  expect(report.accounts).toEqual([
+    { accountId: card.id, amount: 30000, count: 1 },
+    { accountId: wallet.id, amount: 25000, count: 3 },
+  ]);
   // Month-end net worth: the card is a liability; the transfer pays it off.
   expect(report.netWorth).toEqual([
     { month: '2026-09', assets: 90000, liabilities: 0, net: 90000 },

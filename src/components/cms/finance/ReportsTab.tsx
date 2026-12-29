@@ -245,6 +245,35 @@ export function ReportsTab({
                 ))}
               </ol>
             </section>
+            {(report.accounts?.length ?? 0) > 0 && (
+              <section aria-labelledby="fin-paid-from-title">
+                <h2 id="fin-paid-from-title">付款方式</h2>
+                <ol className="fin-payees">
+                  {report.accounts?.map((item) => {
+                    const total = report.months.reduce(
+                      (sum, month) => sum + month.expense,
+                      0
+                    );
+                    return (
+                      <li key={item.accountId}>
+                        <span>
+                          {overview.accounts.find(
+                            (account) => account.id === item.accountId
+                          )?.name ?? '未知帳戶'}
+                        </span>
+                        <small>
+                          {item.count} 筆
+                          {total
+                            ? `・${Math.round((item.amount / total) * 100)}%`
+                            : ''}
+                        </small>
+                        <span>{money(item.amount, currency)}</span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            )}
           </div>
           <section aria-labelledby="fin-networth-title">
             <h2 id="fin-networth-title">淨資產</h2>

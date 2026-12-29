@@ -63,9 +63,11 @@ export function createFinanceReports({
     const byCategory = { income: new Map(), expense: new Map() };
     /** @type {Map<string, { payee: string, amount: number, count: number }>} */
     const payees = new Map();
+    /** Spending by the account that paid (payment method). @type {Map<string, { accountId: string, amount: number, count: number }>} */
+    const paidFrom = new Map();
     const rows = db
       .prepare(
-        `SELECT t.id,t.kind,t.date,t.payee,t.category,p.amount FROM transactions t JOIN postings p ON p.transactionId=t.id JOIN accounts a ON a.id=p.accountId WHERE t.workspace=? AND t.deleted=0 AND t.kind IN ('income','expense') AND t.date>=? AND t.date<=? AND a.currency=?`
+        `SELECT t.id,t.kind,t.date,t.payee,t.category,p.amount,p.accountId FROM transactions t JOIN postings p ON p.transactionId=t.id JOIN accounts a ON a.id=p.accountId WHERE t.workspace=? AND t.deleted=0 AND t.kind IN ('income','expense') AND t.date>=? AND t.date<=? AND a.currency=?`
       )
       .all(workspace, start, end, unit);
     for (const row of rows) {
@@ -102,6 +104,14 @@ export function createFinanceReports({
         item.amount = safe(item.amount + amount);
         item.count++;
         payees.set(key, item);
+        const paid = paidFrom.get(row.accountId) ?? {
+          accountId: row.accountId,
+          amount: 0,
+          count: 0,
+        };
+        paid.amount = safe(paid.amount + amount);
+        paid.count++;
+        paidFrom.set(row.accountId, paid);
       }
     }
     /** @param {Map<string, CategoryTotal>} map */
@@ -151,6 +161,7 @@ export function createFinanceReports({
       payees: [...payees.values()]
         .sort((a, b) => b.amount - a.amount)
         .slice(0, 50),
+      accounts: [...paidFrom.values()].sort((a, b) => b.amount - a.amount),
       netWorth,
     };
   }

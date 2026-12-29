@@ -170,6 +170,19 @@ try {
         .startsWith('餐廳'),
       true
     );
+    // 付款方式: the card and the wallet each paid half of the 6,000.
+    const paidFrom = (
+      await page
+        .getByRole('region', { name: '付款方式' })
+        .locator('li')
+        .allInnerTexts()
+    )
+      .map((text) => text.replace(/\s+/g, ''))
+      .sort();
+    assert.deepEqual(paidFrom, [
+      '信用卡1筆・50%TWD3,000.00',
+      '錢包3筆・50%TWD3,000.00',
+    ]);
     const net = app.getByRole('figure', { name: '淨資產' });
     await net.getByText('TWD 84,000.00').first().waitFor();
     await net.getByText('-TWD 3,000.00').first().waitFor();

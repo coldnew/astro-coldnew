@@ -37,7 +37,12 @@ const query: LedgerQuery = {
 describe('summarize', () => {
   const entries = [
     entry({ payee: '全家', category: '飲食/午餐', amount: 18000 }),
-    entry({ payee: '星巴克', category: '飲食/咖啡', amount: 13500 }),
+    entry({
+      payee: '星巴克',
+      category: '飲食/咖啡',
+      amount: 13500,
+      accountId: 'cathay',
+    }),
     entry({ payee: '台鐵', category: '交通', amount: 50000 }),
     entry({ kind: 'income', category: '飲食', amount: 99900 }),
     entry({ category: '飲食/午餐', amount: 99900, deleted: 1 }),
@@ -75,6 +80,10 @@ describe('summarize', () => {
       '飲食',
       '交通',
       '居家',
+    ]);
+    expect(all.accounts).toEqual([
+      { accountId: 'cash', currency: 'TWD', amount: 118000 },
+      { accountId: 'cathay', currency: 'TWD', amount: 13500 },
     ]);
     expect(
       summarize(entries, { ...query, category: '', payee: '星巴克' }).totals

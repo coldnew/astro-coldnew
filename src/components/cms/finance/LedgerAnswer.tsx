@@ -10,6 +10,10 @@ export type Answer = {
   capped: boolean;
 };
 
+/** `（42%）` of the currency's total; nothing for an empty total. */
+const share = (amount: number, total: number | undefined) =>
+  total ? `（${Math.round((amount / total) * 100)}%）` : '';
+
 const amounts = (totals: Record<string, number>) =>
   Object.entries(totals).map(([currency, value]) => money(value, currency));
 
@@ -90,7 +94,23 @@ export function LedgerAnswer({
           {now.parts.slice(0, 5).map((part) => (
             <li key={`${part.currency} ${part.label}`}>
               <span>{part.label}</span>
-              <span>{money(part.amount, part.currency)}</span>
+              <span>
+                {money(part.amount, part.currency)}
+                {share(part.amount, now.totals[part.currency])}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!query.accountId && now.accounts.length > 1 && (
+        <ul aria-label="付款方式">
+          {now.accounts.slice(0, 5).map((item) => (
+            <li key={item.accountId}>
+              <span>{accountName(item.accountId) ?? '未知帳戶'}</span>
+              <span>
+                {money(item.amount, item.currency)}
+                {share(item.amount, now.totals[item.currency])}
+              </span>
             </li>
           ))}
         </ul>
