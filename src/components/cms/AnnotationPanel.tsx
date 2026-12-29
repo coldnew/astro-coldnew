@@ -614,14 +614,15 @@ export function AnnotationPanel(props: Props) {
                   );
                   if (linked === null) return;
                   event.preventDefault();
-                  const start = event.currentTarget.selectionStart;
-                  const end = event.currentTarget.selectionEnd;
+                  // The box's own value: right after an edit, `draft` may not have re-rendered yet.
+                  const {
+                    value,
+                    selectionStart: start,
+                    selectionEnd: end,
+                  } = event.currentTarget;
                   setDraft({
                     ...draft,
-                    text:
-                      draft.text.slice(0, start) +
-                      linked +
-                      draft.text.slice(end),
+                    text: value.slice(0, start) + linked + value.slice(end),
                   });
                   const caret = start + linked.length;
                   requestAnimationFrame(() =>

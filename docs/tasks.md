@@ -4164,3 +4164,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] IOS-AIR01 Carryseed 重測飛航模式：App 內網頁正確顯示「離線中」，之前回報仍有網路的現象重開裝置後不重現，更新 `docs/ios-app-plan.md`。Release decision: none（只改文件）。
 - [x] PASTE02 貼上照片與附件改用游標位置：`handleEditorPaste` 原本用 Yoopta 的 `editor.path`（停在先前點過的區塊）預先設定插入位置，蓋過 `belowCaret`。改為貼照片交給 `handleImageFiles` 用 `belowCaret()`，貼附件也用 `belowCaret()`。Chromium 重現：先點照片、再點「11:28」後貼上，修正前插在照片下方，修正後在「11:28」正下方。test:fast 1842 通過，verify-notes-images、verify-notes-offline-attachments 通過。Release decision: patch（貼上位置錯誤）。
 - [x] CI-IOS01 新增 `.github/workflows/ios.yml`：`ios/` 有變更時在 `macos-15` 用 XcodeGen 產生專案並以 `xcodebuild`（不簽章）編譯 App，抓 Swift 編譯錯誤；不做簽章、安裝或行為測試（仍在 Carryseed 上測）。尚未在 GitHub 上跑過：runner 的 Xcode 版本比本機（27.1）舊，第一次推送時要看是否通過。Release decision: none（只改 CI）。
+- [x] CI-FIX01 批注貼上：`onPaste` 用閉包裡的 `draft.text`，清空後尚未重繪就貼上會把舊文字帶回（CI 慢機 verify-notes-images 抓到）。改用輸入框本身的值。Release decision: patch。
