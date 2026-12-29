@@ -45,4 +45,4 @@
 - 修正五：貼上的照片常插到頁面最後或下一個區塊之後：iPhone 上 Yoopta 的 `path.current` 可能是空的，或指向先前點過的區塊（貼上選單下方的圖片）。`belowCaret` 改為先看瀏覽器游標所在的區塊，貼上也改用它。Carryseed：游標在「11:28」行尾貼上，照片緊接在該行之後。
 - 未重現：捲過幾張照片後畫面停止重繪。開啟「Develop on this device」後重試沒有再發生（快速 0.2 秒的滑動本來就不會捲動，不是當掉）；系統記錄有 11 次 WebKit `SharedMemoryHandle::takeOwnershipOfMemory` 失敗，與畫面沒有更新相符，屬於 WebKit 內部，不是我們的程式。
 - 記錄裡每 15 秒一次「Socket is not connected」：同頁連線的心跳重用了伺服器已關閉的連線，URLSession 會自動重送，同頁連線照常確認，不用處理。
-
+- 修正六：剛安裝的 App 用密碼登入後又回到登入頁。App 轉送請求時沿用 WebKit 的 `mainDocumentURL`（`app://notes`），URLSession 把每個請求都當成跨站，`SameSite=Lax` 的登入 cookie 不會送出。轉送時改把 `mainDocumentURL` 設成伺服器。Carryseed：刪除 App 後重裝，密碼登入進到啟動器，日記正常載入，強制結束再開仍是登入狀態。

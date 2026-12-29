@@ -4159,3 +4159,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] VIEWER01 照片檢視器關閉鈕避開狀態列：`top: calc(env(safe-area-inset-top) + 12px)`；Carryseed 上原本點關閉鈕只會捲到頂端、關不掉檢視器。Release decision: patch。
 - [x] TOAST01 待同步提示的關閉鈕改為絕對定位並預留右側空間：float 不計入 `max-content`，短文字（「1 項待同步」）被擠成一字一行。Playwright WebKit 與 Chromium 量測：寬 92→124 px、摘要高 63→36 px（一行）。Release decision: patch。
 - [x] PASTE01 iPhone 貼上照片的位置：`belowCaret` 先用瀏覽器游標（`getSelection().anchorNode` 所在的 `data-yoopta-block-id`）再退回 Yoopta 的 `path.current`，`handleImageFiles` 也改用它。Carryseed：原本照片插到下一個圖片區塊之後（`path.current` 指向貼上選單下方的圖片），修正後緊接在游標那一行。verify-notes-images、verify-notes-offline-attachments（Chromium）通過。Release decision: patch。
+- [x] IOS-LOGIN01 iPhone App 剛安裝時密碼登入失敗：`LocalWeb.forward` 沿用 WebKit 請求的 `mainDocumentURL`（`app://notes`），URLSession 依 SameSite 規則不送 `SameSite=Lax` 的登入 cookie，登入後的頁面又被導回登入頁。改設 `request.mainDocumentURL = Server.origin`。之前沒發現是因為測試機已經登入過。Carryseed：刪除重裝後密碼登入、日記載入、重開 App 仍登入。Release decision: patch（App 測試中）。

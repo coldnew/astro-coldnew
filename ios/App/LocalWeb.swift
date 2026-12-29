@@ -77,6 +77,8 @@ final class LocalWeb: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
   private func forward(_ task: WKURLSchemeTask, url: URL) {
     var request = task.request
     request.url = Self.server(url)
+    // As app://notes the page is another site, and URLSession leaves out the SameSite session cookie.
+    request.mainDocumentURL = Server.origin
     if request.httpBody == nil, let stream = task.request.httpBodyStream {
       request.httpBodyStream = nil
       request.httpBody = Data(reading: stream)
