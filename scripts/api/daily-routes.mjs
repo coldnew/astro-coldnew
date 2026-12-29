@@ -67,6 +67,12 @@ function relativeLink(url) {
   );
 }
 
+/** A photo added from the phone: it uploads behind, under this exact address (offline-photos.ts). */
+const OFFLINE_PHOTO =
+  /^\/blog\/_offline\/[a-zA-Z0-9_-]{1,128}\/[a-f0-9]{64}\.(?:jpe?g|png|gif|webp)$/;
+const photoLink = (/** @type {unknown} */ url) =>
+  relativeLink(url) || OFFLINE_PHOTO.test(String(url));
+
 /**
  * Quick capture routes: adding to the workspace inbox, opening a daily
  * note and listing the daily notes of a month.
@@ -249,11 +255,7 @@ export function createDailyRoutes({
         const payload = parseJsonObject(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
         const urls = payload.urls ?? [];
-        if (
-          !Array.isArray(urls) ||
-          urls.length > 20 ||
-          !urls.every(relativeLink)
-        )
+        if (!Array.isArray(urls) || urls.length > 20 || !urls.every(photoLink))
           throw new ContentError('urls must be relative links', 400);
         const text = safeMdx(String(payload.text ?? '').slice(0, 20000));
         if (!text && !urls.length)
@@ -341,7 +343,7 @@ export function createDailyRoutes({
         const payload = parseJsonObject(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
         const urls = payload.urls;
-        if (!Array.isArray(urls) || !urls.length || !urls.every(relativeLink))
+        if (!Array.isArray(urls) || !urls.length || !urls.every(photoLink))
           throw new ContentError('urls must be relative links', 400);
         const page = await daily.addPhotos(
           payload.workspaceId,

@@ -512,9 +512,23 @@ test('POST daily/append adds a timed message once, escaping MDX', async () => {
   );
   const retry = await f.post('/api/cms/daily/append', body);
   expect([retry.status, retry.json.added]).toEqual([200, false]);
+  // A photo from the phone keeps its offline address until it uploads.
+  const offline = `/blog/_offline/p1/${'a'.repeat(64)}.jpg`;
+  const photo = await f.post('/api/cms/daily/append', {
+    ...body,
+    text: '',
+    urls: [offline],
+  });
+  expect(photo.status).toBe(201);
+  // The harness masks hashes in responses.
+  expect(photo.json.post.markdown).toContain(
+    '![](/blog/_offline/p1/<sha256>.jpg)'
+  );
   for (const bad of [
     { ...body, text: '', urls: [] },
     { ...body, urls: ['../x.jpg'] },
+    { ...body, urls: ['/blog/_offline/p1/x.jpg'] },
+    { ...body, urls: ['/etc/passwd'] },
     { ...body, time: '25:00' },
     { ...body, day: '2999-01-01' },
   ])

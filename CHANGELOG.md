@@ -6,6 +6,8 @@
 
 ### 改進
 
+- 日記：從下方輸入列加照片送出時不再出現「400: urls must be relative links」。
+
 - VoiceOver 不再把設定清單與帳戶群組的「›」箭頭唸出來。
 
 - iPhone App（`ios/`，測試中）登入過一次密碼後，之後可用 Face ID 登入；設定 → 密碼的「移除所有 Face ID 登入」也會移除它。

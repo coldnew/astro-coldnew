@@ -4134,3 +4134,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] IOS02 iPhone App 第一階段：連不上伺服器時的重試畫面（取代測試用黃框）、開啟 `/app` 啟動器、長按圖示的 日記／筆記／帳本 快速動作、App 內的 Face ID 登入。Face ID：密碼登入後伺服器發一把 App 金鑰（`/api/auth/app-key/create`，只存摘要），App 放進鑰匙圈並以 Face ID 保護（`.biometryCurrentSet`）；之後登入頁用 Face ID 取出金鑰換工作階段（`/api/auth/app-key/login`，錯誤次數與密碼共用鎖定）。手機沒有設定 Face ID 時不建立金鑰。Carryseed 驗證：重試畫面、啟動器、冷／熱啟動的快速動作、無 Face ID 時密碼登入且不留金鑰、設定頁。Carryseed 未設定 Face ID，Face ID 解鎖本身未實測。另：測試中虛擬 iPhone 的 WebKit 曾全部白畫面（App 與 PWA 皆然，DOM 正常），重開虛擬機後恢復。Release decision: patch（伺服器新增 App 金鑰登入、設定頁文字；App 本身尚未發佈）。
 
 - [x] A11Y-CHEVRON01 手機設定清單（HIG 重設計 `442ec8a6` 起）與帳本帳戶群組的 `::after`／`::before` 箭頭「›」被算進按鈕的無障礙名稱（「主畫面 App ›」），VoiceOver 會唸出，也讓 verify-notes-pwa-settings 在手機寬度找不到按鈕。改用 CSS 替代文字 `content: '›' / ''`。驗證：verify-notes-pwa-settings（chromium、webkit）通過。Release decision: patch（無障礙修正）。
+
+- [x] DIARY-PHOTO-FIX01 日記輸入列附照片送出失敗（「400: urls must be relative links」）：`2fd479ad` 讓日記照片先存在手機、網址是 `/blog/_offline/<資料夾>/<sha256>.<副檔名>`，但 `daily/append`、`daily/photos` 只收相對連結。兩個路由改成也接受這個固定格式（其他絕對路徑仍拒絕）。在 Carryseed 的 iPhone App 測試時發現。驗證：daily-routes 測試新增離線照片與 `/etc/passwd` 案例，10 個通過。Release decision: patch（修正日記送照片）。
