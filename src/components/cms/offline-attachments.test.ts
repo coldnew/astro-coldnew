@@ -49,7 +49,7 @@ test('filenames cannot inject another reference and saved attachment paths resol
   expect(
     noteImageUrl(`/blog/_offline/page/${item.digest}.png`, 'personal/page.mdx')
   ).toBe(
-    `/api/workspace/assets?path=${encodeURIComponent(`_offline/page/${item.digest}.png`)}`
+    `/api/workspace/assets?path=${encodeURIComponent(`_offline/page/${item.digest}.png`)}&w=1600`
   );
   expect(
     noteImageUrl(`/blog/_offline/../${item.digest}.png`, 'personal/page.mdx')

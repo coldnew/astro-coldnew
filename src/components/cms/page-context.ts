@@ -40,7 +40,7 @@ export function noteImageUrl(
       reference
     )
   )
-    return `/api/workspace/assets?path=${encodeURIComponent(reference.slice(6))}`;
+    return `/api/workspace/assets?path=${encodeURIComponent(reference.slice(6))}${/\.(?:jpe?g|png|webp)$/.test(reference) ? '&w=1600' : ''}`;
   if (/^https?:\/\//i.test(reference) || /^data:image\//i.test(reference))
     return reference;
   if (/^(?:[a-z]+:|\/|#)/i.test(reference)) return null;

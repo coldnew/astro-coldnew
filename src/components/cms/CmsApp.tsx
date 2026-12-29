@@ -220,7 +220,7 @@ import {
 } from './notes-history';
 import { OfflinePageControl } from './OfflinePageControl';
 import { isServingOffline, onOfflineChange } from './offline-api';
-import { queuePhoto } from './offline-photos';
+import { queuePhoto, uploadQueuedPhotos } from './offline-photos';
 import { listOfflinePages } from './offline-store';
 import { DRAFTS_SYNCED, setOpenDraftPage } from './offline-sync';
 import { PageBacklinks } from './PageBacklinks';
@@ -5945,6 +5945,19 @@ export function CmsApp() {
   ): Promise<UploadedImage> => {
     // A video goes in as a slide too; the server converts it to mp4.
     if (isVideoFile(file)) return uploadFile(file);
+    // 日記 (never published): the photo shows at once from this device and
+    // uploads behind it, so a slow connection never holds up writing.
+    if (DIARY_APP && selectedPost?.id && postPath === selectedPath) {
+      const queued = await queuePhoto(
+        file,
+        selectedPost.id,
+        form.workspaceId
+      ).catch(() => undefined);
+      if (queued) {
+        void uploadQueuedPhotos().catch(() => {});
+        return queued;
+      }
+    }
     if (!isServingOffline() || postPath !== selectedPath)
       try {
         const data = await fileToBase64(file);

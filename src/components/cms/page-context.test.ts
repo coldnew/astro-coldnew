@@ -19,6 +19,11 @@ test('image previews resolve encoded and relative attachments without changing s
     'folder\\secret.png',
   ])
     expect(noteImageUrl(url, 'page.mdx')).toBeNull();
+  // Photos kept on the phone until uploaded get the smaller copy too.
+  const offline = `/blog/_offline/abc/${'a'.repeat(64)}.jpg`;
+  expect(noteImageUrl(offline, 'page.mdx')).toBe(
+    `/api/workspace/assets?path=${encodeURIComponent(offline.slice(6))}&w=1600`
+  );
   // Videos and other files keep the original.
   expect(noteImageUrl('clip.mp4', 'page.mdx')).toBe(
     '/api/workspace/assets?path=clip.mp4'

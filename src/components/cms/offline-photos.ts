@@ -117,8 +117,32 @@ export async function queuedPhotoCount() {
   return (await run('readonly', (store) => store.count())) as number;
 }
 
-/** Uploads queued photos; each one leaves the queue once the server confirms it. */
-export async function uploadQueuedPhotos() {
+let running: Promise<number> | undefined;
+let again = false;
+
+/**
+ * Uploads queued photos; each one leaves the queue once the server confirms
+ * it. One round at a time: a call during a round makes it go once more.
+ */
+export function uploadQueuedPhotos(): Promise<number> {
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = (async () => {
+    let sent = 0;
+    do {
+      again = false;
+      sent += await uploadRound();
+    } while (again);
+    return sent;
+  })().finally(() => {
+    running = undefined;
+  });
+  return running;
+}
+
+async function uploadRound() {
   const photos = (await run('readonly', (store) =>
     store.getAll()
   )) as QueuedPhoto[];
