@@ -24,7 +24,7 @@
 
 - 日記照片仍先存在手機（`offline-photos.ts`）。在 App 裡，每輪上傳改交給 App（`handOff` → `Bridge` 的 `upload`），App 傳完後由 `uploaded` 告訴頁面，頁面才從佇列移除。
 - `Uploads.swift` 用一般連線上傳，加上 `beginBackgroundTask`：離開 App 後 iOS 約給 30 秒把正在傳的傳完；沒傳完的照片留在頁面佇列，下次開啟再交出去。
-- 沒有用背景 `URLSession`：Carryseed 上回報「Could not communicate with background transfer service」，之後連錯誤都不回。原因未查明；目前 App 離開畫面後約 30 秒內傳不完的照片，下次開啟再傳。
+- 照片用背景 `URLSession`（`Uploads.swift`）上傳：iOS 在 App 離開畫面甚至被系統結束後仍會傳完，傳完時喚醒 App 回報。之前 Carryseed 回報「Could not communicate with background transfer service」，開啟「Develop on this device」並重開裝置後，`nsurlsessiond` 正常運作。Carryseed：在測試工作區貼上 1.1 MB 照片後立刻回主畫面，約 1 秒內伺服器收到完整檔案（雜湊相符），回到 App 時「待同步」已清除。尚未驗證：上傳中被系統結束、上傳超過 30 秒的大檔。
 - 沒有做原生相簿選擇器：Carryseed 的相簿交給 App 的照片都是 0 位元組，連 Apple 自己的 Safari 用「照片圖庫」選檔也拿到 0 位元組（相簿裡同一張照片是正常的 22 KB JPEG），所以問題在相簿選擇器這一層，不是我們的程式。拷貝貼上的圖片有內容，可以用來測試加照片。
 - 驗證方式：在暫時的 8443 測試伺服器（測試工作區）上，從 Safari 複製圖片貼進日記；App 上傳後伺服器收到 264,886 位元組、SHA-256 與檔名一致，日記顯示伺服器上的照片。
 

@@ -57,6 +57,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     config.delegateClass = SceneDelegate.self
     return config
   }
+
+  // iOS woke the app because background uploads finished.
+  func application(
+    _ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+    completionHandler: @escaping () -> Void
+  ) {
+    MainActor.assumeIsolated {
+      Uploads.shared.wakeDone = completionHandler
+      Uploads.shared.reconnect()
+    }
+  }
 }
 
 final class SceneDelegate: NSObject, UIWindowSceneDelegate {

@@ -5,6 +5,7 @@
 ## Unreleased
 
 ### 改進
+- iPhone App：照片改用 iOS 的背景傳輸上傳，離開 App 後也會傳完。
 
 - iPhone App（測試中）：介面直接內建在 App 裡，沒有網路也能開啟；看過的照片存在手機上，離線也看得到。
 
