@@ -142,9 +142,17 @@ export async function sendPendingNoteSave<T>(
         ...(globalThis.crypto?.subtle ? { confirm: 'digest-v1' } : {}),
       }),
       signal: controller.signal,
-    }).catch((error) => {
+    }).catch(async (error) => {
       if (controller.signal.aborted) throw error;
-      // Unreachable: offline. If it did arrive, the retry reuses requestId and the server dedupes it.
+      // A reachable server lost the reply: unconfirmed. An unreachable one is offline (the retry keeps requestId).
+      const reachable = await fetch('/api/workspace/workspaces', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(3000),
+      }).then(
+        () => true,
+        () => false
+      );
+      if (reachable) throw error;
       setServingOffline(true);
       throw new NoteSaveError(OFFLINE_SAVE_MESSAGE, 0, true, 'OFFLINE');
     });

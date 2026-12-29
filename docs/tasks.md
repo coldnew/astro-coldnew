@@ -4152,3 +4152,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] DIARY-SYNC01 日記輸入列的待送訊息在伺服器回來時自動送出：原本只在開啟頁面與 `online` 事件時重送，但手機沒斷網、只是伺服器停掉（Tailscale 關閉、Mac 睡眠、重啟）時不會觸發。改為同時聽即時連線的 `hello`（重新連上伺服器）與回到前景。Carryseed：測試伺服器停止時送出訊息→強制結束 App 再開仍在「等待送出」→啟動伺服器後約 5 秒寫入檔案，未碰手機。Release decision: patch（修正離線訊息未自動送出）。
 
 - [x] SAVE-OFFLINE01 編輯器儲存連不上伺服器時視為離線：`sendPendingNoteSave` 的 fetch 連線失敗（非逾時）時設定 `setServingOffline(true)` 並丟出 `OFFLINE`，顯示平靜的離線提示並由既有的伺服器輪詢與重試以同一個 requestId 送出（伺服器以 requestId 去重，請求若其實已送達也安全）。原本伺服器剛停掉、頁面還不知道時，第一次儲存會跳出「無法連線到筆記服務，完成狀態尚未確認」錯誤框。測試共用的離線旗標在每個測試後重設。Carryseed：伺服器停止時在編輯器修改→只顯示「離線中 · 1 項待同步」→啟動伺服器約 5 秒後寫入。Release decision: patch。
+
+- [x] SAVE-OFFLINE02 區分「伺服器回覆遺失」與「連不上伺服器」：儲存連線失敗時先以 3 秒探測 `/api/workspace/workspaces`；伺服器有回應代表回覆遺失（伺服器可能已寫入），維持原本的「待確認儲存」面板與重試；沒有回應才視為離線（SAVE-OFFLINE01）。verify-notes-save-state 的瀏覽器離線段落改為預期平靜的「尚未儲存 · 已暫存在此裝置」而非待確認面板，其餘（同一 requestId 重送、連線後自動確認）不變。verify-notes-save-state、offline-editing、drafts、diary-offline-sync、offline-reading（chromium）通過。Release decision: patch（併入 SAVE-OFFLINE01）。

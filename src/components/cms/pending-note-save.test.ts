@@ -202,6 +202,19 @@ test('only transport failures and timeouts can resume automatically', async () =
   });
   expect(isServingOffline()).toBe(true);
   setServingOffline(false);
+  // The server still answers: the reply was lost, so the save stays unconfirmed.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url === '/api/workspace/save') throw new TypeError('Load failed');
+      return new Response('[]');
+    })
+  );
+  await expect(sendPendingNoteSave(pending)).rejects.toMatchObject({
+    retryable: true,
+    code: undefined,
+  });
+  expect(isServingOffline()).toBe(false);
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response('not JSON'))

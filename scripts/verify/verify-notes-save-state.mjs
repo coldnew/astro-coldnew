@@ -713,9 +713,9 @@ try {
     source = await openSource();
     await page.context().setOffline(true);
     await source.fill('Reconnect and confirm this version.\n');
-    await failurePanel
-      .getByText('目前離線；連線恢復後可重試確認。', { exact: true })
-      .waitFor();
+    // Offline is a normal state, not an error: no 待確認儲存 panel.
+    await page.getByText('尚未儲存 · 已暫存在此裝置').waitFor();
+    assert.equal(await failurePanel.isVisible(), false);
     const offlineSession = await page.evaluate(() =>
       sessionStorage.getItem('notes-draft-session')
     );
