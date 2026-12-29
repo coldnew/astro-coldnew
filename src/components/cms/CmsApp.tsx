@@ -190,6 +190,7 @@ import {
   closeOnEscape,
   SidebarChats,
   SidebarFavorites,
+  SidebarFooter,
   SidebarPagesHead,
 } from './NotesSidebarSections';
 import { NoteTags } from './NoteTags';
@@ -344,7 +345,6 @@ import {
   FileArchive,
   FileText,
   FolderPlus,
-  GitBranch,
   Globe,
   Hash,
   History,
@@ -364,13 +364,11 @@ import {
   RotateCcw,
   Search,
   Settings,
-  ShieldCheck,
   SlidersHorizontal,
   Smile,
   SquarePen,
   Star,
   Strikethrough,
-  SunMoon,
   Tag as TagIcon,
   Trash2,
   Underline as UnderlineIcon,
@@ -7253,93 +7251,44 @@ export function CmsApp() {
             )}
           </>
         )}
-        <footer className="cms-side-footer">
-          <button
-            type="button"
-            title="垃圾桶"
-            className={view === 'trash' ? 'active' : ''}
-            hidden={!showInSidebar('filters')}
-            onClick={() => openTrash()}
-          >
-            <Trash2 size={15} aria-hidden="true" />{' '}
-            <span className="cms-side-label">垃圾桶</span>
-          </button>
-          <button
-            type="button"
-            title="本機草稿"
-            onClick={() => {
-              setRequestedDraftKey(
-                new URLSearchParams(window.location.search).get('draft') ??
-                  undefined
+        <SidebarFooter
+          inTrash={view === 'trash'}
+          showTrash={showInSidebar('filters')}
+          publishingEnabled={publishingEnabled}
+          theme={themePreference}
+          onTheme={chooseTheme}
+          onTrash={() => openTrash()}
+          onDrafts={() => {
+            setRequestedDraftKey(
+              new URLSearchParams(window.location.search).get('draft') ??
+                undefined
+            );
+            setLocalDraftsOpen(true);
+          }}
+          onGit={() => {
+            setGitOpen(true);
+            setSidebarOpen(false);
+          }}
+          onCheckPublication={async () => {
+            try {
+              const report = await fetchJson<{
+                publicCount: number;
+                privateCount: number;
+                issues: string[];
+              }>('/api/workspace/publication-check');
+              setError(report.issues.join('；'));
+              setStatus(
+                `發布檢查：${report.publicCount} 公開、${report.privateCount} 私人／垃圾桶。${report.issues.length ? '請修正問題' : '檢查通過；尚未部署'}`
               );
-              setLocalDraftsOpen(true);
-            }}
-          >
-            <FileText size={15} aria-hidden="true" />{' '}
-            <span className="cms-side-label">本機草稿</span>
-          </button>
-          <button
-            type="button"
-            title="Git 版本與變更"
-            onClick={() => {
-              setGitOpen(true);
-              setSidebarOpen(false);
-            }}
-          >
-            <GitBranch size={15} aria-hidden="true" />{' '}
-            <span className="cms-side-label">Git 版本與變更</span>
-          </button>
-          <button
-            hidden={!publishingEnabled}
-            type="button"
-            title="檢查下次發布內容"
-            onClick={async () => {
-              try {
-                const report = await fetchJson<{
-                  publicCount: number;
-                  privateCount: number;
-                  issues: string[];
-                }>('/api/workspace/publication-check');
-                setError(report.issues.join('；'));
-                setStatus(
-                  `發布檢查：${report.publicCount} 公開、${report.privateCount} 私人／垃圾桶。${report.issues.length ? '請修正問題' : '檢查通過；尚未部署'}`
-                );
-              } catch (err) {
-                setError(err instanceof Error ? err.message : String(err));
-              }
-            }}
-          >
-            <ShieldCheck size={15} aria-hidden="true" />{' '}
-            <span className="cms-side-label">檢查下次發布內容</span>
-          </button>
-          <div className="cms-side-footer-row">
-            <button
-              type="button"
-              title="設定"
-              onClick={() => {
-                setServerSettingsOpen(true);
-                setSidebarOpen(false);
-              }}
-            >
-              <Settings size={15} aria-hidden="true" />{' '}
-              <span className="cms-side-label">設定</span>
-            </button>
-            <label className="cms-theme-picker" title="外觀">
-              <SunMoon size={15} aria-hidden="true" />
-              <select
-                aria-label="外觀"
-                value={themePreference}
-                onChange={(event) =>
-                  chooseTheme(readThemePreference(event.target.value))
-                }
-              >
-                <option value="system">跟隨系統</option>
-                <option value="light">淺色</option>
-                <option value="dark">深色</option>
-              </select>
-            </label>
-          </div>
-        </footer>
+            } catch (err) {
+              setError(err instanceof Error ? err.message : String(err));
+            }
+          }}
+          onSettings={() => {
+            setServerSettingsOpen(true);
+            setSidebarOpen(false);
+          }}
+        />
       </aside>
 
       <main

@@ -1,17 +1,22 @@
 import {
   ChevronRight,
   FileText,
+  GitBranch,
   Globe,
   MessageSquare,
   MoreHorizontal,
   Plus,
+  Settings,
+  ShieldCheck,
   Star,
+  SunMoon,
   Trash2,
   X,
 } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import type { PostSummary } from './post-values';
 import { TemplateMenu } from './TemplateMenu';
+import { readThemePreference, type ThemePreference } from './theme';
 import type { AiChatSummary } from './use-ai-chats';
 import type { FilterMode, SortMode } from './use-page-tree';
 
@@ -236,5 +241,82 @@ export function SidebarPagesHead({
         </button>
       </span>
     </div>
+  );
+}
+
+/** The sidebar footer: trash, local drafts, Git, publication check, settings and appearance. */
+export function SidebarFooter({
+  inTrash,
+  showTrash,
+  publishingEnabled,
+  theme,
+  onTheme,
+  onTrash,
+  onDrafts,
+  onGit,
+  onCheckPublication,
+  onSettings,
+}: {
+  inTrash: boolean;
+  showTrash: boolean;
+  publishingEnabled: boolean;
+  theme: ThemePreference;
+  onTheme: (theme: ThemePreference) => void;
+  onTrash: () => void;
+  onDrafts: () => void;
+  onGit: () => void;
+  onCheckPublication: () => void;
+  onSettings: () => void;
+}) {
+  return (
+    <footer className="cms-side-footer">
+      <button
+        type="button"
+        title="垃圾桶"
+        className={inTrash ? 'active' : ''}
+        hidden={!showTrash}
+        onClick={onTrash}
+      >
+        <Trash2 size={15} aria-hidden="true" />{' '}
+        <span className="cms-side-label">垃圾桶</span>
+      </button>
+      <button type="button" title="本機草稿" onClick={onDrafts}>
+        <FileText size={15} aria-hidden="true" />{' '}
+        <span className="cms-side-label">本機草稿</span>
+      </button>
+      <button type="button" title="Git 版本與變更" onClick={onGit}>
+        <GitBranch size={15} aria-hidden="true" />{' '}
+        <span className="cms-side-label">Git 版本與變更</span>
+      </button>
+      <button
+        hidden={!publishingEnabled}
+        type="button"
+        title="檢查下次發布內容"
+        onClick={onCheckPublication}
+      >
+        <ShieldCheck size={15} aria-hidden="true" />{' '}
+        <span className="cms-side-label">檢查下次發布內容</span>
+      </button>
+      <div className="cms-side-footer-row">
+        <button type="button" title="設定" onClick={onSettings}>
+          <Settings size={15} aria-hidden="true" />{' '}
+          <span className="cms-side-label">設定</span>
+        </button>
+        <label className="cms-theme-picker" title="外觀">
+          <SunMoon size={15} aria-hidden="true" />
+          <select
+            aria-label="外觀"
+            value={theme}
+            onChange={(event) =>
+              onTheme(readThemePreference(event.target.value))
+            }
+          >
+            <option value="system">跟隨系統</option>
+            <option value="light">淺色</option>
+            <option value="dark">深色</option>
+          </select>
+        </label>
+      </div>
+    </footer>
   );
 }
