@@ -4138,3 +4138,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] DIARY-PHOTO-FIX01 日記輸入列附照片送出失敗（「400: urls must be relative links」）：`2fd479ad` 讓日記照片先存在手機、網址是 `/blog/_offline/<資料夾>/<sha256>.<副檔名>`，但 `daily/append`、`daily/photos` 只收相對連結。兩個路由改成也接受這個固定格式（其他絕對路徑仍拒絕）。在 Carryseed 的 iPhone App 測試時發現。驗證：daily-routes 測試新增離線照片與 `/etc/passwd` 案例，10 個通過。Release decision: patch（修正日記送照片）。
 
 - [x] DIARY-PHOTO-FIX02 空照片：裝置交出 0 位元組的照片時（在 Carryseed 的虛擬 iPhone 上，相簿給 App 的照片都是空的），日記會插入以空內容雜湊 `e3b0c442…` 命名的破圖，且伺服器拒收（`!size`），永遠留在「待同步」。`queuePhoto` 現在拒收空檔案並顯示錯誤，每輪上傳前也會清掉之前排進去的空照片。驗證：test:fast 1842 通過；verify-notes-offline-attachments、verify-notes-diary、verify-notes-diary-offline-sync（chromium）通過。Release decision: patch（修正日記照片佇列）。
+
+- [x] IOS03 iPhone App 第二階段：照片。頁面的照片佇列在 App 裡改交給 App 上傳（`offline-photos.ts` `handOff`，`ios/App/Uploads.swift`、`Bridge.swift` 的 `upload`／`uploaded`），一般連線加 `beginBackgroundTask`，離開 App 後約 30 秒內可傳完，其餘下次開啟續傳。背景 `URLSession` 在 Carryseed 上連不到背景傳輸服務，先不用（`shortcut:` 註解）。原生相簿選擇器試做後移除：虛擬 iPhone 相簿交出的照片都是 0 位元組，與 WKWebView 無關。在 8443 測試伺服器驗證：貼上的圖片經 App 上傳，伺服器檔案 264,886 位元組、雜湊與檔名一致並顯示於日記。test:fast 1842 通過。Release decision: none（`ios/` 仍在測試，未發佈）。

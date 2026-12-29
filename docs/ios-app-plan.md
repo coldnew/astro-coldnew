@@ -18,3 +18,12 @@
 - 原生訊息往返正常（網頁收到 `{ app: 'ios', version }`）。
 - 飛航模式下（Safari 確認無網路）重開 App：日記與 記錄 分頁（含照片）照常顯示。`navigator.onLine` 在 WKWebView 仍回報 true，不能用來判斷離線。
 - 通行密鑰（Face ID 登入）在 App 裡不能用，需 Associated Domains；改用原生 Face ID。
+
+## 第二階段：照片（2026-12-29）
+
+- 日記照片仍先存在手機（`offline-photos.ts`）。在 App 裡，每輪上傳改交給 App（`handOff` → `Bridge` 的 `upload`），App 傳完後由 `uploaded` 告訴頁面，頁面才從佇列移除。
+- `Uploads.swift` 用一般連線上傳，加上 `beginBackgroundTask`：離開 App 後 iOS 約給 30 秒把正在傳的傳完；沒傳完的照片留在頁面佇列，下次開啟再交出去。
+- 沒有用背景 `URLSession`：Carryseed 虛擬 iPhone 上回報「Could not communicate with background transfer service」，之後連錯誤都不回，無法驗證。等可以在實機測試時再加。
+- 沒有做原生相簿選擇器：虛擬 iPhone 的相簿交給任何 App 的照片都是 0 位元組（`loadFileRepresentation`、`loadDataRepresentation` 都一樣），網頁 `<input type=file>` 拿到空檔也是同一個原因，不是 WKWebView 的問題。實機上沿用網頁的選擇器，保留相機與「檔案」。
+- 驗證方式：在暫時的 8443 測試伺服器（測試工作區）上，從 Safari 複製圖片貼進日記；App 上傳後伺服器收到 264,886 位元組、SHA-256 與檔名一致，日記顯示伺服器上的照片。
+

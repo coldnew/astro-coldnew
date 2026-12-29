@@ -9,7 +9,7 @@ const TYPES: Record<string, string> = {
   'image/webp': '.webp',
 };
 
-type QueuedPhoto = {
+export type QueuedPhoto = {
   /** The image reference in the note, e.g. /blog/_offline/<page>/<sha256>.jpg */
   url: string;
   page: string;
@@ -144,6 +144,60 @@ export function uploadQueuedPhotos(): Promise<number> {
   return running;
 }
 
+const uploadPath = (photo: QueuedPhoto) =>
+  `/api/workspace/upload/offline?${new URLSearchParams({
+    id: photo.page,
+    workspaceId: photo.workspaceId,
+    name: `${photo.digest}${photo.extension}`,
+    digest: photo.digest,
+  })}`;
+
+type NativeApp = { postMessage: (message: unknown) => Promise<unknown> };
+/** The iPhone app (ios/): it keeps uploading after the app leaves the screen. */
+const nativeApp = () =>
+  (globalThis as { webkit?: { messageHandlers?: { native?: NativeApp } } })
+    .webkit?.messageHandlers?.native;
+
+const base64 = (bytes: ArrayBuffer) => {
+  const view = new Uint8Array(bytes);
+  let text = '';
+  for (let i = 0; i < view.length; i += 0x8000)
+    text += String.fromCharCode(...view.subarray(i, i + 0x8000));
+  return btoa(text);
+};
+
+/**
+ * In the app: photos the app reports as uploaded leave the queue, the rest
+ * are handed to it (it ignores a photo already on its way).
+ */
+export async function handOff(
+  native: NativeApp,
+  photos: QueuedPhoto[],
+  remove: (url: string) => Promise<unknown>
+) {
+  const done = new Set(
+    ((await native.postMessage({ type: 'uploaded' }).catch(() => [])) ??
+      []) as string[]
+  );
+  let sent = 0;
+  for (const photo of photos) {
+    if (done.has(photo.url)) {
+      await remove(photo.url);
+      sent++;
+      continue;
+    }
+    await native
+      .postMessage({
+        type: 'upload',
+        key: photo.url,
+        path: uploadPath(photo),
+        data: base64(photo.bytes),
+      })
+      .catch(() => {});
+  }
+  return sent;
+}
+
 async function uploadRound() {
   const queued = (await run('readonly', (store) =>
     store.getAll()
@@ -153,15 +207,14 @@ async function uploadRound() {
     if (!photo.bytes.byteLength)
       await run('readwrite', (store) => store.delete(photo.url));
   const photos = queued.filter((photo) => photo.bytes.byteLength);
+  const native = nativeApp();
+  if (native)
+    return handOff(native, photos, (url) =>
+      run('readwrite', (store) => store.delete(url))
+    );
   let sent = 0;
   for (const photo of photos) {
-    const query = new URLSearchParams({
-      id: photo.page,
-      workspaceId: photo.workspaceId,
-      name: `${photo.digest}${photo.extension}`,
-      digest: photo.digest,
-    });
-    const response = await fetch(`/api/workspace/upload/offline?${query}`, {
+    const response = await fetch(uploadPath(photo), {
       method: 'POST',
       body: photo.bytes,
       cache: 'no-store',

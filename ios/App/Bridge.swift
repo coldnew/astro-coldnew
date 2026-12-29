@@ -32,6 +32,22 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
           replyHandler(nil, "已取消 Face ID")
         }
       }
+    case "upload":
+      guard let key = body["key"] as? String, let path = body["path"] as? String,
+        path.hasPrefix("/api/"), let base64 = body["data"] as? String,
+        let data = Data(base64Encoded: base64), let webView = message.webView
+      else { return replyHandler(nil, "bad upload") }
+      webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
+        let ours = cookies.filter { $0.domain == Server.origin.host }
+        Task { @MainActor in
+          do {
+            try Uploads.shared.upload(key: key, path: path, data: data, cookies: ours)
+            replyHandler(true, nil)
+          } catch { replyHandler(nil, error.localizedDescription) }
+        }
+      }
+    case "uploaded":
+      Task { @MainActor in replyHandler(Uploads.shared.finished(), nil) }
     case "forgetKey":
       AppKey.forget()
       replyHandler(true, nil)
