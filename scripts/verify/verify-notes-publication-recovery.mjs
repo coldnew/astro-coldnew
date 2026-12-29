@@ -15,6 +15,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 import { withoutServiceWorker } from '../lib/firefox-no-service-worker.mjs';
+import { appErrors } from '../lib/page-errors.mjs';
 import { withPublicationLock } from '../publish/publication-lock.mjs';
 
 const root = await realpath(
@@ -121,7 +122,7 @@ try {
     });
     page.setDefaultTimeout(15000);
     const errors = [];
-    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('pageerror', appErrors(errors, origin));
     let writes = 0;
     page.on('request', (request) => {
       if (
