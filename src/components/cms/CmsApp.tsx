@@ -79,17 +79,12 @@ import {
 import { createConflictActions } from './conflict-actions';
 import { handleContainerKeys } from './container-keys';
 import { DatabaseHost, DatabaseView, RowProperties } from './DatabaseView';
-import { DiaryAi } from './DiaryAi';
 import {
   DIARY_TAG_EVENT,
-  DiaryCalendar,
-  DiaryHome,
   DiaryReader,
-  DiarySearch,
   DiarySidebar,
   type DiaryTab,
   DiaryTabBar,
-  DiaryYearGrid,
   DiaryYears,
   needsDiaryTime,
 } from './DiaryApp';
@@ -101,7 +96,8 @@ import {
   queueDiaryMessage,
   readDiaryQueue,
 } from './DiaryChat';
-import { DiaryDesk, DiaryMiniCalendar } from './DiaryDesk';
+import { DiaryMiniCalendar } from './DiaryDesk';
+import { DiaryPanes } from './DiaryPanes';
 import { DiarySummaryCard } from './DiarySummary';
 import { DocumentOutline } from './DocumentOutline';
 import { type DocumentTool, DocumentTools } from './DocumentTools';
@@ -8438,111 +8434,29 @@ export function CmsApp() {
           // Only a diary workspace: not 個人筆記 while the catalog loads.
           currentWorkspace?.features?.includes('diary') &&
           !activeRef.current &&
-          !selectedPath &&
-          (diaryPane === 'ai' ? (
-            <DiaryAi
-              key={diaryHint ?? ''}
+          !selectedPath && (
+            <DiaryPanes
               workspaceId={workspaceId}
-              greeting={diaryHint}
-              onOpenDay={(day) => {
-                setDiaryPane('home');
-                void openDaily(day);
-              }}
-              onRecord={(text) =>
-                sendDiaryChat(text, [], { day: diaryToday(), workspaceId })
-              }
-            />
-          ) : diaryPane === 'search' ? (
-            <DiarySearch
-              key={diarySearchQuery}
-              initialQuery={diarySearchQuery}
-              workspaceId={workspaceId}
+              pane={diaryPane}
+              onPane={setDiaryPane}
+              hint={diaryHint}
+              onHint={setDiaryHint}
+              searchQuery={diarySearchQuery}
               highlights={currentWorkspace?.diaryHighlights ?? []}
               onPin={saveDiaryHighlights}
-              onOpenDay={(day) => {
-                setDiaryPane('home');
-                void openDaily(day);
-              }}
-            />
-          ) : diaryPane === 'calendar' ? (
-            <>
-              <DiaryCalendar
-                workspaceId={workspaceId}
-                onOpenDay={(day) => void openDaily(day)}
-              />
-              <DiaryYearGrid
-                days={diaryDays}
-                onPick={(day) => void openDaily(day)}
-              />
-            </>
-          ) : wideDiary ? (
-            <DiaryDesk
-              workspaceId={workspaceId}
               days={diaryDays}
-              refreshKey={diaryTick}
-              log={(toMonth) => (
-                <DiaryHome
-                  key={diaryTick}
-                  cardsOnly
-                  workspaceId={workspaceId}
-                  days={diaryDays}
-                  highlights={currentWorkspace?.diaryHighlights ?? []}
-                  onOpenDay={(day) => void openDaily(day)}
-                  onOpenPage={(id) => void openPageById(id)}
-                  onCalendar={toMonth}
-                  onReply={(question) => {
-                    setDiaryHint(question);
-                    setDiaryPane('ai');
-                  }}
-                />
-              )}
-              chat={
-                <DiaryChatBar
-                  pending={diaryQueue.filter(
-                    (message) =>
-                      message.day === diaryToday() &&
-                      message.workspaceId === workspaceId
-                  )}
-                  onSend={(text, files) =>
-                    sendDiaryChat(text, files, {
-                      day: diaryToday(),
-                      workspaceId,
-                    })
-                  }
-                />
-              }
+              reviews={yearReviews}
+              wide={wideDiary}
+              tick={diaryTick}
+              queue={diaryQueue}
               focus={diaryFocus}
               onFocus={setDiaryFocus}
               onOpenDay={(day) => void openDaily(day)}
-              stories={
-                <DiaryHome
-                  storiesOnly
-                  workspaceId={workspaceId}
-                  days={diaryDays}
-                  highlights={currentWorkspace?.diaryHighlights ?? []}
-                  onOpenDay={(day) => void openDaily(day)}
-                  onOpenPage={(id) => void openPageById(id)}
-                  reviews={yearReviews}
-                  onOpenYear={(year) => void openYearReview(year)}
-                />
-              }
-            />
-          ) : (
-            <DiaryHome
-              onCalendar={() => setDiaryPane('calendar')}
-              onReply={(question) => {
-                setDiaryHint(question);
-                setDiaryPane('ai');
-              }}
-              workspaceId={workspaceId}
-              days={diaryDays}
-              highlights={currentWorkspace?.diaryHighlights ?? []}
-              onOpenDay={(day) => void openDaily(day)}
               onOpenPage={(id) => void openPageById(id)}
-              reviews={yearReviews}
               onOpenYear={(year) => void openYearReview(year)}
+              onSend={sendDiaryChat}
             />
-          ))}
+          )}
         {view === 'finance' &&
           !noLedger &&
           !activeRef.current &&
