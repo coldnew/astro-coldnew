@@ -251,7 +251,7 @@
 .cms-image-viewer { max-width: 95vw; max-height: 95dvh; border: 0; padding: 0; background: transparent; overflow: visible; }
 .cms-image-viewer::backdrop { background: var(--cms-c-161615dd); }
 .cms-image-viewer > img { display: block; width: auto; height: auto; max-width: 90vw; max-height: 85dvh; object-fit: contain; }
-.cms-image-viewer > button { position: fixed; top: 12px; right: 12px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--cms-c-ffffff22); color: var(--cms-bg); cursor: pointer; }
+.cms-image-viewer > button { position: fixed; top: calc(env(safe-area-inset-top) + 12px); right: 12px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--cms-c-ffffff22); color: var(--cms-bg); cursor: pointer; }
 @media (hover: none) {
   .cms-image-toolbar, .cms-image-resize { opacity: 1; pointer-events: auto; }
 }
