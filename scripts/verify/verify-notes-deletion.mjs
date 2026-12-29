@@ -104,6 +104,17 @@ try {
   const atEdge = async (text, end = false) => {
     const element = paragraph(text);
     await element.click();
+    // A slow machine may not have placed the caret yet: the key press would go nowhere.
+    await element.evaluate(
+      (node) =>
+        new Promise((resolve) => {
+          const check = () =>
+            node.contains(window.getSelection()?.anchorNode ?? null)
+              ? resolve()
+              : requestAnimationFrame(check);
+          check();
+        })
+    );
     await page.keyboard.press(
       process.platform === 'darwin'
         ? end
@@ -114,12 +125,23 @@ try {
           : 'Home'
     );
     await delay(100);
-    if (!end)
+    if (!end) {
+      // Wait for the move instead of trusting 100 ms (CI-FIX05).
+      await page
+        .waitForFunction(
+          () => window.getSelection()?.anchorOffset === 0,
+          null,
+          {
+            timeout: 5000,
+          }
+        )
+        .catch(() => {});
       assert.equal(
         await page.evaluate(() => window.getSelection()?.anchorOffset),
         0,
         'Caret must be at the actual text start'
       );
+    }
   };
   // The selection bar can cover a low block, so hovering may scroll the page.
   // The upstream handle hides on scroll until the pointer moves again, as it
