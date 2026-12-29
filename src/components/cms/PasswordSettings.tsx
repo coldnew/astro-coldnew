@@ -8,6 +8,8 @@ type Status = {
   signedIn: boolean;
   thisMachine: boolean;
   passkeys: number;
+  /** Face ID keys of the iPhone app (it cannot use passkeys). */
+  appKeys?: number;
   lockMinutes?: number;
   tokens: CaptureToken[];
 };
@@ -22,6 +24,13 @@ const fromB64 = (text: string) =>
     c.charCodeAt(0)
   ).buffer;
 // Passkeys need HTTPS on a host name (the DuckDNS address), not an IP address.
+// The iPhone app (ios/): passkeys do not work in its web view; its own Face ID does.
+const inApp =
+  typeof window !== 'undefined' &&
+  Boolean(
+    (window as { webkit?: { messageHandlers?: { native?: unknown } } }).webkit
+      ?.messageHandlers?.native
+  );
 const passkeysAvailable = () =>
   window.isSecureContext &&
   'PublicKeyCredential' in window &&
@@ -45,6 +54,7 @@ export function PasswordSettings() {
       .catch((error) => setMessage(errorText(error)));
   }, []);
   if (!status) return <p role="status">{message || '載入中…'}</p>;
+  const faceIdDevices = status.passkeys + (status.appKeys ?? 0);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -142,7 +152,8 @@ export function PasswordSettings() {
     setBusy(true);
     try {
       await post('/api/auth/passkey/remove', {});
-      setStatus({ ...status, passkeys: 0 });
+      await post('/api/auth/app-key/remove', {});
+      setStatus({ ...status, passkeys: 0, appKeys: 0 });
       setMessage(
         '已移除所有 Face ID 登入；裝置鑰匙圈中的通行密鑰可在 iPhone 設定 → 密碼中刪除'
       );
@@ -229,18 +240,21 @@ export function PasswordSettings() {
         <section className="notes-passkeys" aria-label="Face ID 登入">
           <h2>Face ID 登入</h2>
           <p>
-            {status.passkeys
-              ? `已加入 ${status.passkeys} 個裝置。登入頁可用 Face ID／Touch ID 登入，密碼仍可使用。`
+            {faceIdDevices
+              ? `已加入 ${faceIdDevices} 個裝置。登入頁可用 Face ID／Touch ID 登入，密碼仍可使用。`
               : '在這台裝置加入後，登入時可用 Face ID／Touch ID 取代輸入密碼。'}
+            {inApp && ' iPhone App 用密碼登入一次後會自動加入。'}
           </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void addPasskey()}
-          >
-            在此裝置加入 Face ID 登入
-          </button>
-          {status.passkeys > 0 && (
+          {!inApp && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void addPasskey()}
+            >
+              在此裝置加入 Face ID 登入
+            </button>
+          )}
+          {faceIdDevices > 0 && (
             <button
               type="button"
               disabled={busy}

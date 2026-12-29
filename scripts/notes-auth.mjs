@@ -36,7 +36,7 @@ const appLockMinutes = (/** @type {AuthState} */ state) =>
  * A token for an iOS Shortcut: it may only add to 快速記錄 (the inbox).
  * @typedef {{ id: string, digest: string, name: string, createdAt: string }} CaptureToken
  */
-/** @typedef {{ password?: string, sessions: string[], passkeys?: Passkey[], userId?: string, tokens?: CaptureToken[], lockMinutes?: number, seen?: Record<string, number> }} AuthState */
+/** @typedef {{ password?: string, sessions: string[], passkeys?: Passkey[], userId?: string, tokens?: CaptureToken[], appKeys?: string[], lockMinutes?: number, seen?: Record<string, number> }} AuthState */
 /** @typedef {import('node:http').IncomingMessage} Request */
 /** @typedef {import('node:http').ServerResponse} Response */
 
@@ -188,6 +188,7 @@ export function createNotesAuth(file) {
           passkeys: Array.isArray(value.passkeys) ? value.passkeys : [],
           userId: typeof value.userId === 'string' ? value.userId : undefined,
           tokens: Array.isArray(value.tokens) ? value.tokens : [],
+          appKeys: Array.isArray(value.appKeys) ? value.appKeys : [],
           lockMinutes: APP_LOCK_MINUTES.includes(value.lockMinutes)
             ? value.lockMinutes
             : undefined,
@@ -383,6 +384,7 @@ export function createNotesAuth(file) {
         signedIn: Boolean(state.password) && (await signedIn(req)),
         thisMachine: isLoopback(address),
         passkeys: state.passkeys?.length ?? 0,
+        appKeys: state.appKeys?.length ?? 0,
         lockMinutes: appLockMinutes(state),
         // Names only, and only for a signed-in device.
         tokens: allowed
@@ -470,6 +472,38 @@ export function createNotesAuth(file) {
     if (pathname === '/api/auth/token/revoke') {
       if (!allowed) return send(res, 401, { error: '需要登入', code: 'AUTH' });
       state.tokens = (state.tokens ?? []).filter((item) => item.id !== body.id);
+      await save(state);
+      return send(res, 200, { ok: true });
+    }
+    // The iPhone app's Face ID: a key it keeps in the Keychain behind Face ID
+    // signs in like the password. Only digests are kept here.
+    if (pathname === '/api/auth/app-key/create') {
+      if (!state.password) return send(res, 409, { error: '請先設定密碼' });
+      if (!allowed) return send(res, 401, { error: '需要登入', code: 'AUTH' });
+      const key = `na_${randomBytes(32).toString('base64url')}`;
+      state.appKeys = [...(state.appKeys ?? []), digest(key)].slice(-10);
+      await save(state);
+      return send(res, 200, { key });
+    }
+    if (pathname === '/api/auth/app-key/login') {
+      if (locked(address))
+        return send(res, 429, { error: '嘗試次數過多，請 15 分鐘後再試' });
+      if (
+        typeof body.key !== 'string' ||
+        !(state.appKeys ?? []).includes(digest(body.key))
+      ) {
+        fail(address);
+        return send(res, 401, {
+          error: '這支 iPhone 的 Face ID 已失效，請用密碼登入',
+        });
+      }
+      failures.delete(address);
+      const token = await startSession(state);
+      return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, token) });
+    }
+    if (pathname === '/api/auth/app-key/remove') {
+      if (!allowed) return send(res, 401, { error: '需要登入', code: 'AUTH' });
+      state.appKeys = [];
       await save(state);
       return send(res, 200, { ok: true });
     }
@@ -680,10 +714,21 @@ const LOGIN_PAGE = `<!doctype html>
       body: JSON.stringify(body),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || '登入失敗');
+    if (!response.ok)
+      throw Object.assign(new Error(data.error || '登入失敗'), { status: response.status });
     return data;
   };
-  if (window.PublicKeyCredential && isSecureContext)
+  // In the iPhone app passkeys do not work: a key in its Keychain, behind Face ID, does.
+  const native = window.webkit?.messageHandlers?.native;
+  const ask = (message) => native.postMessage(message);
+  // 'saved', 'none' (Face ID ready, no key yet) or 'unavailable'.
+  const keyState = native ? ask({ type: 'hasKey' }).catch(() => 'unavailable') : null;
+  if (native)
+    keyState.then((state) => {
+      passkey.hidden = state !== 'saved';
+      if (state === 'saved') form.password.blur();
+    });
+  else if (window.PublicKeyCredential && isSecureContext)
     fetch('/api/auth/status').then((r) => r.json()).then((status) => {
       passkey.hidden = !status.passkeys;
       // Face ID first: keep the keyboard from covering its button.
@@ -693,6 +738,17 @@ const LOGIN_PAGE = `<!doctype html>
     passkey.disabled = true;
     message.textContent = '';
     try {
+      if (native) {
+        const key = await ask({ type: 'unlock' });
+        await post('/api/auth/app-key/login', { key }).catch(async (error) => {
+          if (error.status === 401) {
+            await ask({ type: 'forgetKey' });
+            passkey.hidden = true;
+          }
+          throw error;
+        });
+        return goNext();
+      }
       const options = await post('/api/auth/passkey/options', { purpose: 'login' });
       const credential = await navigator.credentials.get({
         publicKey: {
@@ -727,6 +783,11 @@ const LOGIN_PAGE = `<!doctype html>
         body: JSON.stringify({ password: form.password.value }),
       });
       if (!response.ok) throw new Error((await response.json()).error || '登入失敗');
+      // The app's Face ID for next time; a failure only means the password again.
+      if (native && (await keyState) !== 'unavailable')
+        await post('/api/auth/app-key/create', {})
+          .then(({ key }) => ask({ type: 'saveKey', key }))
+          .catch(() => {});
       goNext();
     } catch (error) {
       message.textContent = error.message || '無法連線到筆記伺服器';

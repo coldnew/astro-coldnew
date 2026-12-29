@@ -490,3 +490,72 @@ test('sign-ins at the same moment leave auth.json readable', async () => {
     ).status
   ).not.toBe(500);
 });
+
+test('the iPhone app key signs in like the password, until removed; wrong keys count as failures', async () => {
+  const auth = createNotesAuth(file);
+  const set = await call(auth, '/api/auth/password', {
+    method: 'POST',
+    body: { next: 'correct horse' },
+  });
+  // Only a signed-in device can make a key.
+  expect(
+    (await call(auth, '/api/auth/app-key/create', { method: 'POST', body: {} }))
+      .status
+  ).toBe(401);
+  const created = await call(auth, '/api/auth/app-key/create', {
+    method: 'POST',
+    body: {},
+    cookie: set.cookie,
+  });
+  const { key } = JSON.parse(created.text);
+  expect(key).toMatch(/^na_/);
+  expect(await readFile(file, 'utf8')).not.toContain(key);
+
+  const login = await call(auth, '/api/auth/app-key/login', {
+    method: 'POST',
+    body: { key },
+  });
+  expect(login.status).toBe(200);
+  expect(
+    (await call(auth, '/api/workspace/pages', { cookie: login.cookie })).passed
+  ).toBe(true);
+
+  for (let i = 0; i < 5; i++)
+    expect(
+      (
+        await call(auth, '/api/auth/app-key/login', {
+          method: 'POST',
+          body: { key: `${key}x` },
+        })
+      ).status
+    ).toBe(401);
+  // Locked out after five wrong keys, even with the right one.
+  expect(
+    (
+      await call(auth, '/api/auth/app-key/login', {
+        method: 'POST',
+        body: { key },
+      })
+    ).status
+  ).toBe(429);
+
+  await call(auth, '/api/auth/app-key/remove', {
+    method: 'POST',
+    body: {},
+    cookie: set.cookie,
+  });
+  expect(
+    (
+      await call(auth, '/api/auth/app-key/login', {
+        method: 'POST',
+        body: { key },
+        address: '10.147.20.51',
+      })
+    ).status
+  ).toBe(401);
+  expect(
+    JSON.parse(
+      (await call(auth, '/api/auth/status', { cookie: set.cookie })).text
+    ).appKeys
+  ).toBe(0);
+});
