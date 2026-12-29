@@ -70,6 +70,10 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
     }
   }
 
+  func sceneDidBecomeActive(_ scene: UIScene) {
+    Task { @MainActor in await UIFiles.update() }
+  }
+
   func windowScene(
     _ windowScene: UIWindowScene, performActionFor item: UIApplicationShortcutItem,
     completionHandler: @escaping (Bool) -> Void

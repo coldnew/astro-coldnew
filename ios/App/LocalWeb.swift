@@ -12,7 +12,7 @@ final class LocalWeb: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
   static let pages: Set<String> = [
     "/", "/app", "/notes", "/note", "/finance", "/diary", "/journal", "/cms",
   ]
-  static var folder: URL { Bundle.main.bundleURL.appendingPathComponent("web") }
+  static var folder: URL { UIFiles.folder }
 
   private lazy var session = URLSession(
     configuration: .default, delegate: self, delegateQueue: .main)
