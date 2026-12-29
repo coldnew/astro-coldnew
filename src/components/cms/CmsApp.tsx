@@ -6333,9 +6333,7 @@ export function CmsApp() {
       event.stopPropagation();
       void handleAttachmentFiles(
         others,
-        typeof editor.path.current === 'number'
-          ? editor.path.current + 1
-          : Object.keys(editor.getEditorValue()).length
+        belowCaret() ?? Object.keys(editor.getEditorValue()).length
       );
       return;
     }
@@ -6345,10 +6343,7 @@ export function CmsApp() {
     }
     event.preventDefault();
     event.stopPropagation();
-    imageInsertAtRef.current =
-      typeof editor.path.current === 'number'
-        ? editor.path.current + 1
-        : undefined;
+    // handleImageFiles places it below the caret.
     handleImageFiles(images);
   };
 
