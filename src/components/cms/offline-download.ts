@@ -1,4 +1,5 @@
 import { prepareOfflineDocument } from './offline-document';
+import { nativeApp } from './offline-photos';
 import {
   type OfflineAsset,
   type OfflinePage,
@@ -30,13 +31,9 @@ async function boundedBody(response: Response, limit: number) {
     type: response.headers.get('content-type') ?? 'application/octet-stream',
   });
 }
-export async function downloadOfflinePage(
-  id: string,
-  signal: AbortSignal,
-  progress: (message: string) => void,
-  { assets: withAssets = true }: { assets?: boolean } = {}
-) {
-  if (!window.isSecureContext || !('serviceWorker' in navigator))
+/** The service worker that reopens pages offline is installed and current. */
+async function offlineReader(signal: AbortSignal) {
+  if (!('serviceWorker' in navigator))
     throw new Error('目前網址無法離線重開；請先設定受信任的 HTTPS。');
   const registration = await navigator.serviceWorker.getRegistration('/app');
   if (
@@ -80,6 +77,18 @@ export async function downloadOfflinePage(
       }
     }
   });
+}
+
+export async function downloadOfflinePage(
+  id: string,
+  signal: AbortSignal,
+  progress: (message: string) => void,
+  { assets: withAssets = true }: { assets?: boolean } = {}
+) {
+  if (!window.isSecureContext)
+    throw new Error('目前網址無法離線重開；請先設定受信任的 HTTPS。');
+  // The iPhone app opens its own copy of the UI, with no service worker.
+  if (!nativeApp()) await offlineReader(signal);
   const token = await reserveOfflinePage(id);
   const json = async (url: string) => {
     const response = await fetch(url, {

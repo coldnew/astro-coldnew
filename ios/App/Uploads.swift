@@ -10,14 +10,11 @@ final class Uploads {
   private var running: Set<String> = []
   private var done: [String] = []
 
-  func upload(key: String, path: String, data: Data, cookies: [HTTPCookie]) throws {
+  func upload(key: String, path: String, data: Data) throws {
     guard !running.contains(key) else { return }
     guard let url = URL(string: path, relativeTo: Server.origin) else { throw URLError(.badURL) }
     var request = URLRequest(url: url)
     request.httpMethod = "POST"
-    for (name, value) in HTTPCookie.requestHeaderFields(with: cookies) {
-      request.setValue(value, forHTTPHeaderField: name)
-    }
     running.insert(key)
     let extraTime = UIApplication.shared.beginBackgroundTask(withName: "upload")
     Task {

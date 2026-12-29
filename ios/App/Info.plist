@@ -55,9 +55,5 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
-	<key>WKAppBoundDomains</key>
-	<array>
-		<string>coldnew.duckdns.org</string>
-	</array>
 </dict>
 </plist>

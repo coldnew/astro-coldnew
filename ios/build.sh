@@ -8,6 +8,8 @@ xcodebuild -project Notes.xcodeproj -scheme Notes -sdk iphoneos -configuration R
 rm -rf build/ipa Notes.ipa
 mkdir -p build/ipa/Payload
 cp -R build/Build/Products/Release-iphoneos/Notes.app build/ipa/Payload/
+# The web app's UI, served from inside the app (App/LocalWeb.swift).
+cp -R ../dist-notes build/ipa/Payload/Notes.app/web
 codesign --force --sign - build/ipa/Payload/Notes.app
 (cd build/ipa && zip -qr ../../Notes.ipa Payload)
 echo "$(pwd)/Notes.ipa"

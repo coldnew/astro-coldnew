@@ -6,9 +6,10 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     _ controller: WKUserContentController, didReceive message: WKScriptMessage,
     replyHandler: @escaping (Any?, String?) -> Void
   ) {
-    // Only our own server's top page may ask for native features.
+    // Only the app's own top page may ask for native features.
     guard message.frameInfo.isMainFrame,
-      message.frameInfo.securityOrigin.host == Server.origin.host,
+      message.frameInfo.securityOrigin.protocol == LocalWeb.scheme,
+      message.frameInfo.securityOrigin.host == LocalWeb.origin.host,
       let body = message.body as? [String: Any], let type = body["type"] as? String
     else {
       replyHandler(nil, "refused")
@@ -35,16 +36,15 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     case "upload":
       guard let key = body["key"] as? String, let path = body["path"] as? String,
         path.hasPrefix("/api/"), let base64 = body["data"] as? String,
-        let data = Data(base64Encoded: base64), let webView = message.webView
+        let data = Data(base64Encoded: base64)
       else { return replyHandler(nil, "bad upload") }
-      webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
-        let ours = cookies.filter { $0.domain == Server.origin.host }
-        Task { @MainActor in
-          do {
-            try Uploads.shared.upload(key: key, path: path, data: data, cookies: ours)
-            replyHandler(true, nil)
-          } catch { replyHandler(nil, error.localizedDescription) }
-        }
+      // The page shows a queued photo from here until the server has it.
+      if key.hasPrefix("/blog/_offline/") { LocalWeb.keepPhoto(String(key.dropFirst(6)), data) }
+      Task { @MainActor in
+        do {
+          try Uploads.shared.upload(key: key, path: path, data: data)
+          replyHandler(true, nil)
+        } catch { replyHandler(nil, error.localizedDescription) }
       }
     case "uploaded":
       Task { @MainActor in replyHandler(Uploads.shared.finished(), nil) }

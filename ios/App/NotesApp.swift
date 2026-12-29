@@ -31,7 +31,7 @@ final class Shell: ObservableObject {
   weak var webView: WKWebViewProxy?
 
   /// The /app launcher, unless the app was opened from a quick action.
-  var startURL = Server.origin.appendingPathComponent("app")
+  var startURL = LocalWeb.origin.appendingPathComponent("app")
 
   func retry() {
     problem = nil
@@ -41,7 +41,7 @@ final class Shell: ObservableObject {
   /// A quick action: open that app (path is the shortcut type, e.g. /diary).
   func open(path: String) {
     guard path.hasPrefix("/") else { return }
-    startURL = Server.origin.appendingPathComponent(String(path.dropFirst()))
+    startURL = LocalWeb.origin.appendingPathComponent(String(path.dropFirst()))
     problem = nil
     webView?.go(to: startURL)
   }

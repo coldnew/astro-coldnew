@@ -9,8 +9,7 @@ struct WebShell: UIViewRepresentable {
 
   func makeUIView(context: Context) -> WKWebView {
     let config = WKWebViewConfiguration()
-    // With WKAppBoundDomains in Info.plist, this lets the service worker run (offline).
-    config.limitsNavigationsToAppBoundDomains = true
+    config.setURLSchemeHandler(LocalWeb(), forURLScheme: LocalWeb.scheme)
     config.websiteDataStore = .default()
     config.allowsInlineMediaPlayback = true
     config.userContentController.addScriptMessageHandler(
@@ -43,13 +42,13 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
 
   init(shell: Shell) { self.shell = shell }
 
-  // Other sites open in Safari: the web view only goes to our server.
+  // Other sites open in Safari: the web view only shows the app's own pages.
   func webView(
     _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
   ) {
     if action.targetFrame?.isMainFrame != false, let url = action.request.url,
-      ["http", "https"].contains(url.scheme), url.host != Server.origin.host
+      ["http", "https"].contains(url.scheme)
     {
       UIApplication.shared.open(url)
       decisionHandler(.cancel)

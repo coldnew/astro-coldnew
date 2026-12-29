@@ -153,8 +153,8 @@ const uploadPath = (photo: QueuedPhoto) =>
   })}`;
 
 type NativeApp = { postMessage: (message: unknown) => Promise<unknown> };
-/** The iPhone app (ios/): it keeps uploading after the app leaves the screen. */
-const nativeApp = () =>
+/** The iPhone app (ios/), which keeps the UI itself; undefined in a browser. */
+export const nativeApp = () =>
   (globalThis as { webkit?: { messageHandlers?: { native?: NativeApp } } })
     .webkit?.messageHandlers?.native;
 

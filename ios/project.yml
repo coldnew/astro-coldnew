@@ -34,8 +34,6 @@ targets:
             UIApplicationShortcutItemTitle: 帳本
             UIApplicationShortcutItemIconSymbolName: dollarsign.circle
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        # Service workers (offline) only run in WKWebView for app-bound domains.
-        WKAppBoundDomains: [coldnew.duckdns.org]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.coldnew.notes

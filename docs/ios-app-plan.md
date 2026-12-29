@@ -5,7 +5,8 @@
 ## 架構
 
 - `ios/project.yml`：XcodeGen 設定（`.xcodeproj` 不進 git）；`ios/build.sh` 產生 Carryseed 可安裝的 ad-hoc 簽章 `.ipa`。
-- `App/WebShell.swift`：WKWebView，`limitsNavigationsToAppBoundDomains` 加上 Info.plist 的 `WKAppBoundDomains`（`coldnew.duckdns.org`），service worker 才能在 App 裡運作；其他網站改用 Safari 開。
+- `App/LocalWeb.swift`：介面檔（`dist-notes`，`build.sh` 複製成 App 裡的 `web/`）由 App 自己以 `app://notes/…` 提供，沒有網路也能開啟；其他請求（`/api`、`/login`、附件）由 App 以串流轉給伺服器，登入 cookie 存在 App 的連線裡。看過的照片與待上傳的照片存在 App 的 Caches，先顯示再於背景更新（取代 service worker）。`app://` 頁面是安全環境（`isSecureContext`、`crypto.subtle`、IndexedDB 都可用），沒有 service worker；網頁在 App 裡略過 service worker 檢查（`offline-download.ts`）。
+- `App/WebShell.swift`：WKWebView，只顯示 App 自己的頁面，其他網站改用 Safari 開。
 - `App/Bridge.swift`：網頁 `await window.webkit.messageHandlers.native.postMessage({ type })` 呼叫原生，只接受本伺服器主頁面的訊息。
 - `App/AppKey.swift`：Face ID 登入。密碼登入後登入頁向伺服器要一把 App 金鑰（`/api/auth/app-key/create`），交給 App 存進鑰匙圈（Face ID 保護，換臉即失效）；之後登入頁請 App 以 Face ID 取出，換成工作階段（`/api/auth/app-key/login`）。設定 → 密碼的「移除所有 Face ID 登入」一併撤銷。
 - 長按圖示：日記／筆記／帳本 快速動作（`UIApplicationShortcutItems`，類型就是路徑）；平常開啟 `/app` 啟動器。
@@ -26,4 +27,9 @@
 - 沒有用背景 `URLSession`：Carryseed 虛擬 iPhone 上回報「Could not communicate with background transfer service」，之後連錯誤都不回，無法驗證。等可以在實機測試時再加。
 - 沒有做原生相簿選擇器：虛擬 iPhone 的相簿交給任何 App 的照片都是 0 位元組（`loadFileRepresentation`、`loadDataRepresentation` 都一樣），網頁 `<input type=file>` 拿到空檔也是同一個原因，不是 WKWebView 的問題。實機上沿用網頁的選擇器，保留相機與「檔案」。
 - 驗證方式：在暫時的 8443 測試伺服器（測試工作區）上，從 Safari 複製圖片貼進日記；App 上傳後伺服器收到 264,886 位元組、SHA-256 與檔名一致，日記顯示伺服器上的照片。
+
+## 介面內建在 App（2026-12-29）
+
+- 驗證：測試版把伺服器指向關閉的埠（所有請求都失敗），App 冷啟動仍開啟啟動器與日記，記錄卡片與照片照常顯示，並出現「離線中 · 修改會在連線後自動同步」。虛擬 iPhone 的飛航模式不算離線（見上），不能用來驗證。
+- 介面更新：目前要重新安裝 App 才會換新介面；下一步由 App 在連線時下載新版介面檔。
 
