@@ -89,6 +89,7 @@ p.notes-ai-connection[data-tone=error] { border-left-color: var(--cms-c-d44c47);
 .cms-list-text { flex: 1; min-width: 0; }
 .cms-editor [data-element-type='bulleted-list'], .cms-editor [data-element-type='todo-list'] { margin-block: 0 8px; font-size: var(--reading-size); line-height: var(--reading-line); }
 .cms-editor [data-element-type='link'] { text-decoration: underline; text-underline-offset: 4px; }
+.cms-editor [data-element-type='link'][data-empty-url]::before { content: attr(data-empty-url); overflow-wrap: anywhere; }
 .cms-knowledge-source[data-source-kind='definition'] { background: transparent; padding: 0; margin: 8px 0; }
 .cms-knowledge-source[data-source-kind='definition'] summary { color: var(--cms-c-aaa9a4); font-size: 12px; }
 .cms-knowledge-source[data-source-kind='excerpt'] { background: transparent; padding: 0; margin: 10px 0; border-top: 1px dashed var(--cms-c-e6e5e2); }

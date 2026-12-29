@@ -111,6 +111,28 @@ try {
     await page.keyboard.press('Enter');
     // The caret is on the new, empty line before anything is typed ("/"
     // right after "Reading." would stay a plain slash).
+    // Sometimes the caret is lost after Enter while the new line exists:
+    // click into the empty line then.
+    const caretOnEmptyLine = () =>
+      page.evaluate(() => {
+        const node = window.getSelection()?.anchorNode;
+        const element = node?.nodeType === 1 ? node : node?.parentElement;
+        const block = element?.closest('[data-yoopta-block-id]');
+        return (
+          Boolean(block) &&
+          !block.textContent.replace(/[\u200b\ufeff]/g, '').trim()
+        );
+      });
+    const emptyLine = page
+      .locator('[data-yoopta-block-id]')
+      .filter({ hasNotText: 'Reading.' })
+      .last();
+    await emptyLine.waitFor();
+    if (!(await caretOnEmptyLine())) {
+      await delay(500);
+      if (!(await caretOnEmptyLine()))
+        await emptyLine.locator('[data-slate-node="element"]').first().click();
+    }
     await page.waitForFunction(() => {
       const node = window.getSelection()?.anchorNode;
       const element = node?.nodeType === 1 ? node : node?.parentElement;

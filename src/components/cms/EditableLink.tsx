@@ -85,6 +85,29 @@ function shownAddress(url: string) {
  * Hovering (or tapping, on touch screens) shows a small card, as in
  * Notion: open in a new tab, copy, edit the address, or remove the link.
  */
+/** An address as people read it: percent-escapes decoded; '' stays undefined. */
+export function readableUrl(url: string): string | undefined {
+  if (!url) return undefined;
+  try {
+    return decodeURI(url);
+  } catch {
+    return url;
+  }
+}
+
+/** The visible text of a link element. */
+export function linkText(element: { children?: unknown }): string {
+  const walk = (node: unknown): string =>
+    !node || typeof node !== 'object'
+      ? ''
+      : typeof (node as { text?: unknown }).text === 'string'
+        ? (node as { text: string }).text
+        : ((node as { children?: unknown[] }).children ?? [])
+            .map(walk)
+            .join('');
+  return walk(element).trim();
+}
+
 export function EditableLink({
   attributes,
   children,
@@ -359,6 +382,8 @@ export function EditableLink({
             (ref as { current: unknown }).current = node;
         }}
         data-element-type="link"
+        // `[](url)` has no text and would be invisible: show the address.
+        data-empty-url={linkText(element) ? undefined : readableUrl(url)}
         href={safe ? url : undefined}
         target="_blank"
         rel="noopener noreferrer"
