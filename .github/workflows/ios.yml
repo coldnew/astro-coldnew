@@ -1,0 +1,38 @@
+name: iOS
+
+# Compiles the Swift app, so a change that breaks it shows up here. It does not
+# sign, install or test behaviour: that is checked on a device (docs/ios-app-plan.md).
+on:
+  push:
+    branches: [master]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  pull_request:
+    branches: [master]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    timeout-minutes: 30
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build the app (unsigned)
+        working-directory: ios
+        run: |
+          xcodebuild -version
+          xcodegen generate --quiet
+          xcodebuild -project Notes.xcodeproj -scheme Notes -sdk iphoneos \
+            -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
