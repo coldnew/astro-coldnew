@@ -46,4 +46,4 @@ Blog prose is Traditional Chinese (zh-TW), technical and approachable. Use MDX f
 ## Browser checks
 
 - First looks (see a change, reproduce a UI bug): use `agent-browser` (`agent-browser skills get core` once for usage), with `snapshot -i` over screenshots, not ad-hoc Playwright, HTML dumps or browser MCP tools.
-- The Playwright `verify:*` scripts are the regression gates: run the ones covering your change before handing back, locally with `TEST_BROWSER=chromium` (Firefox cannot start on this Mac; CI runs it).
+- The Playwright `verify:*` scripts are the regression gates: run the ones covering your change before handing back, locally with `TEST_BROWSER=chromium`. Firefox runs too (`TEST_BROWSER=firefox`), but only outside the command sandbox; CI runs both.
