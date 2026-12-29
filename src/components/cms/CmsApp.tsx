@@ -8284,17 +8284,20 @@ export function CmsApp() {
             switchWorkspace(newId);
           }}
         />
-        <Suspense fallback={null}>
-          <LeetCodeImportDialog
-            isOpen={leetcodeImportOpen}
-            workspaceId={workspaceId}
-            onClose={() => setLeetCodeImportOpen(false)}
-            onImported={async (newPath) => {
-              await loadPosts();
-              openFromSearch({ path: newPath });
-            }}
-          />
-        </Suspense>
+        {/* Mounted only when open, so its code loads on demand and not at every start. */}
+        {leetcodeImportOpen && (
+          <Suspense fallback={null}>
+            <LeetCodeImportDialog
+              isOpen={leetcodeImportOpen}
+              workspaceId={workspaceId}
+              onClose={() => setLeetCodeImportOpen(false)}
+              onImported={async (newPath) => {
+                await loadPosts();
+                openFromSearch({ path: newPath });
+              }}
+            />
+          </Suspense>
+        )}
         <ExportBlueprintDialog
           isOpen={exportBlueprintOpen}
           workspaceId={workspaceId}
