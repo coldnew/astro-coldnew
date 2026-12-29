@@ -30,7 +30,7 @@
 
 ## 介面內建在 App（2026-12-29）
 
-- 驗證：測試版把伺服器指向關閉的埠（所有請求都失敗），App 冷啟動仍開啟啟動器與日記，記錄卡片與照片照常顯示，並出現「離線中 · 修改會在連線後自動同步」。Carryseed 的飛航模式不會讓 App 斷線（見上），離線測試改用停掉測試伺服器。
+- 驗證：測試版把伺服器指向關閉的埠（所有請求都失敗），App 冷啟動仍開啟啟動器與日記，記錄卡片與照片照常顯示，並出現「離線中 · 修改會在連線後自動同步」。當時 Carryseed 的飛航模式沒讓 App 斷線（見上；重開裝置後已正常），所以離線測試改用停掉測試伺服器。
 - 介面更新（`App/UIFiles.swift`）：每次回到前景時讀伺服器的 `notes-shell.json`，版本不同就下載到 Application Support 的 `ui-<版本>/`；內容雜湊命名的 `/assets/` 檔若已在手上就直接複製，只下載有變的檔；`/notes` 存成 `notes/index.html`；最後才寫入 `notes-shell.json`，缺少它的資料夾不會被使用。下次啟動才換成新介面；下載的版本綁定當時 App 內建介面的版本，安裝新版 App 後改回 App 內建的介面。Carryseed：內建介面版本改成假的舊版後，App 下載伺服器介面，下次啟動改用 `ui-4d39c25…`。
 
 ## Carryseed 測試：離線加照片（2026-12-29）
@@ -46,3 +46,4 @@
 - 未重現：捲過幾張照片後畫面停止重繪。開啟「Develop on this device」後重試沒有再發生（快速 0.2 秒的滑動本來就不會捲動，不是當掉）；系統記錄有 11 次 WebKit `SharedMemoryHandle::takeOwnershipOfMemory` 失敗，與畫面沒有更新相符，屬於 WebKit 內部，不是我們的程式。
 - 記錄裡每 15 秒一次「Socket is not connected」：同頁連線的心跳重用了伺服器已關閉的連線，URLSession 會自動重送，同頁連線照常確認，不用處理。
 - 修正六：剛安裝的 App 用密碼登入後又回到登入頁。App 轉送請求時沿用 WebKit 的 `mainDocumentURL`（`app://notes`），URLSession 把每個請求都當成跨站，`SameSite=Lax` 的登入 cookie 不會送出。轉送時改把 `mainDocumentURL` 設成伺服器。Carryseed：刪除 App 後重裝，密碼登入進到啟動器，日記正常載入，強制結束再開仍是登入狀態。
+- 2026-12-29 重開裝置（開啟 Develop on this device）後再測飛航模式：開啟飛航模式後回到 App 的日記編輯頁，網頁立刻顯示「離線中 · 修改會在連線後自動同步」。上面「飛航模式下仍回報有網路」是當時裝置狀態造成，已不重現。
