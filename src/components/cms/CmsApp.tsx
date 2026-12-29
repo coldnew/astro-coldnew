@@ -243,7 +243,7 @@ import {
   opensLinkTrigger,
 } from './page-link-trigger';
 import { planPageTrash } from './page-trash-plan';
-import { keepLineBreaks, normalizePasted, pasteKind } from './paste-markdown';
+import { pasteMarkdownBlocks } from './paste-into-editor';
 import {
   isPendingNoteSave,
   OFFLINE_SAVE_MESSAGE,
@@ -6068,102 +6068,6 @@ export function CmsApp() {
   };
 
   /** Pasted Markdown becomes real blocks or formatting, as in Notion. */
-  const pasteMarkdown = (event: ClipboardEvent<HTMLElement>) => {
-    if (mode !== 'visual' || !mdxSession.current) return false;
-    const target = event.target instanceof Element ? event.target : null;
-    if (
-      !target?.closest('.yoopta-editor') ||
-      target.closest(
-        'input, textarea, select, .cms-code-block, [data-knowledge="source"]'
-      )
-    )
-      return false;
-    const text = event.clipboardData.getData('text/plain');
-    const kind = pasteKind(text, event.clipboardData.getData('text/html'));
-    if (!kind) return false;
-    const source =
-      kind === 'blocks'
-        ? keepLineBreaks(normalizePasted(text))
-        : normalizePasted(text);
-    let parsed: YooptaContentValue;
-    try {
-      parsed = loadMdx(source).value;
-    } catch {
-      try {
-        // Text that is not valid MDX (e.g. a stray "<" or "{") reads as Markdown.
-        parsed = loadMdx(source, 'md').value;
-      } catch {
-        return false;
-      }
-    }
-    const blocks = Object.values(parsed).sort(
-      (a, b) => a.meta.order - b.meta.order
-    );
-    if (!blocks.length) return false;
-    const blockId = target.closest<HTMLElement>('[data-yoopta-block-id]')
-      ?.dataset.yooptaBlockId;
-    const current = blockId ? editor.getEditorValue()[blockId] : undefined;
-    const slate = blockId ? editor.blockEditorsMap[blockId] : undefined;
-    if (kind === 'inline') {
-      const [first] = blocks;
-      if (
-        !slate?.selection ||
-        blocks.length !== 1 ||
-        first.type !== 'Paragraph'
-      )
-        return false;
-      event.preventDefault();
-      event.stopPropagation();
-      // Markdown parsing trims paragraph edges; keep the spaces that were pasted.
-      const lead = /^[ \t]*/.exec(text)?.[0] ?? '';
-      const trail = /[ \t]*$/.exec(text)?.[0] ?? '';
-      const inline = [
-        ...(lead ? [{ text: lead }] : []),
-        ...structuredClone(
-          (first.value[0] as { children: SlateDescendant[] }).children
-        ),
-        ...(trail ? [{ text: trail }] : []),
-      ];
-      SlateEditor.withoutNormalizing(slate, () => {
-        if (slate.selection && !SlateRange.isCollapsed(slate.selection))
-          SlateTransforms.delete(slate);
-        SlateTransforms.insertNodes(slate, inline);
-      });
-      return true;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    const replaceCurrent = Boolean(
-      current &&
-        slate &&
-        current.type === 'Paragraph' &&
-        !SlateNode.string(slate).trim()
-    );
-    const at = current
-      ? current.meta.order + (replaceCurrent ? 0 : 1)
-      : Object.keys(editor.getEditorValue()).length;
-    let last = '';
-    editor.batchOperations(() => {
-      if (replaceCurrent && current)
-        editor.deleteBlock({ blockId: current.id });
-      blocks.forEach((block, index) => {
-        last = editor.insertBlock(block.type, {
-          at: at + index,
-          blockData: {
-            id: block.id,
-            value: block.value,
-            meta: { ...block.meta, order: at + index },
-          },
-        });
-      });
-    });
-    requestAnimationFrame(() =>
-      editor.focusBlock(last, { waitExecution: false })
-    );
-    setStatus(`已貼上 ${blocks.length} 個區塊`);
-    return true;
-  };
-
   const handleEditorPaste = (event: ClipboardEvent<HTMLElement>) => {
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('input, textarea, select')) return;
@@ -6181,7 +6085,10 @@ export function CmsApp() {
       return;
     }
     if (images.length === 0) {
-      pasteMarkdown(event);
+      if (mode === 'visual' && mdxSession.current)
+        pasteMarkdownBlocks(event, editor, (count) =>
+          setStatus(`已貼上 ${count} 個區塊`)
+        );
       return;
     }
     event.preventDefault();
