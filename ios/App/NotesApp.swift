@@ -6,6 +6,7 @@ enum Server {
 
 @main
 struct NotesApp: App {
+  @UIApplicationDelegateAdaptor private var delegate: AppDelegate
   @StateObject private var shell = Shell.shared
 
   var body: some Scene {
@@ -29,11 +30,52 @@ final class Shell: ObservableObject {
   @Published var problem: String?
   weak var webView: WKWebViewProxy?
 
-  var startURL: URL { Server.origin.appendingPathComponent("diary") }
+  /// The /app launcher, unless the app was opened from a quick action.
+  var startURL = Server.origin.appendingPathComponent("app")
 
   func retry() {
     problem = nil
     webView?.reload(or: startURL)
+  }
+
+  /// A quick action: open that app (path is the shortcut type, e.g. /diary).
+  func open(path: String) {
+    guard path.hasPrefix("/") else { return }
+    startURL = Server.origin.appendingPathComponent(String(path.dropFirst()))
+    problem = nil
+    webView?.go(to: startURL)
+  }
+}
+
+/// SwiftUI has no quick-action hook: a scene delegate receives them.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+  func application(
+    _ application: UIApplication, configurationForConnecting session: UISceneSession,
+    options: UIScene.ConnectionOptions
+  ) -> UISceneConfiguration {
+    let config = UISceneConfiguration(name: nil, sessionRole: session.role)
+    config.delegateClass = SceneDelegate.self
+    return config
+  }
+}
+
+final class SceneDelegate: NSObject, UIWindowSceneDelegate {
+  // Cold start: runs before the web view is made, so it only changes the start page.
+  func scene(
+    _ scene: UIScene, willConnectTo session: UISceneSession,
+    options: UIScene.ConnectionOptions
+  ) {
+    if let item = options.shortcutItem {
+      MainActor.assumeIsolated { Shell.shared.open(path: item.type) }
+    }
+  }
+
+  func windowScene(
+    _ windowScene: UIWindowScene, performActionFor item: UIApplicationShortcutItem,
+    completionHandler: @escaping (Bool) -> Void
+  ) {
+    MainActor.assumeIsolated { Shell.shared.open(path: item.type) }
+    completionHandler(true)
   }
 }
 
@@ -41,6 +83,7 @@ final class Shell: ObservableObject {
 @MainActor
 protocol WKWebViewProxy: AnyObject {
   func reload(or url: URL)
+  func go(to url: URL)
 }
 
 struct ProblemView: View {

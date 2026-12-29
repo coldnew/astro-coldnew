@@ -21,6 +21,17 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        # Long-press the icon: open one app directly. The type is the path to load.
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: /diary
+            UIApplicationShortcutItemTitle: 日記
+            UIApplicationShortcutItemIconSymbolName: book.closed
+          - UIApplicationShortcutItemType: /notes
+            UIApplicationShortcutItemTitle: 筆記
+            UIApplicationShortcutItemIconSymbolName: note.text
+          - UIApplicationShortcutItemType: /finance
+            UIApplicationShortcutItemTitle: 帳本
+            UIApplicationShortcutItemIconSymbolName: dollarsign.circle
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         # Service workers (offline) only run in WKWebView for app-bound domains.
         WKAppBoundDomains: [coldnew.duckdns.org]

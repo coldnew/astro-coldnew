@@ -33,6 +33,8 @@ final class AppWebView: WKWebView, WKWebViewProxy {
   func reload(or url: URL) {
     if self.url == nil { load(URLRequest(url: url)) } else { reload() }
   }
+
+  func go(to url: URL) { load(URLRequest(url: url)) }
 }
 
 final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {

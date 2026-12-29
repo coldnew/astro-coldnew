@@ -20,6 +20,33 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>book.closed</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>日記</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>/diary</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>note.text</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>筆記</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>/notes</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>dollarsign.circle</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>帳本</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>/finance</string>
+		</dict>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
