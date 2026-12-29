@@ -1,6 +1,10 @@
 import {
+  ChevronDown,
   ChevronRight,
+  Download,
+  FileArchive,
   FileText,
+  FolderPlus,
   GitBranch,
   Globe,
   MessageSquare,
@@ -8,12 +12,14 @@ import {
   Plus,
   Settings,
   ShieldCheck,
+  SquarePen,
   Star,
   SunMoon,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, SyntheticEvent } from 'react';
 import type { PostSummary } from './post-values';
 import { TemplateMenu } from './TemplateMenu';
 import { readThemePreference, type ThemePreference } from './theme';
@@ -318,5 +324,119 @@ export function SidebarFooter({
         </label>
       </div>
     </footer>
+  );
+}
+
+/** A press outside an open menu closes it, as with other menus. */
+function closeOnOutsidePress(event: SyntheticEvent<HTMLDetailsElement>) {
+  const menu = event.currentTarget;
+  if (!menu.open) return;
+  const close = (press: PointerEvent) => {
+    if (press.target instanceof Node && menu.contains(press.target)) return;
+    menu.removeAttribute('open');
+    document.removeEventListener('pointerdown', close, true);
+  };
+  document.addEventListener('pointerdown', close, true);
+}
+
+/** The sidebar heading: workspace switcher, workspace menu and new note. */
+export function SidebarHeader({
+  name,
+  workspaces,
+  workspaceId,
+  disabled,
+  onSwitch,
+  onClose,
+  onSettings,
+  onNewWorkspace,
+  onLeetCode,
+  onNotion,
+  onExport,
+  onBlueprint,
+  onNew,
+}: {
+  name: string | undefined;
+  workspaces: { id: string; name: string }[];
+  workspaceId: string;
+  disabled: boolean;
+  onSwitch: (id: string) => void;
+  /** Closes the phone sidebar after a menu choice. */
+  onClose: () => void;
+  onSettings: () => void;
+  onNewWorkspace: () => void;
+  /** Only for a workspace with the LeetCode feature. */
+  onLeetCode: (() => void) | undefined;
+  onNotion: () => void;
+  onExport: () => void;
+  onBlueprint: () => void;
+  onNew: () => void;
+}) {
+  return (
+    <div className="cms-sidebar-header">
+      <span className="cms-workspace-icon" aria-hidden="true">
+        {name?.slice(0, 1).toUpperCase()}
+      </span>
+      <div className="cms-sidebar-workspace-picker">
+        <select
+          id="notes-workspace"
+          aria-label="切換工作區"
+          value={workspaceId}
+          disabled={disabled}
+          onChange={(event) => onSwitch(event.target.value)}
+        >
+          {workspaces.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+        <ChevronDown size={16} aria-hidden="true" />
+      </div>
+      <details
+        className="cms-workspace-menu"
+        onKeyDown={closeOnEscape}
+        onToggle={closeOnOutsidePress}
+      >
+        <summary aria-label="工作區選項" title="工作區選項">
+          <MoreHorizontal size={18} aria-hidden="true" />
+        </summary>
+        <div role="menu" aria-label="工作區選項">
+          {(
+            [
+              [Settings, '工作區設定…', onSettings],
+              [FolderPlus, '建立工作區…', onNewWorkspace],
+              ...(onLeetCode
+                ? ([[Download, '匯入 LeetCode 題目…', onLeetCode]] as const)
+                : []),
+              [FileArchive, '匯入 Notion 匯出 Zip…', onNotion],
+              [Download, '匯出工作區內容 Zip', onExport],
+              [Upload, '匯出此工作區為藍圖…', onBlueprint],
+            ] as const
+          ).map(([Icon, label, run]) => (
+            <button
+              key={label}
+              type="button"
+              role="menuitem"
+              onClick={(event) => {
+                event.currentTarget.closest('details')?.removeAttribute('open');
+                onClose();
+                run();
+              }}
+            >
+              <Icon size={15} aria-hidden="true" /> {label}
+            </button>
+          ))}
+        </div>
+      </details>
+      <button
+        type="button"
+        aria-label="新增筆記"
+        title="新增筆記"
+        disabled={disabled}
+        onClick={onNew}
+      >
+        <SquarePen size={18} aria-hidden="true" />
+      </button>
+    </div>
   );
 }

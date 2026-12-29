@@ -191,6 +191,7 @@ import {
   SidebarChats,
   SidebarFavorites,
   SidebarFooter,
+  SidebarHeader,
   SidebarPagesHead,
 } from './NotesSidebarSections';
 import { NoteTags } from './NoteTags';
@@ -340,11 +341,8 @@ import {
   ChevronDown,
   Code,
   Code2,
-  Download,
   ExternalLink,
-  FileArchive,
   FileText,
-  FolderPlus,
   Globe,
   Hash,
   History,
@@ -366,13 +364,11 @@ import {
   Settings,
   SlidersHorizontal,
   Smile,
-  SquarePen,
   Star,
   Strikethrough,
   Tag as TagIcon,
   Trash2,
   Underline as UnderlineIcon,
-  Upload,
   Wallet,
   X,
 } from 'lucide-react';
@@ -385,7 +381,6 @@ import {
   type MouseEvent,
   type ReactNode,
   Suspense,
-  type SyntheticEvent,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -460,18 +455,6 @@ type LinkChoice =
   | { kind: 'date'; value: string; label: string }
   | { kind: 'emoji'; entry: EmojiEntry }
   | { kind: 'tag'; tag: string; days: number };
-
-/** A press outside an open menu closes it, as with other menus. */
-function closeOnOutsidePress(event: SyntheticEvent<HTMLDetailsElement>) {
-  const menu = event.currentTarget;
-  if (!menu.open) return;
-  const close = (press: PointerEvent) => {
-    if (press.target instanceof Node && menu.contains(press.target)) return;
-    menu.removeAttribute('open');
-    document.removeEventListener('pointerdown', close, true);
-  };
-  document.addEventListener('pointerdown', close, true);
-}
 
 export function CmsApp() {
   const editor = useMemo(
@@ -6931,99 +6914,28 @@ export function CmsApp() {
         >
           ×
         </button>
-        <div className="cms-sidebar-header">
-          <span className="cms-workspace-icon" aria-hidden="true">
-            {currentWorkspace?.name.slice(0, 1).toUpperCase()}
-          </span>
-          <div className="cms-sidebar-workspace-picker">
-            <select
-              id="notes-workspace"
-              aria-label="切換工作區"
-              value={workspaceId}
-              disabled={saving || uploadingImages > 0}
-              onChange={(event) => switchWorkspace(event.target.value)}
-            >
-              {appWorkspaces.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown size={16} aria-hidden="true" />
-          </div>
-          <details
-            className="cms-workspace-menu"
-            onKeyDown={closeOnEscape}
-            onToggle={closeOnOutsidePress}
-          >
-            <summary aria-label="工作區選項" title="工作區選項">
-              <MoreHorizontal size={18} aria-hidden="true" />
-            </summary>
-            <div role="menu" aria-label="工作區選項">
-              {(
-                [
-                  [
-                    Settings,
-                    '工作區設定…',
-                    () => setWorkspaceSettingsOpen(true),
-                  ],
-                  [FolderPlus, '建立工作區…', () => setNewWorkspaceOpen(true)],
-                  ...(workspaceFeatureIds.includes('leetcode')
-                    ? ([
-                        [
-                          Download,
-                          '匯入 LeetCode 題目…',
-                          () => setLeetCodeImportOpen(true),
-                        ],
-                      ] as const)
-                    : []),
-                  [
-                    FileArchive,
-                    '匯入 Notion 匯出 Zip…',
-                    () => setNotionImportOpen(true),
-                  ],
-                  [
-                    Download,
-                    '匯出工作區內容 Zip',
-                    () => void downloadNotesExport(),
-                  ],
-                  [
-                    Upload,
-                    '匯出此工作區為藍圖…',
-                    () => setExportBlueprintOpen(true),
-                  ],
-                ] as const
-              ).map(([Icon, label, run]) => (
-                <button
-                  key={label}
-                  type="button"
-                  role="menuitem"
-                  onClick={(event) => {
-                    event.currentTarget
-                      .closest('details')
-                      ?.removeAttribute('open');
-                    setSidebarOpen(false);
-                    run();
-                  }}
-                >
-                  <Icon size={15} aria-hidden="true" /> {label}
-                </button>
-              ))}
-            </div>
-          </details>
-          <button
-            type="button"
-            aria-label="新增筆記"
-            title="新增筆記"
-            disabled={saving || uploadingImages > 0}
-            onClick={() => {
-              setSidebarOpen(false);
-              newPost();
-            }}
-          >
-            <SquarePen size={18} aria-hidden="true" />
-          </button>
-        </div>
+        <SidebarHeader
+          name={currentWorkspace?.name}
+          workspaces={appWorkspaces}
+          workspaceId={workspaceId}
+          disabled={saving || uploadingImages > 0}
+          onSwitch={switchWorkspace}
+          onClose={() => setSidebarOpen(false)}
+          onSettings={() => setWorkspaceSettingsOpen(true)}
+          onNewWorkspace={() => setNewWorkspaceOpen(true)}
+          onLeetCode={
+            workspaceFeatureIds.includes('leetcode')
+              ? () => setLeetCodeImportOpen(true)
+              : undefined
+          }
+          onNotion={() => setNotionImportOpen(true)}
+          onExport={() => void downloadNotesExport()}
+          onBlueprint={() => setExportBlueprintOpen(true)}
+          onNew={() => {
+            setSidebarOpen(false);
+            newPost();
+          }}
+        />
 
         {DIARY_APP && wideDiary ? (
           <DiaryMiniCalendar
