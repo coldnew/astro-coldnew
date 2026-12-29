@@ -512,7 +512,7 @@
 .fin-account-group { margin-bottom: 18px; }
 .fin-account-group > summary { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; cursor: pointer; list-style: none; }
 .fin-account-group > summary::-webkit-details-marker { display: none; }
-.fin-account-group > summary::before { content: '›'; display: inline-block; width: 12px; color: var(--fin-text-muted); transition: transform .15s; }
+.fin-account-group > summary::before { content: '›' / ''; display: inline-block; width: 12px; color: var(--fin-text-muted); transition: transform .15s; }
 .fin-account-group[open] > summary::before { transform: rotate(90deg); }
 .fin-account-group > summary h2 { flex: 1; margin: 0; }
 .fin-account-group > summary small { color: var(--fin-text-muted); font-variant-numeric: tabular-nums; }

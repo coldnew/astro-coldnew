@@ -506,7 +506,7 @@ html:root, html.dark:root { --fin-accent: var(--ios-tint); --fin-positive: var(-
     font-size: 17px; text-align: left; white-space: nowrap; text-decoration: none;
   }
   .notes-settings-layout nav .notes-settings-tab + .notes-settings-tab { box-shadow: inset 16px .5px 0 var(--ios-cell), inset 0 .5px 0 var(--ios-separator); }
-  .notes-settings-layout nav .notes-settings-tab::after { content: '›'; color: var(--ios-label-3); font-size: 22px; line-height: 1; }
+  .notes-settings-layout nav .notes-settings-tab::after { content: '›' / ''; color: var(--ios-label-3); font-size: 22px; line-height: 1; }
   .notes-settings-layout nav .notes-settings-tab[aria-current='page'] { background: var(--ios-cell); color: var(--ios-label); }
   .notes-settings-layout nav .notes-settings-tab:active { background: var(--ios-fill); }
   .notes-settings-groups > a.notes-settings-tab { border-radius: 10px; }
