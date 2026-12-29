@@ -3465,15 +3465,17 @@ export function CmsApp() {
     wrapSelection('[', '](https://example.com)', 'link text');
   };
 
-  /** Where a block inserted "below the current line" goes; Yoopta's path can be empty while the caret is in a block. */
+  /** Where a block inserted "below the current line" goes. The caret wins: on iPhone, Yoopta's path can be empty or point at a block tapped earlier. */
   const belowCaret = useCallback((): number | undefined => {
-    if (typeof editor.path.current === 'number') return editor.path.current + 1;
     const node = getSelection()?.anchorNode;
     const id = (
       node instanceof Element ? node : node?.parentElement
     )?.closest<HTMLElement>('[data-yoopta-block-id]')?.dataset.yooptaBlockId;
     const order = id ? editor.getEditorValue()[id]?.meta.order : undefined;
-    return order === undefined ? undefined : order + 1;
+    if (order !== undefined) return order + 1;
+    return typeof editor.path.current === 'number'
+      ? editor.path.current + 1
+      : undefined;
   }, [editor]);
 
   const openImagePicker = useCallback(() => {
@@ -6087,9 +6089,8 @@ export function CmsApp() {
     const visual = mode === 'visual';
     const at =
       imageInsertAtRef.current ??
-      (typeof editor.path.current === 'number'
-        ? editor.path.current + 1
-        : Object.keys(editor.getEditorValue()).length);
+      belowCaret() ??
+      Object.keys(editor.getEditorValue()).length;
     imageInsertAtRef.current = undefined;
     uploadingRef.current = true;
     setError('');

@@ -4158,3 +4158,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] IOS-PHOTO01 iPhone App 離線加照片：照片放進佇列後等 App 收下（`postMessage` upload）才回傳給編輯器，避免第一次載入在 App 拿到照片前就失敗且不重試；App 傳完照片以 `app-uploaded` 事件通知網頁，網頁立刻詢問並移出佇列（原本要等下一次觸發，「1 張照片待同步」一直留著；App 重啟後已傳完清單也會遺失）。Carryseed（真的 iOS）：測試伺服器停止時貼上圖片立即顯示，伺服器回來約 5 秒內頁面與照片送達（大小與 SHA-256 正確），待同步提示自動消失。Release decision: patch（修正 App 測試中功能）。
 - [x] VIEWER01 照片檢視器關閉鈕避開狀態列：`top: calc(env(safe-area-inset-top) + 12px)`；Carryseed 上原本點關閉鈕只會捲到頂端、關不掉檢視器。Release decision: patch。
 - [x] TOAST01 待同步提示的關閉鈕改為絕對定位並預留右側空間：float 不計入 `max-content`，短文字（「1 項待同步」）被擠成一字一行。Playwright WebKit 與 Chromium 量測：寬 92→124 px、摘要高 63→36 px（一行）。Release decision: patch。
+- [x] PASTE01 iPhone 貼上照片的位置：`belowCaret` 先用瀏覽器游標（`getSelection().anchorNode` 所在的 `data-yoopta-block-id`）再退回 Yoopta 的 `path.current`，`handleImageFiles` 也改用它。Carryseed：原本照片插到下一個圖片區塊之後（`path.current` 指向貼上選單下方的圖片），修正後緊接在游標那一行。verify-notes-images、verify-notes-offline-attachments（Chromium）通過。Release decision: patch。
