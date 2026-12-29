@@ -4167,3 +4167,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] CI-FIX01 批注貼上：`onPaste` 用閉包裡的 `draft.text`，清空後尚未重繪就貼上會把舊文字帶回（CI 慢機 verify-notes-images 抓到）。改用輸入框本身的值。Release decision: patch。
 - [x] CI-FIX02 LeetCode 匯入對話框改為開啟時才掛載：原本每次啟動都載入它的程式，伺服器剛好重啟時 Firefox 記錄載入錯誤（verify-notes-publication-recovery）。Release decision: none（使用者看不到差異）。
 - [x] CI-FIX03 手機上 `.notes-pwa-status` 與帳本 `.fin-fab` 重疊，提示出現時無法點「記一筆」（CI verify-notes-finance-entry-sheet）。有 FAB 時提示移到它上方。Release decision: patch。
+- [x] CI-FIX04 verify-notes-workspace-ai 等模型欄位清空再檢查；verify-notes-git-commit 不是 409 時印出回應內容（CI 曾回 503，原因待下次 CI 確認）。Release decision: none。

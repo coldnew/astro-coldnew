@@ -184,7 +184,11 @@ try {
       async () => !(await workspaceRecord(money)).ai,
       'AI settings cleared'
     );
-    assert.equal(await model.inputValue(), '');
+    // The record clears first; the field follows on the next render.
+    await until(
+      async () => (await model.inputValue()) === '',
+      'model field cleared'
+    );
 
     // 4. A chat that loads slowly: Enter right away is kept, shown as
     // waiting, and sent once the chat is there (it used to do nothing).

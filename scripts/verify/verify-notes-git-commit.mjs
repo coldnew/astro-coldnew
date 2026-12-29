@@ -187,7 +187,12 @@ try {
         response.request().method() === 'POST'
     );
     await preview.getByRole('button', { name: '確認提交這些檔案' }).click();
-    assert.equal((await rejected).status(), 409);
+    const rejectedResponse = await rejected;
+    assert.equal(
+      rejectedResponse.status(),
+      409,
+      `expected a 409 conflict, got: ${await rejectedResponse.text()}`
+    );
     await controls
       .getByRole('alert')
       .filter({ hasText: '來源已變更' })
