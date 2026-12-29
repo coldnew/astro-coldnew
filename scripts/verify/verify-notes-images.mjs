@@ -218,7 +218,20 @@ try {
     await thought.inputValue(),
     '圖片來源：[wejn.org](https://wejn.org/assets/2022-switch/hwfly.jpg)'
   );
-  await thought.fill('');
+  // On a slow runner a re-render can put the old text back after fill('').
+  for (let i = 0; ; i++) {
+    await thought.fill('');
+    const cleared = await thought.evaluate(
+      (element) =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => resolve(element.value === ''))
+          )
+        )
+    );
+    if (cleared) break;
+    assert(i < 10, 'the thought box stays empty');
+  }
   await thought.evaluate((element) => {
     const data = new DataTransfer();
     data.setData('text/plain', '圖片來源：wejn.org');

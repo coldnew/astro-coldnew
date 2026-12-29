@@ -354,6 +354,10 @@ try {
     await chat.locator('.cms-chat-message.assistant .cms-chat-error').waitFor();
     await chat.getByRole('button', { name: '重試' }).click();
     await chat.getByText('收到：這次會失敗嗎').waitFor();
+    await chat
+      .locator('.cms-chat-message .cms-chat-error')
+      .first()
+      .waitFor({ state: 'detached' });
     assert.equal(
       await chat.locator('.cms-chat-message .cms-chat-error').count(),
       0

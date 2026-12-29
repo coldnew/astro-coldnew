@@ -38,6 +38,8 @@ export function withoutServiceWorker(browser) {
       },
     });
     await context.addInitScript(hide);
+    // CI's macOS runner is several times slower than a desktop in Firefox.
+    if (process.env.CI) context.setDefaultTimeout(60000);
     return context;
   };
   return browser;

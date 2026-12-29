@@ -73,7 +73,7 @@ try {
       await page
         .context()
         .grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
-    page.setDefaultTimeout(15000);
+    if (!process.env.CI) page.setDefaultTimeout(15000);
     const errors = [];
     page.on('pageerror', appErrors(errors, origin));
     await page.goto(
