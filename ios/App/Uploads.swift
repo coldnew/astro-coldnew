@@ -3,7 +3,7 @@ import UIKit
 /// Uploads the photos the page hands over. iOS gives the app a little time
 /// to finish them after it leaves the screen; the page keeps each photo in its
 /// queue until `finished()` names it, so an unfinished one is handed over again.
-// shortcut: no background URLSession (unreachable on the virtual iPhone, so untested), long uploads stop ~30 s after the app leaves; add one once a real iPhone can test it.
+// shortcut: no background URLSession (it failed to start on Carryseed), long uploads stop ~30 s after the app leaves; add one once it works there.
 @MainActor
 final class Uploads {
   static let shared = Uploads()
@@ -26,6 +26,8 @@ final class Uploads {
         let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
       else { return }
       done.append(key)
+      // The page drops a photo from its queue only when it asks again.
+      Shell.shared.webView?.announce("app-uploaded")
     }
   }
 

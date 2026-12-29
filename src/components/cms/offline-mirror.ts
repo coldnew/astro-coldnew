@@ -87,8 +87,12 @@ export function startOfflineMirror() {
       void uploadQueuedPhotos().catch(() => 0);
   };
   document.addEventListener('visibilitychange', resume);
+  // The iPhone app finished an upload: collect it so the photo leaves the queue.
+  const collect = () => void uploadQueuedPhotos().catch(() => 0);
+  window.addEventListener('app-uploaded', collect);
   return () => {
     document.removeEventListener('visibilitychange', resume);
+    window.removeEventListener('app-uploaded', collect);
     controller.abort();
     clearTimeout(first);
     clearInterval(timer);

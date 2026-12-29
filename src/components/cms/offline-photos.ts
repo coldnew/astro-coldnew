@@ -111,6 +111,15 @@ export async function queuePhoto(
     bytes,
   };
   await run('readwrite', (store) => store.put(photo));
+  // The app has no service worker: it shows a queued photo only once it holds the bytes.
+  await nativeApp()
+    ?.postMessage({
+      type: 'upload',
+      key: photo.url,
+      path: uploadPath(photo),
+      data: base64(photo.bytes),
+    })
+    .catch(() => {});
   return { fileName: file.name, url: address.url, path: address.url.slice(6) };
 }
 

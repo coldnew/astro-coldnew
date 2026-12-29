@@ -88,6 +88,8 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
 protocol WKWebViewProxy: AnyObject {
   func reload(or url: URL)
   func go(to url: URL)
+  /// Fires a plain event on the page's window.
+  func announce(_ event: String)
 }
 
 struct ProblemView: View {

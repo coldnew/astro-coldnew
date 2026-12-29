@@ -17,19 +17,31 @@
 - App 開啟伺服器、密碼登入、日記正常顯示。
 - `'serviceWorker' in navigator` 為 true；登入後 service worker 註冊並控制頁面，Cache Storage 可用。
 - 原生訊息往返正常（網頁收到 `{ app: 'ios', version }`）。
-- 飛航模式下（Safari 確認無網路）重開 App：日記與 記錄 分頁（含照片）照常顯示。`navigator.onLine` 仍回報 true：虛擬 iPhone 開飛航模式時，連原生 `NWPathMonitor` 也回報有網路，所以這是虛擬機的限制，不是 WKWebView 的問題。網頁照舊以 service worker 離線回應與伺服器事件連線中斷判斷離線；實機若仍不準再由 App 提供網路狀態。
+- 飛航模式下（Safari 確認無網路）重開 App：日記與 記錄 分頁（含照片）照常顯示。`navigator.onLine` 仍回報 true，連原生 `NWPathMonitor` 也回報有網路。Carryseed 跑的是真的 iOS，所以不能當成虛擬機的限制；原因未查明（可能是 Carryseed 的飛航模式不切斷它自己的網路）。網頁照舊以伺服器事件連線中斷與請求失敗判斷離線，不依賴 `navigator.onLine`。
 - 通行密鑰（Face ID 登入）在 App 裡不能用，需 Associated Domains；改用原生 Face ID。
 
 ## 第二階段：照片（2026-12-29）
 
 - 日記照片仍先存在手機（`offline-photos.ts`）。在 App 裡，每輪上傳改交給 App（`handOff` → `Bridge` 的 `upload`），App 傳完後由 `uploaded` 告訴頁面，頁面才從佇列移除。
 - `Uploads.swift` 用一般連線上傳，加上 `beginBackgroundTask`：離開 App 後 iOS 約給 30 秒把正在傳的傳完；沒傳完的照片留在頁面佇列，下次開啟再交出去。
-- 沒有用背景 `URLSession`：Carryseed 虛擬 iPhone 上回報「Could not communicate with background transfer service」，之後連錯誤都不回，無法驗證。等可以在實機測試時再加。
-- 沒有做原生相簿選擇器：虛擬 iPhone 的相簿交給任何 App 的照片都是 0 位元組（`loadFileRepresentation`、`loadDataRepresentation` 都一樣），網頁 `<input type=file>` 拿到空檔也是同一個原因，不是 WKWebView 的問題。實機上沿用網頁的選擇器，保留相機與「檔案」。
+- 沒有用背景 `URLSession`：Carryseed 上回報「Could not communicate with background transfer service」，之後連錯誤都不回。原因未查明；目前 App 離開畫面後約 30 秒內傳不完的照片，下次開啟再傳。
+- 沒有做原生相簿選擇器：Carryseed 的相簿交給 App 的照片都是 0 位元組，連 Apple 自己的 Safari 用「照片圖庫」選檔也拿到 0 位元組（相簿裡同一張照片是正常的 22 KB JPEG），所以問題在相簿選擇器這一層，不是我們的程式。拷貝貼上的圖片有內容，可以用來測試加照片。
 - 驗證方式：在暫時的 8443 測試伺服器（測試工作區）上，從 Safari 複製圖片貼進日記；App 上傳後伺服器收到 264,886 位元組、SHA-256 與檔名一致，日記顯示伺服器上的照片。
 
 ## 介面內建在 App（2026-12-29）
 
-- 驗證：測試版把伺服器指向關閉的埠（所有請求都失敗），App 冷啟動仍開啟啟動器與日記，記錄卡片與照片照常顯示，並出現「離線中 · 修改會在連線後自動同步」。虛擬 iPhone 的飛航模式不算離線（見上），不能用來驗證。
+- 驗證：測試版把伺服器指向關閉的埠（所有請求都失敗），App 冷啟動仍開啟啟動器與日記，記錄卡片與照片照常顯示，並出現「離線中 · 修改會在連線後自動同步」。Carryseed 的飛航模式不會讓 App 斷線（見上），離線測試改用停掉測試伺服器。
 - 介面更新（`App/UIFiles.swift`）：每次回到前景時讀伺服器的 `notes-shell.json`，版本不同就下載到 Application Support 的 `ui-<版本>/`；內容雜湊命名的 `/assets/` 檔若已在手上就直接複製，只下載有變的檔；`/notes` 存成 `notes/index.html`；最後才寫入 `notes-shell.json`，缺少它的資料夾不會被使用。下次啟動才換成新介面；下載的版本綁定當時 App 內建介面的版本，安裝新版 App 後改回 App 內建的介面。Carryseed：內建介面版本改成假的舊版後，App 下載伺服器介面，下次啟動改用 `ui-4d39c25…`。
+
+## Carryseed 測試：離線加照片（2026-12-29）
+
+測試版 App 指向只放測試工作區的伺服器（8443 埠），停掉伺服器當作離線，在編輯器貼上圖片：
+
+- 離線貼上的照片立刻顯示；伺服器回來後約 5 秒內頁面與照片都送到，照片大小與 SHA-256 都正確，「待同步」提示自己消失。
+- 修正一：網頁把照片放進佇列後就讓編輯器顯示，App 稍後才拿到照片，第一次載入失敗且不重試，顯示「圖片無法載入」。改為等 App 收下照片才回傳。
+- 修正二：App 傳完一張照片，網頁要下次詢問才會移出佇列，而沒有東西觸發下次詢問，「1 張照片待同步」會一直留著。App 現在傳完就通知網頁（`app-uploaded` 事件）。
+- 修正三：照片檢視器的關閉鈕在狀態列裡，iPhone 把那裡的點按當成「捲到頂端」，關不掉檢視器。關閉鈕移到狀態列下方。
+- 修正四：待同步提示的關閉鈕用 float，`max-content` 寬度沒算到它，文字被擠成一字一行。關閉鈕改為固定在角落並預留空間。
+- 未修：貼上的照片常插到頁面最後而不是游標所在處（編輯器在 iPhone 點按後不一定知道游標在哪個區塊）。
+- 未修：捲過幾張照片後畫面停止重繪（停在一半的畫面，其他互動仍有反應）。查看系統記錄與當機報告需要在 Carryseed 開啟「Develop on this device」，尚未開啟。
 

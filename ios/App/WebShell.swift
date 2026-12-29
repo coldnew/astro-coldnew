@@ -34,6 +34,10 @@ final class AppWebView: WKWebView, WKWebViewProxy {
   }
 
   func go(to url: URL) { load(URLRequest(url: url)) }
+
+  func announce(_ event: String) {
+    evaluateJavaScript("dispatchEvent(new Event('\(event)'))")
+  }
 }
 
 final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
