@@ -39,9 +39,14 @@ const pages = path.join(root, 'pages');
 const publicationRoot = path.join(root, 'publications');
 const generated = path.join(root, 'generated/content');
 const blogOutput = path.join(root, 'site');
-const repos = path.join(root, 'code');
+// Repositories live outside the notes workspace: AI tools refuse to read
+// a repository inside it.
+const code = await realpath(
+  await mkdtemp(path.join(os.tmpdir(), 'notes-archify-code-'))
+);
+const repos = path.join(code, 'code');
 const repo = path.join(repos, 'demo');
-const outside = path.join(root, 'outside', 'secret');
+const outside = path.join(code, 'outside', 'secret');
 
 const git = (cwd, ...args) =>
   execFileSync('git', args, {
@@ -208,6 +213,10 @@ try {
   });
   git(repo, 'remote', 'add', 'origin', 'https://example.com/demo.git');
   await makeRepo(outside, { 'key.txt': 'secret\n' });
+  // A repository inside the notes workspace stays private even when its
+  // folder is allowed.
+  const insideWorkspace = path.join(root, 'inside');
+  await makeRepo(insideWorkspace, { 'notes.txt': 'private\n' });
 
   const finder = createServer();
   await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
@@ -265,7 +274,7 @@ try {
     endpoint: `http://127.0.0.1:${gateway.address().port}/v1/chat/completions`,
     model: 'fake-archify',
     // archify itself is found automatically.
-    repoFolders: [repos],
+    repoFolders: [repos, root],
   });
   assert.deepEqual(
     { found: true, path: archify.path },
@@ -279,6 +288,7 @@ try {
   // Repositories outside the allowed folders and unsafe URLs are refused.
   for (const [target, message] of [
     [outside, '不在 AI 設定允許的資料夾內'],
+    [insideWorkspace, '筆記工作區不能當作 repository 讀取'],
     [`${repos}/../outside/secret`, '不在 AI 設定允許的資料夾內'],
     ['http://github.com/a/b', 'https://'],
     ['https://127.0.0.1/a/b.git', '內網'],
@@ -579,4 +589,5 @@ try {
   server?.kill('SIGTERM');
   gateway.close();
   await rm(root, { recursive: true, force: true });
+  await rm(code, { recursive: true, force: true });
 }
