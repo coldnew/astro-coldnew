@@ -47,7 +47,11 @@ try {
     BROWSERS.includes(e.name())
   )) {
     const name = engine.name();
-    const ws = name === 'chromium' ? 'personal' : 'blog';
+    // Finance lives only in private workspaces: Firefox gets a new one.
+    const ws =
+      name === 'chromium'
+        ? 'personal'
+        : (await api('workspaces', { name: '理財 Firefox' })).workspace.id;
     // 理財 is a workspace feature pack; this workspace turns it on.
     await api('workspaces/settings', { id: ws, features: ['finance'] });
     browser = withoutServiceWorker(await engine.launch());
@@ -60,10 +64,45 @@ try {
     await installFinanceAsk(page, (message, value) =>
       message.startsWith('分類名稱') ? '餐飲' : (value ?? true)
     );
+    // First run in an empty workspace: the setup card makes cash, a named
+    // bank, each credit card on its own, and the suggested categories.
+    const fresh = (await api('workspaces', { name: `${name} 新帳本` }))
+      .workspace.id;
+    await api('workspaces/settings', { id: fresh, features: ['finance'] });
+    await page.goto(`${origin}/finance?workspace=${fresh}`);
+    const setup = page.getByRole('form', { name: '開始記帳' });
+    await setup.getByLabel('銀行帳戶名稱').fill('玉山銀行');
+    await setup.getByLabel('信用卡名稱').fill('國泰卡');
+    await setup.getByLabel('信用卡名稱').press('Enter');
+    await setup.getByLabel('信用卡名稱').fill('台新卡');
+    await setup.getByRole('button', { name: '開始記帳' }).click();
+    await page
+      .getByRole('status')
+      .filter({ hasText: '已建立 4 個帳戶與' })
+      .waitFor();
+    const made = await ledger();
+    assert.deepEqual(
+      made.accounts
+        .filter((a) => a.workspace === fresh)
+        .map((a) => [a.name, a.type])
+        .sort(),
+      [
+        ['台新卡', 'credit'],
+        ['國泰卡', 'credit'],
+        ['玉山銀行', 'bank'],
+        ['現金', 'cash'],
+      ].sort()
+    );
+    assert(
+      made.categories.some(
+        (c) => c.workspace === fresh && c.name === '飲食' && !c.parentId
+      )
+    );
+
     await page.goto(`${origin}/app?workspace=${ws}`);
     await page.getByRole('button', { name: '理財', exact: true }).click();
     const app = page.getByRole('region', { name: '理財' });
-    await app.getByRole('button', { name: '建立帳戶' }).click();
+    await app.getByRole('button', { name: '自己到「帳戶」設定' }).click();
     const tab = (label) =>
       app.getByRole('tab', { name: label, exact: true }).click();
 

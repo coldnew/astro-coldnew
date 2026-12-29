@@ -4,6 +4,7 @@ import { AccountsTab } from './finance/AccountsTab';
 import { BillsTab } from './finance/BillsTab';
 import { BudgetsTab } from './finance/BudgetsTab';
 import { CategoriesTab } from './finance/CategoriesTab';
+import { FinanceSetup } from './finance/FinanceSetup';
 import {
   cachedOverview,
   cacheOverview,
@@ -328,7 +329,10 @@ export function FinanceApp({
           )}
         </section>
       )}
-      {tab === 'overview' && (
+      {tab === 'overview' && !overview.accounts.length && (
+        <FinanceSetup {...shared} />
+      )}
+      {tab === 'overview' && overview.accounts.length > 0 && (
         <OverviewTab
           {...shared}
           focusEntry={focusEntry}

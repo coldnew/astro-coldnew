@@ -93,3 +93,41 @@ export function missingCategories(existing: Set<string>) {
       .map((child) => ({ ...group, child })),
   ]);
 }
+
+/**
+ * Creates the template categories `categories` lacks, parents before their
+ * children; returns how many were added. `call` is a finance API call.
+ */
+export async function addMissingCategories(
+  call: (route: string, payload: Record<string, unknown>) => Promise<unknown>,
+  categories: {
+    id: string;
+    kind: string;
+    name: string;
+    path: string;
+    parentId: string | null;
+  }[],
+  newId: () => string
+) {
+  const missing = missingCategories(
+    new Set(categories.map((item) => `${item.kind}:${item.path}`))
+  );
+  const ids = new Map(
+    categories
+      .filter((item) => !item.parentId)
+      .map((item) => [`${item.kind}:${item.name}`, item.id])
+  );
+  for (const item of missing) {
+    const key = `${item.kind}:${item.name}`;
+    const id = newId();
+    await call('/categories', {
+      id,
+      kind: item.kind,
+      name: item.child || item.name,
+      icon: item.child ? '' : item.icon,
+      parentId: item.child ? ids.get(key) : null,
+    });
+    if (!item.child) ids.set(key, id);
+  }
+  return missing.length;
+}

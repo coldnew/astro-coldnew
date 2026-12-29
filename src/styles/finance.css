@@ -731,3 +731,18 @@ button.fin-watch-row:active { background: var(--fin-surface-muted); }
 .fin-today-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; font-variant-numeric: tabular-nums; }
 .fin-today-row > span { display: grid; min-width: 0; }
 .fin-today-row small { color: var(--fin-text-muted); font-size: 12px; }
+
+/* First run: payment methods and suggested categories (FinanceSetup). */
+.fin-app .fin-setup { display: grid; gap: 14px; max-width: 560px; margin: 16px auto; padding: 18px; border: 1px solid var(--fin-border-strong); border-radius: 14px; background: var(--fin-bg); }
+.fin-app .fin-setup h2 { margin: 0; font-size: 22px; }
+.fin-app .fin-setup p { margin: 0; }
+.fin-app .fin-setup fieldset { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; }
+.fin-app .fin-setup legend { margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--fin-text-muted); }
+.fin-app .fin-setup-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; }
+.fin-app .fin-setup-row input:not([type='checkbox']) { flex: 1 1 180px; min-height: 40px; }
+.fin-app .fin-setup-cards { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fin-app .fin-setup-cards li { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; border-radius: 999px; background: var(--fin-border-strong); }
+.fin-app .fin-setup-cards button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: inherit; }
+.fin-app .fin-setup-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fin-app .fin-setup-row > span { flex: 1 1 0; min-width: 0; }
+.fin-app .fin-setup-row:has(> input[type='checkbox']) { flex-wrap: nowrap; }

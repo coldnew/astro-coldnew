@@ -4,7 +4,7 @@ import { uniqueId } from '../browser-utils';
 import { type Category, categoryTree } from '../finance-app-model';
 import { ask, askText } from './ask';
 import { CategorySuggestions } from './CategorySuggestions';
-import { missingCategories } from './category-template';
+import { addMissingCategories, missingCategories } from './category-template';
 import type { Shared } from './finance-types';
 import { PayeesSection } from './PayeesSection';
 import { RulesSection } from './RulesSection';
@@ -51,25 +51,13 @@ export function CategoriesTab({
       ))
     )
       return;
-    const ids = new Map(
-      overview.categories
-        .filter((item) => !item.parentId)
-        .map((item) => [`${item.kind}:${item.name}`, item.id])
-    );
     try {
-      for (const item of missing) {
-        const key = `${item.kind}:${item.name}`;
-        const id = uniqueId();
-        await call('/categories', {
-          id,
-          kind: item.kind,
-          name: item.child || item.name,
-          icon: item.child ? '' : item.icon,
-          parentId: item.child ? ids.get(key) : null,
-        });
-        if (!item.child) ids.set(key, id);
-      }
-      onSaved(`已新增 ${missing.length} 個建議分類`);
+      const added = await addMissingCategories(
+        call,
+        overview.categories,
+        uniqueId
+      );
+      onSaved(`已新增 ${added} 個建議分類`);
     } catch (reason) {
       onError(message(reason));
     }
