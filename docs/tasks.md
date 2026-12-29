@@ -4142,3 +4142,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] IOS03 iPhone App 第二階段：照片。頁面的照片佇列在 App 裡改交給 App 上傳（`offline-photos.ts` `handOff`，`ios/App/Uploads.swift`、`Bridge.swift` 的 `upload`／`uploaded`），一般連線加 `beginBackgroundTask`，離開 App 後約 30 秒內可傳完，其餘下次開啟續傳。背景 `URLSession` 在 Carryseed 上連不到背景傳輸服務，先不用（`shortcut:` 註解）。原生相簿選擇器試做後移除：虛擬 iPhone 相簿交出的照片都是 0 位元組，與 WKWebView 無關。在 8443 測試伺服器驗證：貼上的圖片經 App 上傳，伺服器檔案 264,886 位元組、雜湊與檔名一致並顯示於日記。test:fast 1842 通過。Release decision: none（`ios/` 仍在測試，未發佈）。
 
 - [x] IOS04 iPhone App 圖示：沿用 `/app` 啟動器的 `notes/icons/app.svg`，以 sharp 輸出 1024×1024、無透明的 PNG 放進 `ios/App/Assets.xcassets/AppIcon.appiconset`（單一尺寸，Xcode 產生其他尺寸），`project.yml` 設 `ASSETCATALOG_COMPILER_APPICON_NAME`。在 Carryseed 主畫面確認顯示。Release decision: none（`ios/` 仍在測試）。
+
+- [x] IOS05 確認 App 內的離線判斷：試做以 `NWPathMonitor` 把網路狀態交給網頁（覆寫 `navigator.onLine`、送出 `online`／`offline`），但 Carryseed 虛擬 iPhone 開飛航模式時 `NWPathMonitor` 仍回報有網路，無法驗證，且先前「WKWebView 的 `navigator.onLine` 永遠為 true」同樣來自虛擬機。未加入程式；修正 `docs/ios-app-plan.md` 的說明，網頁沿用 service worker 與伺服器事件判斷離線。過程中虛擬 iPhone 再度出現 WebKit 停止繪製、IndexedDB 卡在「正在準備本機草稿…」，重開虛擬機即恢復（已提交的版本同樣發生，與改動無關）。Release decision: none（只改文件）。

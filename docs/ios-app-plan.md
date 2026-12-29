@@ -16,7 +16,7 @@
 - App 開啟伺服器、密碼登入、日記正常顯示。
 - `'serviceWorker' in navigator` 為 true；登入後 service worker 註冊並控制頁面，Cache Storage 可用。
 - 原生訊息往返正常（網頁收到 `{ app: 'ios', version }`）。
-- 飛航模式下（Safari 確認無網路）重開 App：日記與 記錄 分頁（含照片）照常顯示。`navigator.onLine` 在 WKWebView 仍回報 true，不能用來判斷離線。
+- 飛航模式下（Safari 確認無網路）重開 App：日記與 記錄 分頁（含照片）照常顯示。`navigator.onLine` 仍回報 true：虛擬 iPhone 開飛航模式時，連原生 `NWPathMonitor` 也回報有網路，所以這是虛擬機的限制，不是 WKWebView 的問題。網頁照舊以 service worker 離線回應與伺服器事件連線中斷判斷離線；實機若仍不準再由 App 提供網路狀態。
 - 通行密鑰（Face ID 登入）在 App 裡不能用，需 Associated Domains；改用原生 Face ID。
 
 ## 第二階段：照片（2026-12-29）
