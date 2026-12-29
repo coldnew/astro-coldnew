@@ -66,4 +66,8 @@
     backdrop-filter: saturate(180%) blur(20px);
     touch-action: manipulation;
   }
+  /* Finance's 記一筆 button sits there too (hidden in standalone /finance, whose tab bar has ＋): go above it. */
+  :root:has(.fin-app:not([data-standalone]) .fin-fab) .notes-pwa-status {
+    bottom: calc(var(--keyboard-bottom, 0px) + max(0px, env(safe-area-inset-bottom)) + 64px + 72px);
+  }
 }
