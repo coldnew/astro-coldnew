@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createNotePatch } from '../../lib/note-patch';
+import { isServingOffline, setServingOffline } from './offline-api';
 import {
   isPendingNoteSave,
   matchesPendingSave,
@@ -32,6 +33,7 @@ const post = {
   previewUrl: '/preview',
 };
 afterEach(() => {
+  setServingOffline(false);
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -193,9 +195,13 @@ test('only transport failures and timeouts can resume automatically', async () =
       throw new TypeError('Network unavailable');
     })
   );
+  // An unreachable server is offline: the calm notice, not an unconfirmed save.
   await expect(sendPendingNoteSave(pending)).rejects.toMatchObject({
     retryable: true,
+    code: 'OFFLINE',
   });
+  expect(isServingOffline()).toBe(true);
+  setServingOffline(false);
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response('not JSON'))

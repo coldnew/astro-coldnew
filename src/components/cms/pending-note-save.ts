@@ -3,7 +3,7 @@ import {
   compareNoteConflict,
   projectConflictFrontmatter,
 } from './note-conflicts';
-import { isServingOffline } from './offline-api';
+import { isServingOffline, setServingOffline } from './offline-api';
 import { signIn } from './request-utils';
 import { assertSaveConfirmation } from './save-state';
 import { traceSync } from './sync-timing';
@@ -142,6 +142,11 @@ export async function sendPendingNoteSave<T>(
         ...(globalThis.crypto?.subtle ? { confirm: 'digest-v1' } : {}),
       }),
       signal: controller.signal,
+    }).catch((error) => {
+      if (controller.signal.aborted) throw error;
+      // Unreachable: offline. If it did arrive, the retry reuses requestId and the server dedupes it.
+      setServingOffline(true);
+      throw new NoteSaveError(OFFLINE_SAVE_MESSAGE, 0, true, 'OFFLINE');
     });
     let payload: Record<string, unknown>;
     try {

@@ -4150,3 +4150,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] IOS07 iPhone App 自動更新介面：`ios/App/UIFiles.swift` 在 App 回到前景時比對伺服器 `notes-shell.json`，下載新版介面到 `ui-<版本>/`（已有的雜湊 assets 直接複製），完整後才標記使用，下次啟動生效；失敗就刪除半成品並繼續用原本的介面。下載綁定 App 內建介面版本，安裝新 App 後回到內建介面。Carryseed 以假舊版內建介面驗證下載與下次啟動改用下載版。Release decision: none（`ios/` 仍在測試）。
 
 - [x] DIARY-SYNC01 日記輸入列的待送訊息在伺服器回來時自動送出：原本只在開啟頁面與 `online` 事件時重送，但手機沒斷網、只是伺服器停掉（Tailscale 關閉、Mac 睡眠、重啟）時不會觸發。改為同時聽即時連線的 `hello`（重新連上伺服器）與回到前景。Carryseed：測試伺服器停止時送出訊息→強制結束 App 再開仍在「等待送出」→啟動伺服器後約 5 秒寫入檔案，未碰手機。Release decision: patch（修正離線訊息未自動送出）。
+
+- [x] SAVE-OFFLINE01 編輯器儲存連不上伺服器時視為離線：`sendPendingNoteSave` 的 fetch 連線失敗（非逾時）時設定 `setServingOffline(true)` 並丟出 `OFFLINE`，顯示平靜的離線提示並由既有的伺服器輪詢與重試以同一個 requestId 送出（伺服器以 requestId 去重，請求若其實已送達也安全）。原本伺服器剛停掉、頁面還不知道時，第一次儲存會跳出「無法連線到筆記服務，完成狀態尚未確認」錯誤框。測試共用的離線旗標在每個測試後重設。Carryseed：伺服器停止時在編輯器修改→只顯示「離線中 · 1 項待同步」→啟動伺服器約 5 秒後寫入。Release decision: patch。
