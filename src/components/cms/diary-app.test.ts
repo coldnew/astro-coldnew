@@ -55,8 +55,8 @@ test('diary photos come out of the words and resolve beside the page', () => {
   const markdown =
     '<br />\n\n早上去海邊。\n\n<NoteImage src="2026-12-24/sea.jpg" alt="海" />\n\n![](./cat.png)\n';
   expect(diaryPhotos(markdown, 'diary/每日筆記/2026-12-24.mdx')).toEqual([
-    `/api/workspace/assets?path=${encodeURIComponent('diary/每日筆記/2026-12-24/sea.jpg')}`,
-    `/api/workspace/assets?path=${encodeURIComponent('diary/每日筆記/cat.png')}`,
+    `/api/workspace/assets?path=${encodeURIComponent('diary/每日筆記/2026-12-24/sea.jpg')}&w=1600`,
+    `/api/workspace/assets?path=${encodeURIComponent('diary/每日筆記/cat.png')}&w=1600`,
   ]);
   expect(diaryText(markdown)).toBe('早上去海邊。');
 });
@@ -115,7 +115,7 @@ test('diary text shows bookmarks as links and drops other component tags', () =>
 
 test('a day reads as words and photo groups in written order', () => {
   const asset = (name: string) =>
-    `/api/workspace/assets?path=${encodeURIComponent(`d/${name}`)}`;
+    `/api/workspace/assets?path=${encodeURIComponent(`d/${name}`)}${name.endsWith('.jpg') ? '&w=1600' : ''}`;
   expect(
     diarySegments(
       '去吃飯\n\n<ImageCarousel>\n<NoteImage src="a.jpg" />\n<NoteImage src="b.jpg" />\n</ImageCarousel>\n\n很好吃\n\n![](c.jpg)\n',

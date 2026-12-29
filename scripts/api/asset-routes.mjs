@@ -10,6 +10,7 @@ import {
   sandboxed,
 } from '../content/attachment-types.mjs';
 import { ContentError } from '../content/content-store.mjs';
+import { imagePreview } from '../content/image-preview.mjs';
 import { PASS } from './route-table.mjs';
 
 // Whole files up to this size are sent in one piece; larger ones are streamed.
@@ -65,6 +66,16 @@ export function createAssetRoutes({
             'Content-Disposition',
             `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(target))}`
           );
+        // Phones get a smaller copy of a photo; the original stays as it is.
+        const width = Number(url.searchParams.get('w'));
+        if (width && !req.headers.range) {
+          const preview = await imagePreview(target, width).catch(() => null);
+          if (preview) {
+            res.setHeader('Content-Type', 'image/webp');
+            res.end(preview);
+            return;
+          }
+        }
         const file = await open(target).catch((error) => {
           if (error.code === 'ENOENT')
             throw new ContentError('找不到附件。', 404);

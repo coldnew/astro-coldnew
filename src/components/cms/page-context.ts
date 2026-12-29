@@ -54,7 +54,9 @@ export function noteImageUrl(
         parts.pop();
       } else if (part && part !== '.') parts.push(part);
     }
-    return `/api/workspace/assets?path=${encodeURIComponent(parts.join('/'))}`;
+    const asset = `/api/workspace/assets?path=${encodeURIComponent(parts.join('/'))}`;
+    // Photos are shown from a smaller copy (scripts/content/image-preview.mjs).
+    return /\.(?:jpe?g|png|webp)$/i.test(file) ? `${asset}&w=1600` : asset;
   } catch {
     return null;
   }

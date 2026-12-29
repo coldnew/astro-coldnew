@@ -119,6 +119,7 @@ export const COVERED = [
   'scripts/content/git-note-restore.mjs',
   'scripts/integrations/github-service.mjs',
   'scripts/content/heif-image.mjs',
+  'scripts/content/image-preview.mjs',
   'scripts/content/inbox.mjs',
   'scripts/integrations/leetcode-importer.mjs',
   'scripts/integrations/leetcode-runner.mjs',

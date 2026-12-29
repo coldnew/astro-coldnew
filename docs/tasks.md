@@ -4122,3 +4122,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] DIARY-RING01 限動加入今日、上週、本月：`periodRings` 依今天算出今日／本週／上週／本月，有寫才出現，排在年度回顧之後、那年今日之前；key 含篇數與最後更新時間，多寫一篇會重新亮起。驗證：test:fast 1839、verify-notes-diary、format、Carryseed 實機。Release decision: patch（日記首頁的小改進）。
 
 - [x] DIARY-RING02 限動只播照片與影片：`storySlides` 不再產生文字卡（含 AI 摘要卡），年度回顧同樣只播照片影片；月／年回顧保留開頭的統計卡，之後每天一張照片，沒照片的日子略過。沒照片的圓圈與「播放限動」隱藏；底部按鈕改為「開啟這一天」。驗證：test:fast 1839、verify-notes-diary、format。Release decision: patch（限動行為調整）。
+
+- [x] IMG-PREVIEW01 照片顯示用縮小版，原圖保留：`/api/workspace/assets?path=…&w=1600` 對 300 KB 以上的 JPEG／PNG／WebP 回傳縮小的 WebP（`scripts/content/image-preview.mjs`，快取在 `.generated/image-previews/`，可刪除重建，原檔不動）；`noteImageUrl` 對照片加上 `&w=1600`，影片與其他附件不變；service worker 對看過的照片改成先用裝置上的副本，背景再更新。驗證：image-preview 單元測試、test:fast、verify-notes-images／diary／pwa／offline-reading／diary-offline-sync（chromium）。Release decision: patch（使用者可感的載入速度改進，不改資料格式）。

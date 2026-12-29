@@ -180,7 +180,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   // Photos already seen also show offline (日記 photo cards, note images):
-  // network first, a copy of each picture kept as it loads.
+  // the copy kept on this device first, refreshed from the server behind it.
   if (
     url.pathname === '/api/workspace/assets' &&
     /\.(?:jpe?g|png|webp|gif|heic|avif)$/i.test(path) &&
@@ -261,33 +261,37 @@ const PHOTOS = 'notes-photos-v1';
 // shortcut: keeps the 200 most recently loaded photos (each under 8 MB), not every
 // photo in the workspace; add a 下載全部照片 option if offline 回顧 needs more.
 const PHOTO_LIMIT = 200;
+// A photo kept on this device shows at once and is refreshed in the background,
+// so a slow connection does not hold up pictures already seen.
 async function seenPhoto(request) {
-  try {
-    const response = await fetch(request);
-    const size = Number(response.headers.get('Content-Length') ?? 0);
-    if (
-      response.ok &&
-      /^image\//i.test(response.headers.get('Content-Type') ?? '') &&
-      size < 8 * 1024 * 1024
-    ) {
-      const copy = response.clone();
-      // Not awaited: the picture shows while its copy is stored.
-      void (async () => {
-        const cache = await caches.open(PHOTOS);
-        await cache.delete(request.url);
-        await cache.put(request.url, copy);
-        const keys = await cache.keys();
-        for (const old of keys.slice(0, Math.max(0, keys.length - PHOTO_LIMIT)))
-          await cache.delete(old);
-      })().catch(() => {});
-    }
-    return response;
-  } catch (error) {
-    const kept = await caches
-      .open(PHOTOS)
-      .then((cache) => cache.match(request.url))
-      .catch(() => undefined);
-    if (kept) return kept;
-    throw error;
+  const kept = await caches
+    .open(PHOTOS)
+    .then((cache) => cache.match(request.url))
+    .catch(() => undefined);
+  if (kept) {
+    void fetchPhoto(request).catch(() => {});
+    return kept;
   }
+  return fetchPhoto(request);
+}
+async function fetchPhoto(request) {
+  const response = await fetch(request);
+  const size = Number(response.headers.get('Content-Length') ?? 0);
+  if (
+    response.ok &&
+    /^image\//i.test(response.headers.get('Content-Type') ?? '') &&
+    size < 8 * 1024 * 1024
+  ) {
+    const copy = response.clone();
+    // Not awaited: the picture shows while its copy is stored.
+    void (async () => {
+      const cache = await caches.open(PHOTOS);
+      await cache.delete(request.url);
+      await cache.put(request.url, copy);
+      const keys = await cache.keys();
+      for (const old of keys.slice(0, Math.max(0, keys.length - PHOTO_LIMIT)))
+        await cache.delete(old);
+    })().catch(() => {});
+  }
+  return response;
 }
