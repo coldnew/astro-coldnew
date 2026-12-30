@@ -187,6 +187,21 @@ try {
     // Watch for the request leaving, then wait as long as the server needs:
     // a slow answer is not a lost click, and pressing again would find the
     // button already gone.
+    // A busy workspace (503) starts nothing: the reviewed plan stays.
+    await page.route(
+      '**/api/workspace/git/apply',
+      (route) =>
+        route.fulfill({ status: 503, json: { error: '工作區忙碌中' } }),
+      { times: 1 }
+    );
+    const busy = page.waitForResponse('**/api/workspace/git/apply');
+    await preview.getByRole('button', { name: '確認提交這些檔案' }).click();
+    assert.equal((await busy).status(), 503);
+    await controls
+      .getByRole('alert')
+      .filter({ hasText: '工作區忙碌中' })
+      .waitFor();
+    await preview.getByRole('button', { name: '確認提交這些檔案' }).waitFor();
     let rejectedResponse;
     for (let i = 0; ; i++) {
       const sent = page

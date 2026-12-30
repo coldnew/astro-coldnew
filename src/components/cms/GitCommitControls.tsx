@@ -28,7 +28,10 @@ async function post<T>(route: string, payload: unknown): Promise<T> {
   });
   const data = await response.json();
   if (!response.ok)
-    throw new Error(data.error ?? '提交結果尚未確認，請重新讀取 Git 狀態。');
+    throw Object.assign(
+      new Error(data.error ?? '提交結果尚未確認，請重新讀取 Git 狀態。'),
+      { status: response.status }
+    );
   return data;
 }
 
@@ -128,7 +131,10 @@ export function GitCommitControls({
     } catch (reason) {
       if (ticket === generation.current) {
         setError(reason instanceof Error ? reason.message : String(reason));
-        if (kind === 'apply') setPlan(undefined);
+        // 503: the workspace was busy and nothing started, so the reviewed
+        // plan stays for 確認 again; any other failure needs a new review.
+        if (kind === 'apply' && (reason as { status?: number }).status !== 503)
+          setPlan(undefined);
       }
     } finally {
       busyRef.current = false;
