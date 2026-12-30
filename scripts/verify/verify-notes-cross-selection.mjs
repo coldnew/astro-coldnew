@@ -139,10 +139,9 @@ try {
       await delay(400);
       assert.equal(await selected(), expected, `${name}: ${label} stays`);
     };
-    const undo = () =>
-      page.keyboard.press(
-        process.platform === 'darwin' ? 'Meta+z' : 'Control+z'
-      );
+    // Ask the page, not the host: Playwright's WebKit reports a Mac on Linux.
+    const mac = await page.evaluate(() => navigator.platform.startsWith('Mac'));
+    const undo = () => page.keyboard.press(mac ? 'Meta+z' : 'Control+z');
 
     // A drag from the middle of one paragraph into another selects the text
     // between them, not just the first paragraph and not whole blocks.
@@ -203,9 +202,7 @@ try {
     // ⌘B formats every selected part and keeps the selection.
     await drag(['Alpha', 6], ['Bravo', 5]);
     await stays('first line here.|Bravo', 'drag before bold');
-    await page.keyboard.press(
-      process.platform === 'darwin' ? 'Meta+b' : 'Control+b'
-    );
+    await page.keyboard.press(mac ? 'Meta+b' : 'Control+b');
     await saved(
       (md) =>
         md ===
@@ -218,7 +215,7 @@ try {
     await leaf('Charlie').waitFor();
 
     if (clipboard) {
-      const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+      const mod = mac ? 'Meta' : 'Control';
       const read = () => page.evaluate(() => navigator.clipboard.readText());
       // Copy keeps the text and the paragraph breaks.
       await drag(['Alpha', 6], ['Bravo', 5]);
