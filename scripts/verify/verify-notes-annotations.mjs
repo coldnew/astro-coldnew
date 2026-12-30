@@ -104,6 +104,19 @@ try {
       steps: 8,
     });
     await page.mouse.up();
+    // Linux Chromium can end this drag with nothing selected: select the
+    // same text with the keyboard instead.
+    const text = await locator.textContent();
+    if (await page.evaluate(() => window.getSelection().isCollapsed)) {
+      await page.mouse.click(box.x + 1, box.y + box.height / 2);
+      for (let i = 0; i < text.length + 5; i++) {
+        const length = await page.evaluate(
+          () => window.getSelection().toString().length
+        );
+        if (length >= text.length) break;
+        await page.keyboard.press('Shift+ArrowRight');
+      }
+    }
   };
   await selectLeaf(leaf);
   await page
@@ -112,11 +125,26 @@ try {
   const thought = page.getByLabel('批注想法', { exact: true });
   await thought.fill('這裡需要補上來源。');
   const selectSource = async () => {
-    await thought.evaluate((element) => {
-      element.focus();
-      element.setSelectionRange(6, 8);
-      element.dispatchEvent(new Event('select', { bubbles: true }));
-    });
+    // The box can still move the caret to the end just after fill(): select
+    // again until the selection survives two frames.
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const held = await thought.evaluate(
+        (element) =>
+          new Promise((resolve) => {
+            element.focus();
+            element.setSelectionRange(6, 8);
+            element.dispatchEvent(new Event('select', { bubbles: true }));
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() =>
+                resolve(
+                  element.selectionStart === 6 && element.selectionEnd === 8
+                )
+              )
+            );
+          })
+      );
+      if (held) break;
+    }
     assert.deepEqual(
       await thought.evaluate((element) => [
         element.selectionStart,

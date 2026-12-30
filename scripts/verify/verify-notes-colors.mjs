@@ -124,11 +124,30 @@ try {
             endY: last.top + last.height / 2,
           };
         }, text);
-      await page.mouse.move(points.x, points.y);
-      await page.mouse.down();
-      await page.mouse.move(points.right, points.endY, { steps: 12 });
-      await page.mouse.up();
-      await delay(300);
+      // Click, then Shift+Arrow: a mouse drag in Linux Chromium can turn into
+      // a text drag-and-drop (drag selection is covered by cross-selection).
+      // The editor can still reset the selection just after a menu closes,
+      // so select again until the selection holds.
+      const selected = () =>
+        page.evaluate(() => window.getSelection().toString());
+      for (let attempt = 0; attempt < 5; attempt++) {
+        await page.mouse.click(points.x, points.y);
+        await delay(150);
+        for (let i = 0; i < text.length + 5; i++) {
+          if ((await selected()).length >= text.length) break;
+          await page.keyboard.press('Shift+ArrowRight');
+        }
+        await delay(300);
+        if ((await selected()) === text) break;
+      }
+      // Read-only text (a locked page) has no caret to extend: drag there.
+      if ((await selected()) !== text) {
+        await page.mouse.move(points.x, points.y);
+        await page.mouse.down();
+        await page.mouse.move(points.right, points.endY, { steps: 12 });
+        await page.mouse.up();
+        await delay(300);
+      }
       assert.equal(
         await page.evaluate(() => window.getSelection().toString()),
         text,
