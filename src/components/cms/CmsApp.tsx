@@ -171,7 +171,7 @@ import {
   readSpaceTrigger,
 } from './inline-ai';
 import { createInlineAiActions } from './inline-ai-actions';
-import { installIosGestures, swipedDay } from './ios-gestures';
+import { installIosGestures } from './ios-gestures';
 import { KeyboardViewport } from './KeyboardViewport';
 import { LargeTitle } from './LargeTitle';
 import { Library } from './Library';
@@ -329,6 +329,7 @@ import { extendTouchTextSelection } from './touch-text-selection';
 import { requestTrash } from './trash-client';
 import { NEW_CHAT, useAiChats, useAiDrawerChat } from './use-ai-chats';
 import { useContextAnnotations } from './use-context-annotations';
+import { useDaySwipe } from './use-day-swipe';
 import { useDraftRecovery } from './use-draft-recovery';
 import { useNetworkOnline } from './use-network-online';
 import { useNotePreferences } from './use-note-preferences';
@@ -6115,43 +6116,7 @@ export function CmsApp() {
   const readingDay = diaryReading
     ? (selectedPost?.frontmatter?.daily as string)
     : undefined;
-  const swipeRef = useRef({ days: diaryDays, open: openDaily });
-  swipeRef.current = { days: diaryDays, open: openDaily };
-  useEffect(() => {
-    if (!readingDay || !matchMedia('(pointer: coarse)').matches) return;
-    let start: { x: number; y: number } | undefined;
-    const down = (event: TouchEvent) => {
-      const touch = event.touches[0];
-      const target = event.target as Element | null;
-      start =
-        event.touches.length === 1 &&
-        touch &&
-        target?.closest('.cms-main') &&
-        // Photos, code and tables scroll sideways themselves.
-        !target.closest('.note-carousel, pre, table, [role="dialog"]')
-          ? { x: touch.clientX, y: touch.clientY }
-          : undefined;
-    };
-    const up = (event: TouchEvent) => {
-      const touch = event.changedTouches[0];
-      if (!start || !touch) return;
-      const day = swipedDay(
-        swipeRef.current.days,
-        readingDay,
-        start.x,
-        touch.clientX - start.x,
-        touch.clientY - start.y
-      );
-      start = undefined;
-      if (day) void swipeRef.current.open(day);
-    };
-    document.addEventListener('touchstart', down, { passive: true });
-    document.addEventListener('touchend', up);
-    return () => {
-      document.removeEventListener('touchstart', down);
-      document.removeEventListener('touchend', up);
-    };
-  }, [readingDay]);
+  useDaySwipe(readingDay, diaryDays, openDaily);
   // A tag tapped in the diary opens 搜尋 for it.
   const searchDiaryTag = useRef<(tag: string) => void>(() => {});
   searchDiaryTag.current = (tag) => {
