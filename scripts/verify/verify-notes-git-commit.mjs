@@ -182,17 +182,24 @@ try {
       .getByRole('textbox', { name: 'Git 提交訊息' })
       .fill(`docs: selected ${name}`);
     // An autosave still holding the workspace lock answers 503 busy on a
-    // slow runner; the user would press again, so the check does too.
+    // slow runner, and a click during the reload after the disk write sends
+    // nothing; the user would press again, so the check does too.
     let rejectedResponse;
     for (let i = 0; ; i++) {
-      const rejected = page.waitForResponse(
-        (response) =>
-          response.url().endsWith('/api/workspace/git/apply') &&
-          response.request().method() === 'POST'
-      );
+      const rejected = page
+        .waitForResponse(
+          (response) =>
+            response.url().endsWith('/api/workspace/git/apply') &&
+            response.request().method() === 'POST',
+          { timeout: 5000 }
+        )
+        .catch((error) => {
+          if (i >= 10) throw error;
+        });
       await preview.getByRole('button', { name: '確認提交這些檔案' }).click();
       rejectedResponse = await rejected;
-      if (rejectedResponse.status() !== 503 || i >= 10) break;
+      if ((rejectedResponse && rejectedResponse.status() !== 503) || i >= 10)
+        break;
       await page.waitForTimeout(500);
     }
     assert.equal(
