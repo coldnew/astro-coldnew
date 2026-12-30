@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { handleBlockMoveKeys } from './block-move-keys';
+import { handleBlockMoveKeys, handleListTabKey } from './block-move-keys';
 
 const key = (name: string, extra: Record<string, boolean> = {}) => ({
   key: name,
@@ -55,5 +55,27 @@ describe('handleBlockMoveKeys', () => {
     );
     expect(handleBlockMoveKeys(key('d'), editor, 'zz')).toBe(false);
     expect(handleBlockMoveKeys(key('d'), editor, undefined)).toBe(false);
+  });
+});
+
+describe('handleListTabKey', () => {
+  const lists = () =>
+    ({
+      getEditorValue: () => ({
+        l: { id: 'l', type: 'BulletedList' },
+        p: { id: 'p', type: 'Paragraph' },
+      }),
+      increaseBlockDepth: vi.fn(),
+      decreaseBlockDepth: vi.fn(),
+    }) as any;
+  it('indents and outdents list items only', () => {
+    const editor = lists();
+    const tab = { ...key('Tab'), metaKey: false };
+    expect(handleListTabKey(tab, editor, 'l')).toBe(true);
+    expect(editor.increaseBlockDepth).toHaveBeenCalledWith({ blockId: 'l' });
+    handleListTabKey({ ...tab, shiftKey: true }, editor, 'l');
+    expect(editor.decreaseBlockDepth).toHaveBeenCalledWith({ blockId: 'l' });
+    expect(handleListTabKey(tab, editor, 'p')).toBe(false);
+    expect(handleListTabKey(key('Tab'), editor, 'l')).toBe(false);
   });
 });

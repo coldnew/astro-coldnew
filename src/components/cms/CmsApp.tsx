@@ -52,7 +52,7 @@ import {
   sourceAroundSelection,
 } from './ai-scope';
 import { BlockDeletionControls, TouchBlockMenu } from './BlockDeletionControls';
-import { handleBlockMoveKeys } from './block-move-keys';
+import { handleBlockMoveKeys, handleListTabKey } from './block-move-keys';
 import { copyText, uniqueId } from './browser-utils';
 import type { ChatEditorDraft, ChatProposal } from './ChatView';
 import { CompactNoteActions, NoteMenuItems } from './CompactNoteActions';
@@ -5259,26 +5259,15 @@ export function CmsApp() {
       return;
 
     if (
-      event.key === 'Tab' &&
-      !event.metaKey &&
-      !event.ctrlKey &&
-      !event.altKey &&
-      !yooptaSlash.open
-    ) {
-      const blockId = target.closest<HTMLElement>('[data-yoopta-block-id]')
-        ?.dataset.yooptaBlockId;
-      const block = blockId ? editor.getEditorValue()[blockId] : undefined;
-      if (
-        block &&
-        ['BulletedList', 'NumberedList', 'TodoList'].includes(block.type)
-      ) {
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.shiftKey) editor.decreaseBlockDepth({ blockId: block.id });
-        else editor.increaseBlockDepth({ blockId: block.id });
-        return;
-      }
-    }
+      !yooptaSlash.open &&
+      handleListTabKey(
+        event,
+        editor,
+        target.closest<HTMLElement>('[data-yoopta-block-id]')?.dataset
+          .yooptaBlockId
+      )
+    )
+      return;
 
     if (pageLinkMenu && !event.nativeEvent.isComposing) {
       if (

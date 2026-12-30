@@ -47,3 +47,22 @@ export function handleBlockMoveKeys(
   }
   return true;
 }
+
+const LIST_TYPES = ['BulletedList', 'NumberedList', 'TodoList'];
+
+/** Tab indents a list item one level and Shift+Tab outdents it. */
+export function handleListTabKey(
+  event: KeyEvent,
+  editor: YooEditor,
+  blockId: string | undefined
+) {
+  if (event.key !== 'Tab' || event.metaKey || event.ctrlKey || event.altKey)
+    return false;
+  const block = blockId ? editor.getEditorValue()[blockId] : undefined;
+  if (!block || !LIST_TYPES.includes(block.type)) return false;
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.shiftKey) editor.decreaseBlockDepth({ blockId: block.id });
+  else editor.increaseBlockDepth({ blockId: block.id });
+  return true;
+}
