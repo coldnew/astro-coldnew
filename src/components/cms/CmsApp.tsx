@@ -30,7 +30,6 @@ import {
 } from '../../lib/image-files';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 import { getMarkdownStats, getTextStats } from '../../lib/markdown-stats';
-import { applyNotePatch, isNotePatch } from '../../lib/note-patch';
 import {
   effectivePageDefaults,
   effectiveSidebarHidden,
@@ -270,6 +269,7 @@ import { QuickSwitcher } from './QuickSwitcher';
 import { quickCommandList } from './quick-commands';
 import { breadcrumb, searchPages } from './quick-search';
 import { captureRefreshView } from './refresh-view';
+import { deltaFallbackReason, postFromDelta } from './remote-delta';
 import { errorText, fetchJson, fileToBase64 } from './request-utils';
 import {
   SelectionColorPicker,
@@ -2392,45 +2392,16 @@ export function CmsApp() {
       mergeDraftRef.current === undefined &&
       recoveryModeRef.current === undefined
     ) {
-      let provided: PostDetail | undefined;
-      const delta = open.delta;
-      const base = baseSnapshotRef.current;
-      if (
-        delta?.version === 1 &&
-        isNotePatch(delta.patch) &&
-        isNoteConflictSnapshot(base) &&
-        delta.patch.baseRevision === base.revision &&
-        delta.patch.pageId === draftPageRef.current &&
-        delta.post.id === draftPageRef.current &&
-        delta.post.workspaceId === currentRef.current.form.workspaceId &&
-        delta.post.revision === open.revision &&
-        /^[a-f0-9]{64}$/.test(delta.post.revision) &&
-        typeof delta.post.path === 'string' &&
-        /\.mdx?$/.test(delta.post.path) &&
-        typeof delta.post.previewUrl === 'string' &&
-        delta.post.frontmatter &&
-        typeof delta.post.frontmatter === 'object' &&
-        !Array.isArray(delta.post.frontmatter)
-      ) {
-        try {
-          provided = {
-            ...delta.post,
-            markdown: applyNotePatch(base.markdown, delta.patch),
-          };
-        } catch {
-          /* Missing/invalid transitions recover by reading the authoritative page. */
-        }
-      }
+      const provided = postFromDelta(
+        open,
+        baseSnapshotRef.current,
+        draftPageRef.current,
+        currentRef.current.form.workspaceId
+      );
       if (!provided)
         traceSync('fallback', {
           revision: open.revision ?? undefined,
-          reason: !open.revision
-            ? 'reconcile'
-            : !delta
-              ? 'missing-delta'
-              : delta.patch?.baseRevision !== revisionRef.current
-                ? 'stale-base'
-                : 'invalid-delta',
+          reason: deltaFallbackReason(open, revisionRef.current),
         });
       void syncRemotePage(provided);
       return;
