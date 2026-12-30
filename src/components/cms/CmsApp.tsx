@@ -52,6 +52,7 @@ import {
   sourceAroundSelection,
 } from './ai-scope';
 import { BlockDeletionControls, TouchBlockMenu } from './BlockDeletionControls';
+import { handleBlockMoveKeys } from './block-move-keys';
 import { copyText, uniqueId } from './browser-utils';
 import type { ChatEditorDraft, ChatProposal } from './ChatView';
 import { CompactNoteActions, NoteMenuItems } from './CompactNoteActions';
@@ -5320,33 +5321,7 @@ export function CmsApp() {
         }
       }
     }
-    if (
-      keyBlockId &&
-      (event.metaKey || event.ctrlKey) &&
-      !event.altKey &&
-      ((!event.shiftKey && event.key.toLowerCase() === 'd') ||
-        (event.shiftKey &&
-          (event.key === 'ArrowUp' || event.key === 'ArrowDown')))
-    ) {
-      const block = editor.getEditorValue()[keyBlockId];
-      if (block) {
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.key.toLowerCase() === 'd')
-          editor.duplicateBlock({ blockId: keyBlockId, focus: true });
-        else {
-          const count = Object.keys(editor.getEditorValue()).length;
-          const to = block.meta.order + (event.key === 'ArrowUp' ? -1 : 1);
-          if (to >= 0 && to < count) {
-            editor.moveBlock(keyBlockId, to);
-            requestAnimationFrame(() =>
-              editor.focusBlock(keyBlockId, { waitExecution: false })
-            );
-          }
-        }
-        return;
-      }
-    }
+    if (handleBlockMoveKeys(event, editor, keyBlockId)) return;
     if (
       keyBlockId &&
       !pageLinkMenu &&
