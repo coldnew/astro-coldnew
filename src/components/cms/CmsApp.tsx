@@ -287,7 +287,7 @@ import {
   slashOpensAfter,
 } from './slash-complete';
 import { useSlashGhostPlace } from './slash-ghost';
-import { handleSlashMenuKey } from './slash-menu-keys';
+import { handleLinkMenuKey, handleSlashMenuKey } from './slash-menu-keys';
 import { deleteSlashQuery } from './slash-query';
 import type { SourceEditorHandle } from './source-editor';
 import { HttpError, sourceReadFailure } from './source-read-failure';
@@ -5275,39 +5275,16 @@ export function CmsApp() {
     }
 
     if (pageLinkMenu && !event.nativeEvent.isComposing) {
-      const count = linkChoices.length;
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        if (count)
-          setLinkMenu({
-            ...pageLinkMenu,
-            selected:
-              (pageLinkMenu.selected +
-                (event.key === 'ArrowDown' ? 1 : -1) +
-                count) %
-              count,
-          });
+      if (
+        handleLinkMenuKey(event, pageLinkMenu, linkChoices, {
+          setMenu: setLinkMenu,
+          choose: chooseLink,
+          dismiss: (trigger) => {
+            dismissedLink.current = trigger;
+          },
+        })
+      )
         return;
-      }
-      if (event.key === 'Enter' || event.key === 'Tab') {
-        const choice = linkChoices[pageLinkMenu.selected];
-        if (choice) {
-          event.preventDefault();
-          event.stopPropagation();
-          chooseLink(choice);
-          return;
-        }
-        // Nothing to choose: the key keeps its usual meaning.
-        setLinkMenu(null);
-        return;
-      }
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        dismissedLink.current = `${pageLinkMenu.blockId}:${pageLinkMenu.path.join()}:${pageLinkMenu.start}`;
-        setLinkMenu(null);
-        return;
-      }
       requestAnimationFrame(() => syncPageLinkMenu(false));
     }
 

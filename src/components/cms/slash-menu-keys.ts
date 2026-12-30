@@ -120,3 +120,59 @@ export function handleSlashMenuKey(
 
   resync();
 }
+
+type LinkMenuState = {
+  blockId: string;
+  path: number[];
+  start: number;
+  selected: number;
+};
+
+/**
+ * Keys for the open `[[` / `@` / `:` / `#` menu: arrows move, Enter or Tab
+ * picks (or closes an empty menu), Escape dismisses this trigger. Returns
+ * whether the key was handled.
+ */
+export function handleLinkMenuKey<M extends LinkMenuState, C>(
+  event: KeyboardEvent<HTMLElement>,
+  menu: M,
+  choices: C[],
+  actions: {
+    setMenu: (menu: M | null) => void;
+    choose: (choice: C) => void;
+    dismiss: (trigger: string) => void;
+  }
+) {
+  const count = choices.length;
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    if (count)
+      actions.setMenu({
+        ...menu,
+        selected:
+          (menu.selected + (event.key === 'ArrowDown' ? 1 : -1) + count) %
+          count,
+      });
+    return true;
+  }
+  if (event.key === 'Enter' || event.key === 'Tab') {
+    const choice = choices[menu.selected];
+    if (choice) {
+      event.preventDefault();
+      event.stopPropagation();
+      actions.choose(choice);
+      return true;
+    }
+    // Nothing to choose: the key keeps its usual meaning.
+    actions.setMenu(null);
+    return true;
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    actions.dismiss(`${menu.blockId}:${menu.path.join()}:${menu.start}`);
+    actions.setMenu(null);
+    return true;
+  }
+  return false;
+}
