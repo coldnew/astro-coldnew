@@ -139,7 +139,9 @@ jobs:
         run: rtk proxy npm ci
 
       - name: Install video tools and CJK fonts
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-cjk
+        run: |
+          rtk proxy sudo apt-get update
+          rtk proxy sudo apt-get install -y ffmpeg fonts-noto-cjk
 
       - name: Install browsers for verification
         run: rtk proxy npx playwright install --with-deps chromium firefox webkit

@@ -4191,3 +4191,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] MNT04 slash-ghost（2026-12-30）：斜線選單灰色補字的位置計算移到 `slash-ghost.ts` 的 `useSlashGhostPlace`；依賴只剩補字與查詢，原本的 biome-ignore 不再需要。行為不變；CmsApp 9,975 → 9,912 行。驗證：tsc、Biome、Vitest、Chromium 與 Firefox 的 link、blocks、commands、ipad 檢查。Release decision: none（內部重構）。
 - [x] CI-BROWSER02 browser job 改到 Linux（2026-12-30，使用者要求）：GitHub macOS runner 連續三次取不到機器，browser job 等約 15 分鐘後被取消，瀏覽器檢查從未執行。改用 `ubuntu-24.04`，安裝 ffmpeg（carousel 影片）與 Noto CJK 字型，瀏覽器以 `--with-deps` 安裝。仍是 advisory（`continue-on-error`），發版前在本機 macOS 執行。Release decision: none（只改 CI）。
 - [x] MNT04 triggerIsText（2026-12-30）：連結選單「這個 `:`／`#`／`@` 只是普通文字」的判斷（沒有對應 emoji、沒有開頭相同的標籤、不是日期也不是頁面標題）移到 `page-link-trigger.ts` 的 `triggerIsText`，有單元測試。行為不變；CmsApp 9,912 → 9,892 行。驗證：tsc、Biome、Vitest、Chromium 與 Firefox 的 mentions、diary、emoji、decor 檢查。Release decision: none（內部重構）。
+  - 修正（同日）：CI 規則測試要求每個 workflow 指令都以 `rtk` 開頭，apt-get 改成 `rtk proxy sudo apt-get …`；先前推送的 `ci` job 因此失敗。
