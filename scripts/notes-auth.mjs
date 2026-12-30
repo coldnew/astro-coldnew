@@ -141,8 +141,6 @@ const cookie = (/** @type {Request} */ req, /** @type {string} */ token) =>
  *   (outside the versioned workspace files; written with mode 0600)
  */
 const PUBLIC_PWA_PATHS = new Set([
-  '/manifest.webmanifest',
-  '/finance.webmanifest',
   '/apple-touch-icon.png',
   '/icon.svg',
   '/icon-192.png',
@@ -153,13 +151,11 @@ const PUBLIC_PWA_PATHS = new Set([
   '/finance-icon-192.png',
   '/finance-icon-512.png',
   '/finance-icon-maskable-512.png',
-  '/diary.webmanifest',
   '/diary-icon.svg',
   '/diary-apple-touch-icon.png',
   '/diary-icon-192.png',
   '/diary-icon-512.png',
   '/diary-icon-maskable-512.png',
-  '/app.webmanifest',
   '/app-icon.svg',
   '/app-apple-touch-icon.png',
   '/app-icon-192.png',
@@ -168,9 +164,7 @@ const PUBLIC_PWA_PATHS = new Set([
 ]);
 /** @param {string | undefined} method @param {string} pathname */
 const isPublicPwaAsset = (method, pathname) =>
-  (method === 'GET' || method === 'HEAD') &&
-  (PUBLIC_PWA_PATHS.has(pathname) ||
-    /^\/splash-[a-z0-9-]+\.png$/.test(pathname));
+  (method === 'GET' || method === 'HEAD') && PUBLIC_PWA_PATHS.has(pathname);
 
 /** @param {string} file */
 export function createNotesAuth(file) {
@@ -655,13 +649,8 @@ const LOGIN_PAGE = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="筆記">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f7">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <title>登入筆記</title>

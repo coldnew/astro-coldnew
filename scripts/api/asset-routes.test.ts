@@ -330,22 +330,18 @@ test('GET assets streams large files and their byte ranges', async () => {
   });
 });
 
-test('each app page names its own home-screen manifest and icon', async () => {
+test('each app page names its own title and icon', async () => {
   const f = await setup({
     htmlProvider: async () =>
-      '<title>筆記工作區</title><link rel="manifest" href="/manifest.webmanifest" /><link rel="apple-touch-icon" href="/apple-touch-icon.png" />',
+      '<title>筆記工作區</title><link rel="apple-touch-icon" href="/apple-touch-icon.png" />',
   });
-  const manifest = async (route: string) =>
-    /href="(\/[\w-]*\.webmanifest)"/.exec(
-      (await f.call('GET', route)).body
-    )?.[1];
-  expect(await manifest('/app')).toBe('/app.webmanifest');
-  expect(await manifest('/app/')).toBe('/app.webmanifest');
-  expect(await manifest('/app?workspace=x')).toBe('/manifest.webmanifest');
-  expect(await manifest('/notes')).toBe('/manifest.webmanifest');
-  expect(await manifest('/diary')).toBe('/diary.webmanifest');
-  expect((await f.call('GET', '/app')).body).toContain(
-    'href="/app-apple-touch-icon.png"'
+  const page = async (route: string) => (await f.call('GET', route)).body;
+  expect(await page('/app')).toContain('<title>App</title>');
+  expect(await page('/app/')).toContain('href="/app-apple-touch-icon.png"');
+  expect(await page('/app?workspace=x')).toContain('<title>筆記工作區</title>');
+  expect(await page('/diary')).toContain('<title>日記</title>');
+  expect(await page('/finance')).toContain(
+    'href="/finance-apple-touch-icon.png"'
   );
 });
 

@@ -193,7 +193,9 @@ export async function createNotesHarness({
       return browser;
     },
     async networkProxy() {
-      const proxy = await createNotesNetworkProxy(origin);
+      const proxy = await createNotesNetworkProxy(origin, {
+        ui: harness.assets,
+      });
       proxies.add(proxy);
       return proxy;
     },

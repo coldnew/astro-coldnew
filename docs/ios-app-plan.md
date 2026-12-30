@@ -1,6 +1,6 @@
 # iOS App（Swift 外殼）
 
-`ios/` 是包住現有網頁 App 的原生 iPhone App：WKWebView 載入 notes-server，原生只補 PWA 做不到的事。網頁 App 不改，PWA 照常可用。
+`ios/` 是包住現有網頁 App 的原生 iPhone App：WKWebView 載入 notes-server，原生只補 PWA 做不到的事。PWA 已於 2026-12-30 移除（使用者以 iloader 自行簽署 App）。
 
 ## 架構
 

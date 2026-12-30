@@ -1,12 +1,10 @@
 import { prepareOfflineDocument } from './offline-document';
-import { nativeApp } from './offline-photos';
 import {
   type OfflineAsset,
   type OfflinePage,
   reserveOfflinePage,
   saveOfflinePage,
 } from './offline-store';
-import { isNotesRegistration } from './pwa-readiness';
 
 const maxBytes = 64 * 1024 * 1024;
 const maxAssetBytes = 20 * 1024 * 1024;
@@ -31,54 +29,6 @@ async function boundedBody(response: Response, limit: number) {
     type: response.headers.get('content-type') ?? 'application/octet-stream',
   });
 }
-/** The service worker that reopens pages offline is installed and current. */
-async function offlineReader(signal: AbortSignal) {
-  if (!('serviceWorker' in navigator))
-    throw new Error('目前網址無法離線重開；請先設定受信任的 HTTPS。');
-  const registration = await navigator.serviceWorker.getRegistration('/app');
-  if (
-    !isNotesRegistration(registration, location.origin) ||
-    registration?.active?.state !== 'activated'
-  )
-    throw new Error('離線啟動尚未準備好，請保持連線並稍後重試。');
-  await new Promise<void>((resolve, reject) => {
-    const channel = new MessageChannel();
-    const finish = (error?: Error) => {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', cancelled);
-      channel.port1.close();
-      channel.port2.close();
-      if (error) reject(error);
-      else resolve();
-    };
-    const cancelled = () =>
-      finish(new DOMException('下載已取消。', 'AbortError'));
-    const timer = window.setTimeout(
-      () =>
-        finish(
-          new Error(
-            '離線閱讀介面尚未啟用。請先完成儲存，關閉所有工作區視窗後重新開啟，再下載。'
-          )
-        ),
-      2000
-    );
-    channel.port1.onmessage = (event) => {
-      if (event.data?.offlineReading === 1) finish();
-    };
-    signal.addEventListener('abort', cancelled, { once: true });
-    if (signal.aborted) cancelled();
-    else {
-      try {
-        registration.active?.postMessage('notes-offline-reader-capability', [
-          channel.port2,
-        ]);
-      } catch {
-        finish(new Error('離線介面正在換版，請稍後重試。'));
-      }
-    }
-  });
-}
-
 export async function downloadOfflinePage(
   id: string,
   signal: AbortSignal,
@@ -87,8 +37,6 @@ export async function downloadOfflinePage(
 ) {
   if (!window.isSecureContext)
     throw new Error('目前網址無法離線重開；請先設定受信任的 HTTPS。');
-  // The iPhone app opens its own copy of the UI, with no service worker.
-  if (!nativeApp()) await offlineReader(signal);
   const token = await reserveOfflinePage(id);
   const json = async (url: string) => {
     const response = await fetch(url, {

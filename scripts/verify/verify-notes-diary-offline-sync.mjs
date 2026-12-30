@@ -35,16 +35,6 @@ try {
   page.on('pageerror', (error) => errors.push(error.message));
   const url = `${proxy.origin}/diary?workspace=${ws}`;
   await page.goto(url);
-  await until(
-    () =>
-      page.evaluate(
-        async () =>
-          (await navigator.serviceWorker.getRegistration('/diary'))?.active
-            ?.state
-      ),
-    (state) => state === 'activated',
-    { timeoutMs: 30000, label: 'Service worker' }
-  );
   await page.reload();
   await page.waitForTimeout(6000); // the offline copy is mirrored
 

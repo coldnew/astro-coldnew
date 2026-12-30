@@ -152,7 +152,7 @@ jobs:
         # A check that fails once is rerun; a pass on the rerun is a warning.
         run: rtk proxy node scripts/verify/verify-all.mjs --keep-going --retries 1
 
-      - name: Verify PWA and offline workflows
+      - name: Verify offline workflows and the PWA retirement
         run: |
           rtk proxy node scripts/verify/verify-notes-pwa.mjs
           rtk proxy node scripts/verify/verify-notes-offline-reading.mjs

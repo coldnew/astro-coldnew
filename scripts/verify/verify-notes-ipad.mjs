@@ -62,32 +62,10 @@ try {
       markdown: `第一段文字。\n\n> [!NOTE]\n> 提示內容\n\n${paragraphs.join('\n\n')}\n\n最後一段。\n`,
     })
   ).post;
-  // Home-screen app (PWA): manifest, icons and Safari's tags are served.
-  const manifestResponse = await fetch(`${origin}/manifest.webmanifest`);
-  assert.equal(manifestResponse.status, 200);
-  assert.match(
-    manifestResponse.headers.get('content-type'),
-    /application\/manifest\+json/
-  );
-  const manifest = await manifestResponse.json();
-  assert.equal(manifest.display, 'standalone');
-  assert.equal(manifest.start_url, '/notes');
-  for (const icon of [
-    ...manifest.icons.map((item) => item.src),
-    '/apple-touch-icon.png',
-  ]) {
-    const response = await fetch(`${origin}${icon}`);
-    assert.equal(response.status, 200, icon);
-    assert.equal(response.headers.get('content-type'), 'image/png', icon);
-  }
-  const html = await (await fetch(`${origin}/app`)).text();
-  for (const tag of [
-    'rel="manifest"',
-    'rel="apple-touch-icon"',
-    'name="apple-mobile-web-app-capable" content="yes"',
-    'name="apple-mobile-web-app-title"',
-  ])
-    assert(html.includes(tag), tag);
+  // The PWA is retired: the app icon is still served, the manifest is not.
+  assert.equal((await fetch(`${origin}/manifest.webmanifest`)).status, 404);
+  const touchIcon = await fetch(`${origin}/apple-touch-icon.png`);
+  assert.equal(touchIcon.headers.get('content-type'), 'image/png');
 
   const MIN_TARGET = 36;
   const appError = (errors) => appErrors(errors, origin);

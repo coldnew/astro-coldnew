@@ -171,7 +171,6 @@ export function appPageHtml(html, url) {
   if (!id) return html;
   return (
     html
-      .replace('/manifest.webmanifest', `/${id}.webmanifest`)
       .replace('<title>筆記工作區</title>', `<title>${name}</title>`)
       .replace(
         'rel="icon" href="/icon.svg"',
@@ -180,10 +179,6 @@ export function appPageHtml(html, url) {
       .replace(
         'rel="apple-touch-icon" href="/apple-touch-icon.png"',
         `rel="apple-touch-icon" href="/${id}-apple-touch-icon.png"`
-      )
-      .replace(
-        'name="apple-mobile-web-app-title" content="筆記"',
-        `name="apple-mobile-web-app-title" content="${name}"`
       )
       // The login page's own heading and logo.
       .replace(

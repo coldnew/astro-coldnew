@@ -1,7 +1,42 @@
+import { readFile } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
+import path from 'node:path';
+
+// The paths ios/App/LocalWeb.swift answers with notes/index.html.
+const APP_PAGES = new Set([
+  '/',
+  '/app',
+  '/notes',
+  '/note',
+  '/finance',
+  '/diary',
+  '/journal',
+  '/cms',
+]);
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+};
+/** Offline, the native App still opens its built-in UI; only the server is gone. */
+async function appFile(ui, req) {
+  if (!ui || (req.method !== 'GET' && req.method !== 'HEAD')) return;
+  const { pathname } = new URL(req.url, 'http://x');
+  const page = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
+  const relative = APP_PAGES.has(page) ? 'notes/index.html' : page.slice(1);
+  const file = path.resolve(ui, relative);
+  if (!relative || !file.startsWith(path.resolve(ui) + path.sep)) return;
+  try {
+    return { body: await readFile(file), type: TYPES[path.extname(file)] };
+  } catch {}
+}
 
 /** Fixture-only fault injection: actually reset established streams, not just navigator flags. */
-export async function createNotesNetworkProxy(upstream) {
+export async function createNotesNetworkProxy(upstream, { ui } = {}) {
   const target = new URL(upstream);
   if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1')
     throw new Error('Fixture proxy must target its loopback server');
@@ -12,7 +47,16 @@ export async function createNotesNetworkProxy(upstream) {
   const server = createServer(async (req, res) => {
     try {
       if (!online) {
-        req.socket.destroy();
+        const local = await appFile(ui, req);
+        if (!local) {
+          req.socket.destroy();
+          return;
+        }
+        res.writeHead(200, {
+          'Content-Type': local.type ?? 'application/octet-stream',
+          'Cache-Control': 'no-cache',
+        });
+        res.end(req.method === 'HEAD' ? undefined : local.body);
         return;
       }
       const fault = faultFor?.({

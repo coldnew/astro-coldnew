@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { browserDraftStore } from './note-drafts';
-import { applyNotesUpdate, registerNotesPwa } from './notes-pwa';
+import { persistStorage } from './notes-pwa';
 import { isServingOffline, onOfflineChange } from './offline-api';
 import { startOfflineMirror } from './offline-mirror';
 import { queuedPhotoCount } from './offline-photos';
@@ -12,7 +12,6 @@ export function NotesPwaStatus() {
   const [offline, setOffline] = useState(
     !navigator.onLine || isServingOffline()
   );
-  const [notice, setNotice] = useState<'update' | 'unavailable'>();
   const [dismissed, setDismissed] = useState('');
   // 待同步: what this device still holds for the server, the same in every app.
   const [pending, setPending] = useState<string[]>([]);
@@ -49,7 +48,7 @@ export function NotesPwaStatus() {
     };
   }, []);
   useEffect(() => {
-    const stop = import.meta.env.DEV ? () => {} : registerNotesPwa(setNotice);
+    void persistStorage();
     const stopMirror = import.meta.env.DEV ? () => {} : startOfflineMirror();
     const disconnected = () => setOffline(true);
     const connected = () => setOffline(false);
@@ -59,7 +58,6 @@ export function NotesPwaStatus() {
     const local = onOfflineChange(setOffline);
     return () => {
       local();
-      stop();
       stopMirror();
       error();
       hello();
@@ -67,17 +65,13 @@ export function NotesPwaStatus() {
     };
   }, []);
   const waiting = pending.length > 0 && (offline || stale);
-  const key = `${offline ? 'offline' : ''}:${notice ?? ''}:${waiting ? pending.length : 0}`;
-  if ((!offline && !notice && !waiting) || dismissed === key) return null;
+  const key = `${offline ? 'offline' : ''}:${waiting ? pending.length : 0}`;
+  if ((!offline && !waiting) || dismissed === key) return null;
   return (
-    <aside
-      className="notes-pwa-status"
-      aria-label="工作區連線與更新"
-      role="status"
-    >
+    <aside className="notes-pwa-status" aria-label="工作區連線" role="status">
       <button
         type="button"
-        aria-label="關閉連線與更新提示"
+        aria-label="關閉連線提示"
         onClick={() => setDismissed(key)}
       >
         ×
@@ -105,17 +99,6 @@ export function NotesPwaStatus() {
             </button>
           )}
         </details>
-      )}
-      {notice === 'update' && (
-        <p>
-          新版介面已準備好。確認顯示「筆記已儲存」後即可更新；未送出的文字會在重新載入後自動恢復。{' '}
-          <button type="button" onClick={() => void applyNotesUpdate()}>
-            立即更新
-          </button>
-        </p>
-      )}
-      {notice === 'unavailable' && (
-        <p>離線啟動尚未準備好，線上編輯仍可使用。</p>
       )}
     </aside>
   );

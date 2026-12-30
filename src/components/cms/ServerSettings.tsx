@@ -12,7 +12,6 @@ import {
 } from './inline-ai';
 import { MarketSettings } from './MarketSettings';
 import { type ModelOption, ModelPicker } from './ModelPicker';
-import { NotesPwaSettings } from './NotesPwaSettings';
 import { PasswordSettings } from './PasswordSettings';
 import { PreferencesSettings } from './PreferencesSettings';
 import { RepoAiSettings } from './RepoAiSettings';
@@ -169,7 +168,6 @@ export type SettingsPage =
   | 'deploy'
   | 'backup'
   | 'errors'
-  | 'pwa'
   | 'about';
 
 const PAGE_TITLES: Record<SettingsPage, string> = {
@@ -183,7 +181,6 @@ const PAGE_TITLES: Record<SettingsPage, string> = {
   deploy: 'Blog 部署',
   backup: '備份',
   errors: '錯誤紀錄',
-  pwa: '主畫面 App',
   about: '關於',
 };
 
@@ -346,7 +343,6 @@ export function ServerSettings({
                   'errors',
                 ] as const,
               ],
-              ['此裝置', ['pwa'] as const],
               ['筆記 App', ['about'] as const],
             ] as const
           ).map(([group, pages]) =>
@@ -382,15 +378,13 @@ export function ServerSettings({
             所有 App
           </a>
           <small>
-            {page === 'pwa'
-              ? '此裝置與目前網址'
-              : page === 'about'
-                ? '這個筆記 App 的版本與更新紀錄'
-                : page === 'preferences'
-                  ? 'Mac 與 iPad 共用；外觀只套用此裝置'
-                  : page === 'workspace' || page === 'features'
-                    ? '只套用到這個工作區'
-                    : '這台筆記伺服器：所有工作區共用'}
+            {page === 'about'
+              ? '這個筆記 App 的版本與更新紀錄'
+              : page === 'preferences'
+                ? 'Mac 與 iPad 共用；外觀只套用此裝置'
+                : page === 'workspace' || page === 'features'
+                  ? '只套用到這個工作區'
+                  : '這台筆記伺服器：所有工作區共用'}
           </small>
         </nav>
         <section className="notes-settings-content">
@@ -431,8 +425,6 @@ export function ServerSettings({
               onSaved={workspace.onSaved}
               onPagesAdded={workspace.onPagesAdded}
             />
-          ) : page === 'pwa' ? (
-            <NotesPwaSettings />
           ) : page === 'about' ? (
             <Suspense fallback={<p>載入中…</p>}>
               <AboutSettings />

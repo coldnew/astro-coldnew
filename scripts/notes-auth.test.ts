@@ -93,14 +93,8 @@ test('a password locks other devices out until they sign in; this machine stays 
     page.status,
     page.text.includes('autocomplete="current-password"'),
   ]).toEqual([401, true]);
-  // The login page keeps each app's home-screen manifest.
-  expect(page.text).toContain('href="/app.webmanifest"');
-  expect((await call(auth, '/diary', { accept: 'text/html' })).text).toContain(
-    'href="/diary.webmanifest"'
-  );
-  expect((await call(auth, '/notes', { accept: 'text/html' })).text).toContain(
-    'href="/manifest.webmanifest"'
-  );
+  // The PWA is retired: no home-screen manifest on the login page.
+  expect(page.text).not.toContain('webmanifest');
   expect(
     (await call(auth, '/api/workspace/pages', { address: '127.0.0.1' })).passed
   ).toBe(true);
@@ -433,34 +427,29 @@ test('a Shortcut token adds to 快速記錄 and opens nothing else', async () =>
   expect((await withToken('/api/workspace/inbox')).status).toBe(401);
 });
 
-test('public PWA manifest and icons remain accessible before sign-in', async () => {
+test('app icons remain accessible before sign-in; manifests are gone', async () => {
   const auth = createNotesAuth(file);
   await call(auth, '/api/auth/password', {
     method: 'POST',
     body: { next: 'correct horse' },
   });
   for (const asset of [
-    '/manifest.webmanifest',
     '/apple-touch-icon.png',
     '/icon.svg',
     '/icon-192.png',
     '/icon-512.png',
     '/icon-maskable-512.png',
-    '/splash-iphone-light.png',
   ]) {
     const res = await call(auth, asset, { method: 'GET' });
     expect(res.passed).toBe(true);
   }
+  for (const asset of ['/manifest.webmanifest', '/splash-iphone-light.png'])
+    expect((await call(auth, asset, { method: 'GET' })).passed).toBe(false);
   const login = await call(auth, '/login', { method: 'GET' });
   expect(login.status).toBe(200);
-  expect(login.text).toContain('rel="manifest" href="/manifest.webmanifest"');
   expect(login.text).toContain('rel="apple-touch-icon"');
-  expect(login.text).toContain(
-    'name="apple-mobile-web-app-capable" content="yes"'
-  );
-  expect(login.text).toContain(
-    'name="apple-mobile-web-app-title" content="筆記"'
-  );
+  expect(login.text).not.toContain('rel="manifest"');
+  expect(login.text).not.toContain('apple-mobile-web-app');
 });
 
 test('sign-ins at the same moment leave auth.json readable', async () => {

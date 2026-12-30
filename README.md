@@ -2,14 +2,14 @@
 
 一個人用的筆記系統：所有內容都是本機的 MDX 純文字檔與照片，用筆記、日記、帳本幾個 App 打開同一個工作區，想公開的文章再明確「發布」成靜態 Blog。公開網站：<https://coldnew.github.io/>
 
-> A single-user notebook where plain MDX files are the source of truth. Several apps (notes, diary, ledger) open the same workspace, work offline as iPhone PWAs, and an explicit publish step feeds a static Astro blog.
+> A single-user notebook where plain MDX files are the source of truth. Several apps (notes, diary, ledger) open the same workspace, work offline in the native iPhone App, and an explicit publish step feeds a static Astro blog.
 
 ## 設計原則
 
 - **檔案就是資料。** 筆記、日記與附件都是 `workspace/` 裡的 MDX 與圖片，可以直接用編輯器打開、交給 Git 管理。搜尋、反向連結等都是讀檔案時算出來的；帳本另有可重建的 SQLite 查詢索引，刪掉會自動重建。不認得的 frontmatter 與 MDX 片段會原樣保留。
 - **一個工作區，多個 App。** App 是同一份資料的不同介面，共用元件：筆記裡可以放理財圖表，日記也是一頁頁筆記。
 - **預設私人，發布另外按。** 儲存、標示可公開、部署是三個分開的動作。只有 Blog 工作區能發布；帳本永遠不會出現在網站上。
-- **手機上要像原生 App。** 每個 App 都能加到 iPhone 主畫面，沒有訊號時照樣能讀能寫，連線後自動同步。
+- **手機上是原生 App。** iPhone 用 `ios/` 的原生 App（介面內建），沒有訊號時照樣能讀能寫，連線後自動同步。
 
 ## App
 
@@ -24,7 +24,7 @@
 
 - **編輯**：段落、表格、Callout、程式碼、數學式，圖片、輪播與影片（iPhone 影片轉成 mp4），X／GitHub／連結卡片，`[[` 頁面連結與反向連結，⌘K 快速搜尋（也搜得到收支）。
 - **儲存**：自動儲存並以 revision 防止覆蓋；版本紀錄、本機草稿復原、工作區 Git 提交與還原。
-- **離線**：PWA 保留介面與選定的頁面，離線時的修改與新寫的日記先存在裝置上，回到線上後送出；三個 App 都顯示同一個「待同步」數量。
+- **離線**：原生 App 內建介面，並保留選定的頁面，離線時的修改與新寫的日記先存在裝置上，回到線上後送出；三個 App 都顯示同一個「待同步」數量。
 - **安全**：遠端裝置需登入，可用 Face ID（通行密鑰）。App 鎖定會在閒置 1 分鐘到 1 小時後要求重新解鎖，切到背景時畫面模糊。
 - **AI（可選）**：接任何相容 Chat Completions 的端點後，可用 ⌘J、`/ai` 或側欄對話整理、續寫、翻譯；修改先以差異預覽，確認後才套用。
 - **錯誤紀錄**：設定 → 錯誤紀錄，列出伺服器與 App 的失敗，存在 `workspace/logs/`。
@@ -54,7 +54,7 @@ BLOG_IMPORT_ROOT=/path/to/old/blog npm run notes:import
 NOTES_ALLOW_FROM=100.64.0.0/10 npm run notes:start -- --host 0.0.0.0 --port 4321
 ```
 
-iPhone 主畫面 App、Face ID 與離線功能需要 HTTPS：設定方式見 [notes-https](docs/notes-https.md)，PWA 與離線見 [notes-pwa](docs/notes-pwa.md)、[notes-offline](docs/notes-offline.md)。
+iPhone App 與 Face ID 需要 HTTPS：設定方式見 [notes-https](docs/notes-https.md)；App 見 [ios-app-plan](docs/ios-app-plan.md)，離線見 [notes-offline](docs/notes-offline.md)。
 
 ## 資料放在哪
 

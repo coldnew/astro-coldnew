@@ -561,33 +561,17 @@ try {
   await page.keyboard.press('Escape');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-  // 帳本 (/finance): its own manifest and name, opens on 總覽, five-item tab bar.
-  const manifest = await (await fetch(`${origin}/finance.webmanifest`)).json();
-  assert.equal(manifest.start_url, '/finance');
-  assert.equal(manifest.short_name, '帳本');
+  // 帳本 (/finance): its own name and icon, opens on 總覽, five-item tab bar.
   const app = await context.newPage();
   app.on('pageerror', (e) => errors.push(e.message));
   await app.goto(`${origin}/finance`);
-  assert.equal(
-    await app.locator('link[rel="manifest"]').getAttribute('href'),
-    '/finance.webmanifest'
-  );
-  // Its own icon, so 帳本 and 筆記 differ on the Home Screen.
+  assert.equal(await app.title(), '帳本');
   const touchIcon = await app
     .locator('link[rel="apple-touch-icon"]')
     .getAttribute('href');
   assert.equal(touchIcon, '/finance-apple-touch-icon.png');
-  for (const src of [touchIcon, ...manifest.icons.map((icon) => icon.src)]) {
-    assert.match(src, /^\/finance-/);
-    const icon = await fetch(`${origin}${src}`);
-    assert.equal(icon.headers.get('content-type'), 'image/png', src);
-  }
-  assert.equal(
-    await app
-      .locator('meta[name="apple-mobile-web-app-title"]')
-      .getAttribute('content'),
-    '帳本'
-  );
+  const icon = await fetch(`${origin}${touchIcon}`);
+  assert.equal(icon.headers.get('content-type'), 'image/png');
   const bar = app.getByRole('navigation', { name: '帳本' });
   await bar.waitFor();
   assert.deepEqual(await bar.getByRole('button').allTextContents(), [

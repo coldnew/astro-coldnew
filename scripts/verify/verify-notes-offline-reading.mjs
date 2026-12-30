@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { chromium, devices, firefox, webkit } from 'playwright';
-import { createNotesHarness, until, waitSaved } from '../lib/notes-harness.mjs';
+import { createNotesHarness, waitSaved } from '../lib/notes-harness.mjs';
 
 const fixture = await createNotesHarness({ prefix: 'notes-offline-reading-' });
 const chunk = (name, data) => {
@@ -98,44 +98,8 @@ try {
     page.on('pageerror', (error) => errors.push(error.message));
     const app = `${proxy.origin}/app?workspace=personal&path=${encodeURIComponent(post.path)}`;
     await page.goto(app);
-    await until(
-      () =>
-        page.evaluate(
-          async () =>
-            (await navigator.serviceWorker.getRegistration('/app'))?.active
-              ?.state
-        ),
-      (state) => state === 'activated',
-      { timeoutMs: 45000, label: 'Active offline worker' }
-    );
     await waitSaved(page);
     await controls(page);
-    if (engine === chromium) {
-      await page.evaluate(async () => {
-        const worker = (await navigator.serviceWorker.getRegistration('/app'))
-          .active;
-        const prototype = Object.getPrototypeOf(worker);
-        const original = prototype.postMessage;
-        window.restoreOfflineCapability = () => {
-          prototype.postMessage = original;
-        };
-        prototype.postMessage = function (data, ...args) {
-          if (data === 'notes-offline-reader-capability') return;
-          return original.call(this, data, ...args);
-        };
-      });
-      await page
-        .getByRole('button', { name: '供此裝置離線使用', exact: true })
-        .click();
-      await page
-        .getByText(
-          '離線閱讀介面尚未啟用。請先完成儲存，關閉所有工作區視窗後重新開啟，再下載。',
-          { exact: true }
-        )
-        .waitFor();
-      assert.equal((await copies(page)).length, 0);
-      await page.evaluate(() => window.restoreOfflineCapability());
-    }
     await page
       .getByRole('button', { name: '供此裝置離線使用', exact: true })
       .click();

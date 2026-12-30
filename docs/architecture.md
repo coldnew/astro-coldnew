@@ -41,7 +41,7 @@ save-actions ◄── mdx-adapter（MDX ↔ Yoopta 區塊）◄── Yoopta �
 | `src/components/cms/` | 筆記 App（React）。`CmsApp.tsx` 是外殼；`FinanceApp.tsx`＋`finance/`、`DiaryApp.tsx` 是同一個 App 的不同入口 |
 | `src/styles/` | 依區域分檔的 CSS，只用既有自訂屬性 |
 | `astro/mdx/`、`src/pages/` | Blog 的 MDX 編譯與公開路由 |
-| `notes/` | 筆記 App 的 HTML 入口、service worker、離線頁 |
+| `notes/` | 筆記 App 的 HTML 入口、離線閱讀頁、退役用的 service worker（只負責清掉舊 PWA） |
 
 ## App 與工作區功能
 

@@ -87,16 +87,6 @@ try {
     page.on('pageerror', (error) => errors.push(error.message));
     const app = `${proxy.origin}/app?workspace=personal&path=${encodeURIComponent(source.path)}`;
     await page.goto(app);
-    await until(
-      () =>
-        page.evaluate(
-          async () =>
-            (await navigator.serviceWorker.getRegistration('/app'))?.active
-              ?.state
-        ),
-      (state) => state === 'activated',
-      { timeoutMs: 45000 }
-    );
     await waitSaved(page);
     await page.getByRole('button', { name: '頁面設定', exact: true }).click();
     await page
