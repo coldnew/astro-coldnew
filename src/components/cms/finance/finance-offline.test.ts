@@ -40,3 +40,48 @@ it('keeps an entry the server refuses, with its reason, and goes on', async () =
     { payload: { id: 'bad' }, error: '金額無效' },
   ]);
 });
+
+it('folds offline edits and deletes of one transaction into one change', () => {
+  enqueue('w', '/transactions/update', { id: 't', revision: 'r1', memo: 'a' });
+  enqueue('w', '/transactions/update', { id: 't', revision: 'r1', amount: 5 });
+  expect(outbox('w')).toMatchObject([
+    {
+      route: '/transactions/update',
+      payload: { id: 't', revision: 'r1', memo: 'a', amount: 5 },
+    },
+  ]);
+  enqueue('w', '/transaction-state', {
+    id: 't',
+    revision: 'r1',
+    deleted: true,
+  });
+  expect(outbox('w')).toMatchObject([
+    {
+      route: '/transaction-state',
+      payload: { id: 't', revision: 'r1', deleted: true },
+    },
+  ]);
+  // Another transaction's change is its own entry.
+  enqueue('w', '/transactions/update', { id: 'u', revision: 'r9', memo: 'b' });
+  expect(outbox('w')).toHaveLength(2);
+});
+
+it('changes or drops an entry made offline before it is sent', () => {
+  enqueue('w', '/transactions', { id: 'n', amount: 1, memo: 'x' });
+  enqueue('w', '/transactions/update', { id: 'n', revision: '', amount: 2 });
+  expect(outbox('w')).toMatchObject([
+    { route: '/transactions', payload: { id: 'n', amount: 2, memo: 'x' } },
+  ]);
+  expect(outbox('w')[0].payload).not.toHaveProperty('revision');
+  enqueue('w', '/transaction-state', { id: 'n', revision: '', deleted: true });
+  expect(outbox('w')).toEqual([]);
+});
+
+it('keeps a change that is still unreachable when resent', async () => {
+  enqueue('w', '/transactions/update', { id: 't', revision: 'r1', memo: 'a' });
+  const offline = async () => {
+    throw new TypeError('Failed to fetch');
+  };
+  expect(await flush('w', offline)).toBe(0);
+  expect(outbox('w')).toMatchObject([{ payload: { memo: 'a' } }]);
+});

@@ -72,34 +72,37 @@ export function TransactionEditor({
         setBusy(false);
         return onError(`找不到標題為「${pageTitle.trim()}」的筆記`);
       }
-      await call('/transactions/update', {
-        id: entry.id,
-        revision: entry.revision,
-        ...form,
-        pageId: linked?.id ?? '',
-        amount,
-        toAccountId: form.kind === 'transfer' ? form.toAccountId : null,
-        toAmount: (() => {
-          const target = overview.accounts.find(
-            (item) => item.id === form.toAccountId
-          );
-          return form.kind === 'transfer' &&
-            target &&
-            target.currency !== currency
-            ? cleanAmount(form.toAmount, target.currency)
-            : undefined;
-        })(),
-        category:
-          form.kind === 'transfer' || splits.length ? '' : form.category,
-        splits:
-          form.kind === 'transfer'
-            ? []
-            : splits.map((split) => ({
-                ...split,
-                amount: cleanAmount(split.amount, currency),
-              })),
-      });
-      onSaved('已儲存交易');
+      const { queued } = await call<{ queued?: boolean }>(
+        '/transactions/update',
+        {
+          id: entry.id,
+          revision: entry.revision,
+          ...form,
+          pageId: linked?.id ?? '',
+          amount,
+          toAccountId: form.kind === 'transfer' ? form.toAccountId : null,
+          toAmount: (() => {
+            const target = overview.accounts.find(
+              (item) => item.id === form.toAccountId
+            );
+            return form.kind === 'transfer' &&
+              target &&
+              target.currency !== currency
+              ? cleanAmount(form.toAmount, target.currency)
+              : undefined;
+          })(),
+          category:
+            form.kind === 'transfer' || splits.length ? '' : form.category,
+          splits:
+            form.kind === 'transfer'
+              ? []
+              : splits.map((split) => ({
+                  ...split,
+                  amount: cleanAmount(split.amount, currency),
+                })),
+        }
+      );
+      onSaved(queued ? '離線：已暫存修改，連線後送出' : '已儲存交易');
     } catch (reason) {
       onError(message(reason));
     } finally {
@@ -141,12 +144,15 @@ export function TransactionEditor({
   };
   const remove = async () => {
     try {
-      await call('/transaction-state', {
-        id: entry.id,
-        revision: entry.revision,
-        deleted: true,
-      });
-      onSaved('已刪除交易，可勾選「包含已刪除」還原');
+      const { queued } = await call<{ queued?: boolean }>(
+        '/transaction-state',
+        { id: entry.id, revision: entry.revision, deleted: true }
+      );
+      onSaved(
+        queued
+          ? '離線：已暫存刪除，連線後送出'
+          : '已刪除交易，可勾選「包含已刪除」還原'
+      );
     } catch (reason) {
       onError(message(reason));
     }

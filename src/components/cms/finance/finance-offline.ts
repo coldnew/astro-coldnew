@@ -6,7 +6,14 @@
  */
 
 /** Routes whose writes may wait for the connection. */
-export const QUEUEABLE = new Set(['/transactions', '/inbox']);
+export const QUEUEABLE = new Set([
+  '/transactions',
+  '/inbox',
+  // FIN-OFF03: edits, deletes and the cleared mark wait too.
+  '/transactions/update',
+  '/transaction-state',
+  '/transactions/status',
+]);
 
 export type Queued = {
   route: string;
@@ -38,16 +45,64 @@ const store = (workspace: string, list: Queued[]) => {
   globalThis.dispatchEvent?.(new Event('finance-outbox'));
 };
 
+/**
+ * Several offline changes to one transaction become one waiting change: an
+ * edit and a delete carry the revision the server checks, so a second one
+ * sent as is would conflict with the first.
+ */
+function fold(list: Queued[], route: string, payload: Record<string, unknown>) {
+  const id = payload.id;
+  if (
+    !id ||
+    (route !== '/transactions/update' && route !== '/transaction-state')
+  )
+    return undefined;
+  const index = list.findIndex(
+    (item) =>
+      !item.error &&
+      item.payload.id === id &&
+      ['/transactions', '/transactions/update'].includes(item.route)
+  );
+  if (index < 0) return undefined;
+  const waiting = list[index];
+  const next = [...list];
+  const { revision: _revision, ...change } = payload;
+  if (waiting.route === '/transactions') {
+    // Not on the server yet: change or drop the entry before it goes.
+    if (route === '/transaction-state' && payload.deleted === true)
+      next.splice(index, 1);
+    else if (route === '/transactions/update')
+      next[index] = { ...waiting, payload: { ...waiting.payload, ...change } };
+    else return undefined;
+    return next;
+  }
+  // A waiting edit: merge into it, or replace it with the delete, keeping
+  // the revision the server last gave.
+  next[index] = {
+    route,
+    at: waiting.at,
+    payload:
+      route === '/transactions/update'
+        ? { ...waiting.payload, ...change }
+        : { ...payload, revision: waiting.payload.revision },
+  };
+  return next;
+}
+
 /** Throws when the browser cannot keep it (storage full), so nothing is lost silently. */
 export function enqueue(
   workspace: string,
   route: string,
   payload: Record<string, unknown>
 ) {
-  store(workspace, [
-    ...outbox(workspace),
-    { route, payload, at: new Date().toISOString() },
-  ]);
+  const list = outbox(workspace);
+  store(
+    workspace,
+    fold(list, route, payload) ?? [
+      ...list,
+      { route, payload, at: new Date().toISOString() },
+    ]
+  );
 }
 
 export function discard(workspace: string, index: number) {
@@ -93,10 +148,19 @@ export async function flush(
     const item = list[index];
     try {
       await send(item.route, item.payload);
-      store(
-        workspace,
-        outbox(workspace).filter((_, position) => position !== index)
+      // By content: a change folded in meanwhile may have moved or changed it.
+      // shortcut: an entry changed while it was being sent stays and goes again;
+      // the server's revision check then flags it. Rare for one person.
+      const now = outbox(workspace);
+      const sentAt = now.findIndex(
+        (other) =>
+          !other.error &&
+          other.at === item.at &&
+          other.route === item.route &&
+          JSON.stringify(other.payload) === JSON.stringify(item.payload)
       );
+      if (sentAt >= 0) now.splice(sentAt, 1);
+      store(workspace, now);
       sent += 1;
     } catch (reason) {
       if (unreachable(reason)) break;

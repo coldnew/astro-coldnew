@@ -12,10 +12,12 @@ export async function financeRequest<T>(
   workspace: string,
   route: string,
   payload?: Record<string, unknown>,
-  params: Record<string, string> = {}
+  params: Record<string, string> = {},
+  // The outbox's own resend must fail while offline, not queue itself again.
+  { queue = true } = {}
 ): Promise<T> {
   const query = new URLSearchParams({ workspace, ...params });
-  const queueable = Boolean(payload && QUEUEABLE.has(route));
+  const queueable = Boolean(queue && payload && QUEUEABLE.has(route));
   let response: Response;
   try {
     response = await fetch(

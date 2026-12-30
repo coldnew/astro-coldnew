@@ -149,7 +149,7 @@ export function FinanceApp({
       running = true;
       try {
         const sent = await flush(workspaceId, (route, payload) =>
-          financeRequest(workspaceId, route, payload)
+          financeRequest(workspaceId, route, payload, {}, { queue: false })
         );
         if (sent) {
           setStatus(`已送出離線時記的 ${sent} 筆`);

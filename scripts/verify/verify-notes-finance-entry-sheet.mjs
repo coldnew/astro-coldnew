@@ -278,6 +278,16 @@ try {
   await ledgerSearch.waitFor();
   await page.locator('.fin-tx-category', { hasText: '飲食' }).first().waitFor();
   assert.equal(await page.locator('.fin-error').count(), 0, 'no read error');
+  // An edit made offline waits too (FIN-OFF03).
+  // On the phone the whole row opens the editor (the button stretches over it).
+  await page
+    .locator('tr', { has: page.getByRole('button', { name: '編輯 飲食' }) })
+    .first()
+    .tap();
+  const editor = page.getByRole('dialog', { name: '編輯交易' });
+  await editor.getByLabel('備註').fill('離線改的');
+  await editor.getByRole('button', { name: '儲存' }).tap();
+  await page.getByText('離線：已暫存修改，連線後送出').waitFor();
   await tab('總覽');
   await fab.tap();
   await sheet.waitFor({ state: 'visible' });
@@ -287,7 +297,7 @@ try {
   await sheet.getByRole('button', { name: '儲存' }).tap();
   await sheet.waitFor({ state: 'hidden', timeout: 30000 });
   const banner = page.getByRole('region', { name: '離線' });
-  await banner.getByText('有 1 筆等連線後送出').waitFor({ timeout: 10000 });
+  await banner.getByText('有 2 筆等連線後送出').waitFor({ timeout: 10000 });
   assert.equal(
     (await fin(`/transactions?workspace=${ws}&limit=20`)).entries.filter(
       (item) => Math.abs(item.amount) === 7500
@@ -303,6 +313,10 @@ try {
   ).entries.filter((item) => Math.abs(item.amount) === 7500);
   assert.equal(synced.length, 1, 'sent once after reconnecting');
   assert.equal(synced[0].category, '交通');
+  const edited = (
+    await fin(`/transactions?workspace=${ws}&limit=20`)
+  ).entries.find((item) => item.id === saved.id);
+  assert.equal(edited.memo, '離線改的', 'the offline edit reached the server');
 
   // Escape closes and focus returns to ＋.
   await fab.tap();
