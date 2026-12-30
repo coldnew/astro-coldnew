@@ -598,14 +598,17 @@ try {
       (await api(`page?id=${original.id}`)).post.revision,
       remote.revision
     );
+    // The archived copy has a retained: session. A draft written during the
+    // adoption is also marked retained, so on a slow runner both can hold the
+    // edit; look for the archive itself.
     const retained = (await draftRecords()).find(
       (draft) =>
         draft.page === original.id &&
         draft.retained &&
+        draft.session.startsWith('retained:') &&
         draft.markdown.includes('Edit during adoption.')
     );
-    assert(retained);
-    assert(retained.session.startsWith('retained:'));
+    assert(retained, 'the edit made during adoption is archived');
     assert.equal(retained.pendingSave, undefined);
     assert.equal(retained.recoveryCopy.confirmed.id, recovered.id);
 

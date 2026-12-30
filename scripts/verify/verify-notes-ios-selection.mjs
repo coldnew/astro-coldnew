@@ -49,12 +49,23 @@ const nativeContext = async (target, pointerType = 'touch') => {
 };
 async function selectWord(page, leaf) {
   await leaf.tap();
-  await leaf.evaluate((element) => {
-    element.closest('[contenteditable]')?.focus();
-    const node = element.firstChild;
-    getSelection().setBaseAndExtent(node, 0, node, 9);
-  });
-  await page.waitForFunction(() => getSelection()?.toString() === 'Selection');
+  // The tap's own handling can still move the caret on a slow runner and
+  // undo the range, so set it again until it holds.
+  for (let i = 0; ; i++) {
+    await leaf.evaluate((element) => {
+      element.closest('[contenteditable]')?.focus();
+      const node = element.firstChild;
+      getSelection().setBaseAndExtent(node, 0, node, 9);
+    });
+    const held = await page
+      .waitForFunction(() => getSelection()?.toString() === 'Selection', null, {
+        timeout: 3000,
+      })
+      .then(() => true)
+      .catch(() => false);
+    if (held) break;
+    if (i >= 5) throw new Error('the word selection never held');
+  }
   await page.getByRole('toolbar', { name: '文字格式' }).waitFor();
 }
 try {
