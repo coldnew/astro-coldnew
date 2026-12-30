@@ -288,6 +288,7 @@ import {
 } from './slash-complete';
 import { useSlashGhostPlace } from './slash-ghost';
 import { handleSlashMenuKey } from './slash-menu-keys';
+import { deleteSlashQuery } from './slash-query';
 import type { SourceEditorHandle } from './source-editor';
 import { HttpError, sourceReadFailure } from './source-read-failure';
 import { retainSyncHistory } from './sync-editor-history';
@@ -3482,21 +3483,7 @@ export function CmsApp() {
       if (item.id === 'PageTags' || item.id === 'InlineAi') {
         const blockId = slashBlockRef.current;
         const slate = blockId ? editor.blockEditorsMap[blockId] : undefined;
-        if (slate) {
-          const text = SlateNode.string(slate);
-          const slash = text.lastIndexOf('/');
-          if (slash >= 0) {
-            const end = SlateEditor.end(slate, []);
-            const start = SlateEditor.before(slate, end, {
-              distance: text.length - slash,
-              unit: 'offset',
-            });
-            if (start)
-              SlateTransforms.delete(slate, {
-                at: { anchor: start, focus: end },
-              });
-          }
-        }
+        if (slate) deleteSlashQuery(slate);
         closeYooptaSlash();
         if (item.id === 'InlineAi') {
           requestAnimationFrame(() =>
@@ -3548,17 +3535,7 @@ export function CmsApp() {
         const slate = block ? editor.blockEditorsMap[block.id] : undefined;
         const text = slate ? SlateNode.string(slate) : '';
         const slash = text.lastIndexOf('/');
-        if (slate && slash >= 0) {
-          const end = SlateEditor.end(slate, []);
-          const start = SlateEditor.before(slate, end, {
-            distance: text.length - slash,
-            unit: 'offset',
-          });
-          if (start)
-            SlateTransforms.delete(slate, {
-              at: { anchor: start, focus: end },
-            });
-        }
+        if (slate) deleteSlashQuery(slate);
         const empty = !text.slice(0, Math.max(slash, 0)).trim();
         closeYooptaSlash();
         imageInsertAtRef.current = block
@@ -3595,17 +3572,7 @@ export function CmsApp() {
                   },
                 });
         editor.batchOperations(() => {
-          if (slate && slash >= 0) {
-            const end = SlateEditor.end(slate, []);
-            const start = SlateEditor.before(slate, end, {
-              distance: text.length - slash,
-              unit: 'offset',
-            });
-            if (start)
-              SlateTransforms.delete(slate, {
-                at: { anchor: start, focus: end },
-              });
-          }
+          if (slate) deleteSlashQuery(slate);
           if (block && empty)
             editor.toggleBlock(targetType, {
               at: block.meta.order,
@@ -3651,17 +3618,7 @@ export function CmsApp() {
           // Text before the command stays: drop only "/query" and add the
           // new block after this one.
           editor.batchOperations(() => {
-            if (slash >= 0) {
-              const end = SlateEditor.end(slate, []);
-              const start = SlateEditor.before(slate, end, {
-                distance: text.length - slash,
-                unit: 'offset',
-              });
-              if (start)
-                SlateTransforms.delete(slate, {
-                  at: { anchor: start, focus: end },
-                });
-            }
+            deleteSlashQuery(slate);
             editor.insertBlock(block.type, {
               at: target.meta.order + 1,
               focus: true,
