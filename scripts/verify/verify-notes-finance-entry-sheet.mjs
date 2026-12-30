@@ -347,19 +347,13 @@ try {
   await sheet.getByRole('button', { name: '解析' }).tap();
   // Handed over: the sheet can close; the server reads it meanwhile and
   // 總覽 shows 待確認 once it is done.
+  // A fast model can finish first: its cards then replace the message.
   await sheet
     .getByRole('status')
     .filter({ hasText: '已交給 AI' })
-    .waitFor()
-    .catch(async (error) => {
-      // Flaky on CI only: keep what the sheet said instead.
-      await mkdir('agent-screenshots', { recursive: true });
-      await page.screenshot({
-        path: 'agent-screenshots/finance-entry-sheet-failure.png',
-      });
-      console.error('sheet text:', await sheet.innerText().catch(() => ''));
-      throw error;
-    });
+    .or(sheet.getByRole('list', { name: '待確認的交易' }))
+    .first()
+    .waitFor();
   await page.keyboard.press('Escape');
   await sheet.waitFor({ state: 'hidden' });
   const queue = page.getByRole('region', { name: '整理佇列' });
