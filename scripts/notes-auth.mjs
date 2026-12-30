@@ -325,7 +325,13 @@ export function createNotesAuth(file) {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
       });
-      res.end(LOGIN_PAGE);
+      // Named after the app it returns to (/login?next=/diary shows 日記).
+      const next = url.searchParams.get('next') ?? '';
+      res.end(
+        next.startsWith('/') && !next.startsWith('//')
+          ? appPageHtml(LOGIN_PAGE, new URL(next, 'http://localhost'))
+          : LOGIN_PAGE
+      );
       return false;
     }
     if (isPublicPwaAsset(req.method ?? '', url.pathname)) return true;

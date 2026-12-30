@@ -348,3 +348,14 @@ test('each app page names its own home-screen manifest and icon', async () => {
     'href="/app-apple-touch-icon.png"'
   );
 });
+
+test('the login page takes the name and logo of the app it opens', async () => {
+  const { appPageHtml } = await import('./asset-routes.mjs');
+  const login =
+    '<title>筆記工作區</title><img src="/apple-touch-icon.png" alt=""><h1>筆記</h1>';
+  const diary = appPageHtml(login, new URL('http://x/diary'));
+  expect(diary).toContain('<h1>日記</h1>');
+  expect(diary).toContain('<img src="/diary-apple-touch-icon.png"');
+  expect(appPageHtml(login, new URL('http://x/app'))).toContain('<h1>App</h1>');
+  expect(appPageHtml(login, new URL('http://x/notes'))).toBe(login);
+});
