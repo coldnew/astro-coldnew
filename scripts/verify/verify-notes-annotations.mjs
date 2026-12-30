@@ -98,24 +98,20 @@ try {
     await locator.scrollIntoViewIfNeeded();
     const box = await locator.boundingBox();
     assert(box);
-    await page.mouse.move(box.x + 1, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2, {
-      steps: 8,
-    });
-    await page.mouse.up();
-    // Linux Chromium can end this drag with nothing selected: select the
-    // same text with the keyboard instead.
+    // Click and Shift+Arrow, not a mouse drag: on Linux Chromium a drag can
+    // become a text drag-and-drop that copies a character into the note.
     const text = await locator.textContent();
-    if (await page.evaluate(() => window.getSelection().isCollapsed)) {
+    const selected = () =>
+      page.evaluate(() => window.getSelection().toString());
+    for (let attempt = 0; attempt < 5; attempt++) {
       await page.mouse.click(box.x + 1, box.y + box.height / 2);
+      await delay(150);
       for (let i = 0; i < text.length + 5; i++) {
-        const length = await page.evaluate(
-          () => window.getSelection().toString().length
-        );
-        if (length >= text.length) break;
+        if ((await selected()).length >= text.length) break;
         await page.keyboard.press('Shift+ArrowRight');
       }
+      await delay(300);
+      if ((await selected()) === text) break;
     }
   };
   await selectLeaf(leaf);
