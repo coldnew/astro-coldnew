@@ -69,7 +69,8 @@ rtk proxy node scripts/verify/verify-all.mjs --jobs 4 --keep-going
 - `--list` 只印出選到的步驟，不執行任何東西。
 - `--jobs <n>` 同時跑 n 支檢查（build 仍先單獨跑完）。n > 1 時只印出失敗步驟的輸出（最後 200 行），通過的步驟只列在摘要。各檢查使用自己的暫存工作區與 port，可以並行；本機 Firefox 無法啟動時加 `TEST_BROWSER=chromium`。
 - 清單中以 `alone(...)` 標記的步驟（`serial: true`）在平行的部分結束後才逐一單獨執行；用於在負載下會逾時的檢查（目前是 source、workspace-paths）。
-- `--keep-going` 失敗後仍跑完其餘檢查並列出全部失敗；build 失敗時一律停止。在 GitHub Actions 中，失敗會輸出 `::error` annotation（CI 以 `--keep-going` 一次一步執行）。
+- `--keep-going` 失敗後仍跑完其餘檢查並列出全部失敗；build 失敗時一律停止。在 GitHub Actions 中，失敗會輸出 `::error` annotation（CI 以 `--keep-going --retries 1` 一次一步執行）。
+- `--retries <n>` 失敗的檢查最多再跑 n 次；重跑通過算通過，摘要標為 `FLKY`，在 GitHub Actions 中輸出 `::warning` annotation。build 步驟不重跑。CI 的 runner 比本機慢，偶發的時序失敗每次落在不同檢查，用這個區分偶發與穩定失敗；連重跑都失敗才是要修的。
 - `--group <name>` 與 `--only <text>` 都可重複；同一選項的多個值是「任一符合」，兩個選項同時出現則須都符合。`--only` 比對整行指令，所以 `firefox` 可選出所有 Firefox 步驟。
 - 目前的 group：build、writing、media、publication、ai、finance、storage、navigation、git、appearance、workflow、database、mobile。打錯 group 或篩不到任何步驟時以狀態 2 結束，不會靜默跑空清單。
 - 篩選時仍會先跑標為 `prerequisite` 的 `npm run notes:build`，因為瀏覽器驗收讀的是 `dist-notes`；確定產物是新的才加 `--skip-build`。

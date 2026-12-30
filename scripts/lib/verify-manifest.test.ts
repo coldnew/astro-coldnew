@@ -107,6 +107,7 @@ describe('parseArgs', () => {
       skipBuild: false,
       keepGoing: false,
       jobs: 1,
+      retries: 0,
       help: false,
     });
   });
@@ -197,6 +198,30 @@ describe('runSteps', () => {
       { command: 'node', args: ['scripts/a.mjs'], env: { B: 'firefox' } },
       { command: 'node', args: ['scripts/c.mjs'], env: {} },
     ]);
+  });
+
+  it('reruns a failed check and flags a pass on retry as flaky', async () => {
+    const fake = recorder([0, 1, 0, 2, 2, 0]);
+    const { results, exitCode } = await runSteps(fixture, {
+      ...fake,
+      keepGoing: true,
+      retries: 1,
+    });
+    expect(results.map((result) => [result.ok, result.flaky])).toEqual([
+      [true, false],
+      [true, true],
+      [false, false],
+      [true, false],
+    ]);
+    expect(exitCode).toBe(2);
+    expect(fake.calls).toHaveLength(6);
+  });
+
+  it('never retries a failed build step', async () => {
+    const fake = recorder([1]);
+    const { exitCode } = await runSteps(fixture, { ...fake, retries: 2 });
+    expect(exitCode).toBe(1);
+    expect(fake.calls).toHaveLength(1);
   });
 
   it('stops at the first failure and reports its exit code', async () => {

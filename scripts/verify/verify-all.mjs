@@ -28,6 +28,8 @@ export const usage = `Usage: node scripts/verify/verify-all.mjs [options]
   --jobs <n>       run up to n checks at once (default 1); output is shown
                    only for failed checks when n > 1
   --keep-going     run every check even after a failure
+  --retries <n>    run a failed check up to n more times; a pass on a rerun
+                   counts, and is flagged as flaky (default 0)
   --skip-build     leave out prerequisite build steps when filtering
   --list           print the selected steps without running them
   --help           show this message`;
@@ -41,6 +43,7 @@ export function parseArgs(argv) {
     skipBuild: false,
     keepGoing: false,
     jobs: 1,
+    retries: 0,
     help: false,
   };
   const valued = { '--group': options.groups, '--only': options.only };
@@ -51,6 +54,11 @@ export function parseArgs(argv) {
       if (!/^[1-9]\d*$/.test(value ?? ''))
         throw new Error('--jobs needs a positive whole number.');
       options.jobs = Number(value);
+    } else if (flag === '--retries') {
+      const value = inline ?? argv[++index];
+      if (!/^\d+$/.test(value ?? ''))
+        throw new Error('--retries needs a whole number.');
+      options.retries = Number(value);
     } else if (flag in valued) {
       const value = inline ?? argv[++index];
       if (!value || value.startsWith('--'))
@@ -135,7 +143,7 @@ export function formatDuration(milliseconds) {
 export function formatSummary(results, total) {
   const lines = results.map(
     (result) =>
-      `${result.ok ? 'PASS' : 'FAIL'}  ${formatDuration(result.durationMs).padStart(7)}  ${stepLabel(result.step)}`
+      `${result.ok ? (result.flaky ? 'FLKY' : 'PASS') : 'FAIL'}  ${formatDuration(result.durationMs).padStart(7)}  ${stepLabel(result.step)}`
   );
   const failed = results.filter((result) => !result.ok);
   const skipped = total - results.length;
@@ -158,7 +166,14 @@ export function formatSummary(results, total) {
  */
 export async function runSteps(
   steps,
-  { run, log = () => {}, now = Date.now, jobs = 1, keepGoing = false }
+  {
+    run,
+    log = () => {},
+    now = Date.now,
+    jobs = 1,
+    keepGoing = false,
+    retries = 0,
+  }
 ) {
   const done = new Map();
   let stop = false;
@@ -167,11 +182,32 @@ export async function runSteps(
     const index = steps.indexOf(step);
     log(`\n[${index + 1}/${steps.length}] ${stepLabel(step)}`);
     const started = now();
-    const outcome = await run(command, args, env);
-    const { code, output = '' } =
-      typeof outcome === 'number' ? { code: outcome } : outcome;
-    const result = { step, ok: code === 0, code, durationMs: now() - started };
+    let attempt = 0;
+    let code;
+    let output;
+    for (;;) {
+      const outcome = await run(command, args, env);
+      ({ code, output = '' } =
+        typeof outcome === 'number' ? { code: outcome } : outcome);
+      // Build steps are not retried: a broken build is never flaky.
+      if (code === 0 || step.prerequisite || attempt >= retries) break;
+      attempt += 1;
+      log(
+        `\n--- ${stepLabel(step)} failed (exit ${code}); retry ${attempt}:\n${failureTail(output, 40)}`
+      );
+    }
+    const result = {
+      step,
+      ok: code === 0,
+      code,
+      durationMs: now() - started,
+      flaky: code === 0 && attempt > 0,
+    };
     done.set(step, result);
+    if (result.flaky && process.env.GITHUB_ACTIONS === 'true')
+      log(
+        `::warning title=${escapeProperty(`flaky: ${stepLabel(step)}`)}::${escapeAnnotation(`passed on retry ${attempt}`)}`
+      );
     if (!result.ok) {
       if (output)
         log(`\n--- ${stepLabel(step)} failed:\n${failureTail(output, 200)}`);
@@ -273,6 +309,7 @@ export async function main(argv, dependencies = {}) {
     now,
     jobs: options.jobs,
     keepGoing: options.keepGoing,
+    retries: options.retries,
   });
   log(`\n${formatSummary(results, selected.length)}`);
   return exitCode;
