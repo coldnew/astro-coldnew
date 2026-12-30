@@ -99,7 +99,7 @@ export function notesPwaPlugin() {
       this.emitFile({
         type: 'asset',
         fileName: 'notes-sw.js',
-        source: `self.NOTES_SHELL = ${JSON.stringify(manifest)};\n${worker}`,
+        source: worker,
       });
       this.emitFile({
         type: 'asset',
