@@ -5,6 +5,7 @@ import {
   EMPTY_FORM,
   type FormState,
   getFormState,
+  newPageForm,
 } from './frontmatter-form';
 
 const BASE: FormState = {
@@ -420,5 +421,45 @@ describe('draftSignature', () => {
     expect(draftSignature('', { a: 1, b: 2 })).not.toBe(
       draftSignature('', { b: 2, a: 1 })
     );
+  });
+});
+
+describe('newPageForm', () => {
+  const base = {
+    workspaceId: 'w',
+    layout: {},
+    touch: false,
+    directories: false,
+    id: 'x1',
+  };
+  it('starts untitled with the layout defaults; empty on touch screens', () => {
+    const form = newPageForm({
+      ...base,
+      layout: { fullWidth: true, font: 'serif' },
+    });
+    expect(form).toMatchObject({
+      title: '未命名筆記',
+      slug: 'note-x1',
+      fullWidth: true,
+      font: 'serif',
+      parentId: '',
+    });
+    expect(newPageForm({ ...base, touch: true }).title).toBe('');
+  });
+  it('a diary day is titled, dated and named after its date', () => {
+    const form = newPageForm({
+      ...base,
+      daily: '2026-12-30',
+      directories: true,
+      parentId: 'p',
+      touch: true,
+    });
+    expect(form).toMatchObject({
+      title: '2026-12-30',
+      daily: '2026-12-30',
+      date: '2026-12-30',
+      slug: '2026-12-30',
+      parentId: 'p',
+    });
   });
 });

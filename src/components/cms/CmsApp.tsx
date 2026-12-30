@@ -149,6 +149,7 @@ import {
   EMPTY_FORM,
   type FormState,
   getFormState,
+  newPageForm,
   type PostDetail,
 } from './frontmatter-form';
 import { GitPanel } from './GitPanel';
@@ -2773,27 +2774,19 @@ export function CmsApp() {
     sessionStorage.removeItem('cms-recovery');
     setError('');
     setConflict(false);
-    const title = '未命名筆記';
     const targetWorkspace = under?.workspaceId ?? workspaceId;
-    const layout = effectivePageDefaults(
-      preferences,
-      workspaces.find((item) => item.id === targetWorkspace)
-    );
-    const nextForm = {
-      ...EMPTY_FORM,
-      ...(layout.fullWidth ? { fullWidth: true } : {}),
-      ...(layout.smallText ? { smallText: true } : {}),
-      ...(layout.font ? { font: layout.font } : {}),
+    const nextForm = newPageForm({
       workspaceId: targetWorkspace,
-      parentId: under?.parentId ?? '',
-      ...(day ? { daily: day.daily, date: day.daily } : {}),
-      // On touch screens iOS won't open the keyboard from code, and a first tap
-      // on selected text shows Cut/Copy; an empty title (with the 未命名筆記
-      // placeholder) lets that first tap start typing.
-      title:
-        day?.daily ?? (matchMedia('(pointer: coarse)').matches ? '' : title),
-      slug: workspaceDirectories ? (day?.daily ?? title) : `note-${uniqueId()}`,
-    };
+      parentId: under?.parentId,
+      daily: day?.daily,
+      layout: effectivePageDefaults(
+        preferences,
+        workspaces.find((item) => item.id === targetWorkspace)
+      ),
+      touch: matchMedia('(pointer: coarse)').matches,
+      directories: workspaceDirectories,
+      id: uniqueId(),
+    });
     setSelectedPath('');
     setForm(nextForm);
     visualInvalid.current = false;

@@ -161,3 +161,35 @@ export function buildFrontmatter(form: FormState) {
 
 export const draftSignature = (markdown: string, form: unknown) =>
   `${markdown}\u0000${JSON.stringify(form)}`;
+
+/**
+ * The form of a page created now: the workspace's layout defaults, under a
+ * parent, or a diary day. On touch screens the title starts empty: iOS won't
+ * open the keyboard from code, and a first tap on selected text shows
+ * Cut/Copy, while an empty title (with its 未命名筆記 placeholder) lets that
+ * first tap start typing.
+ */
+export function newPageForm(options: {
+  workspaceId: string;
+  parentId?: string;
+  daily?: string;
+  layout: Partial<Pick<FormState, 'fullWidth' | 'smallText' | 'font'>>;
+  touch: boolean;
+  /** Workspaces stored as folders name files after the title. */
+  directories: boolean;
+  id: string;
+}): FormState {
+  const { layout, daily } = options;
+  const title = '未命名筆記';
+  return {
+    ...EMPTY_FORM,
+    ...(layout.fullWidth ? { fullWidth: true } : {}),
+    ...(layout.smallText ? { smallText: true } : {}),
+    ...(layout.font ? { font: layout.font } : {}),
+    workspaceId: options.workspaceId,
+    parentId: options.parentId ?? '',
+    ...(daily ? { daily, date: daily } : {}),
+    title: daily ?? (options.touch ? '' : title),
+    slug: options.directories ? (daily ?? title) : `note-${options.id}`,
+  };
+}
