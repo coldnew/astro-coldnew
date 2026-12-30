@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { chromium, devices, firefox, webkit } from 'playwright';
 import { createNotesHarness, until, waitSaved } from '../lib/notes-harness.mjs';
+import { appErrors } from '../lib/page-errors.mjs';
 
 const draftRecords = (page) =>
   page.evaluate(
@@ -85,7 +86,8 @@ try {
     page.setDefaultTimeout(30000);
     page.on('dialog', (dialog) => void dialog.accept());
     const errors = [];
-    page.on('pageerror', (error) => errors.push(error.message));
+    // A reload can cut off a code chunk's download; that is not an app error.
+    page.on('pageerror', appErrors(errors, proxy.origin));
     const source = (
       await fixture.api('page', {
         frontmatter: {
