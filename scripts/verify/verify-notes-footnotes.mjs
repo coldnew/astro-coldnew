@@ -87,6 +87,12 @@ try {
         .locator('.cms-slash-menu')
         .filter({ hasText: '在游標處加入註腳' })
         .waitFor();
+      // On a slow runner the list can still be filtering: Enter picks the
+      // highlighted item, so wait until that is the footnote.
+      await page
+        .locator('.cms-slash-menu .selected')
+        .filter({ hasText: '在游標處加入註腳' })
+        .waitFor();
       await page.keyboard.press('Enter');
       await page.waitForFunction(() =>
         document.activeElement

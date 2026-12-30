@@ -115,7 +115,7 @@ try {
       viewport: { width: 1280, height: 900 },
     });
     const page = await sharedContext.newPage();
-    page.setDefaultTimeout(10000);
+    if (!process.env.CI) page.setDefaultTimeout(10000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('dialog', (dialog) => void dialog.accept());
