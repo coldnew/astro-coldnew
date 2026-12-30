@@ -28,6 +28,7 @@ import { financeRequest, message, useFinance } from './finance/use-finance';
 import { type FinanceTab, FINANCE_TAB_LABELS as TABS } from './finance-tabs';
 import { LargeTitle } from './LargeTitle';
 import { LINKED_QUERY } from './notes-history';
+import { haptic } from './offline-photos';
 
 /** Workspaces whose tabs were already prefetched this session. */
 const prefetched = new Set<string>();
@@ -191,6 +192,7 @@ export function FinanceApp({
     return () => window.clearTimeout(timer);
   }, [status]);
   const saved = (text: string) => {
+    haptic('success');
     setStatus(text);
     reload();
   };

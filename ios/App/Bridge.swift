@@ -1,3 +1,4 @@
+import UIKit
 import WebKit
 
 /// Messages from the page: `await window.webkit.messageHandlers.native.postMessage({ type })`.
@@ -51,6 +52,17 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     case "billReminders":
       guard let items = body["items"] as? [[String: Any]] else { return replyHandler(nil, "no items") }
       Task { @MainActor in replyHandler(await Reminders.replace(items), nil) }
+    case "haptic":
+      Task { @MainActor in
+        switch body["kind"] as? String {
+        case "success": UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case "warning": UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        case "error": UINotificationFeedbackGenerator().notificationOccurred(.error)
+        case "light": UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        default: UISelectionFeedbackGenerator().selectionChanged()
+        }
+        replyHandler(true, nil)
+      }
     case "forgetKey":
       AppKey.forget()
       replyHandler(true, nil)

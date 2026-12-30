@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { FinanceTab } from './FinanceApp';
 import '../../styles/cms-ios.css';
+import { haptic } from './offline-photos';
 
 type Props = {
   sidebarOpen: boolean;
@@ -40,7 +41,11 @@ export function MobileTabBar({
   disabled,
 }: Props) {
   return (
-    <nav className="cms-tabbar" aria-label="快速操作">
+    <nav
+      className="cms-tabbar"
+      aria-label="快速操作"
+      onClickCapture={() => haptic()}
+    >
       <button
         type="button"
         aria-pressed={!sidebarOpen && active === 'home'}
@@ -117,7 +122,11 @@ export function FinanceTabBar({
     </button>
   );
   return (
-    <nav className="cms-tabbar fin-tabbar" aria-label="帳本">
+    <nav
+      className="cms-tabbar fin-tabbar"
+      aria-label="帳本"
+      onClickCapture={() => haptic()}
+    >
       {item('overview', '總覽', LayoutDashboard)}
       {item('transactions', '交易', List)}
       <button type="button" className="cms-tabbar-add" onClick={onAdd}>

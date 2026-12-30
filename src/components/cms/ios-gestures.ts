@@ -5,6 +5,8 @@
  * Returns a cleanup function.
  */
 
+import { nativeApp } from './offline-photos';
+
 /** Bottom sheets on a phone (see cms-ios.css). */
 const SHEETS = [
   '.cms-page-settings:popover-open',
@@ -82,7 +84,9 @@ function closeSheet(sheet: HTMLElement) {
 export function installIosGestures() {
   if (!matchMedia('(pointer: coarse) and (max-width: 640px)').matches)
     return () => {};
+  // The iPhone app (ios/) has no browser back swipe either.
   const standalone =
+    Boolean(nativeApp()) ||
     matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true;
   let start:

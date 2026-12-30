@@ -20,6 +20,9 @@ struct WebShell: UIViewRepresentable {
     // The page lays itself out around the notch and home bar, as the PWA does.
     view.scrollView.contentInsetAdjustmentBehavior = .never
     view.isInspectable = true
+    // A long-pressed link shows no Safari preview. The edge swipe back is the
+    // page's own (ios-gestures.ts), which opens the pages list like Notes.
+    view.allowsLinkPreview = false
     shell.webView = view
     view.load(URLRequest(url: shell.startURL))
     return view

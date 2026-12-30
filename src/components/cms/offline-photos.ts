@@ -167,6 +167,14 @@ export const nativeApp = () =>
   (globalThis as { webkit?: { messageHandlers?: { native?: NativeApp } } })
     .webkit?.messageHandlers?.native;
 
+/** A tap of the iPhone's haptic engine in the app; nothing in a browser. */
+export const haptic = (
+  kind: 'selection' | 'light' | 'success' | 'warning' | 'error' = 'selection'
+) =>
+  void nativeApp()
+    ?.postMessage({ type: 'haptic', kind })
+    .catch(() => {});
+
 const base64 = (bytes: ArrayBuffer) => {
   const view = new Uint8Array(bytes);
   let text = '';

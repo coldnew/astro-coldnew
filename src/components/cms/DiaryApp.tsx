@@ -30,6 +30,7 @@ import {
 import { noteImageUrl } from './page-context';
 import { fetchJson } from './request-utils';
 import '../../styles/diary.css';
+import { haptic } from './offline-photos';
 
 /** One year's entry for a date, as `/api/workspace/daily/same-day` lists it. */
 export type DiaryEntry = {
@@ -1796,7 +1797,11 @@ export function DiaryTabBar({
   tab: DiaryTab;
 }) {
   return (
-    <nav className="cms-tabbar" aria-label="日記">
+    <nav
+      className="cms-tabbar"
+      aria-label="日記"
+      onClickCapture={() => haptic()}
+    >
       <button type="button" aria-pressed={tab === 'home'} onClick={onHome}>
         <BookOpen size={22} aria-hidden="true" />
         <span>記錄</span>
