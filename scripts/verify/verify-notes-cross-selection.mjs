@@ -284,11 +284,23 @@ try {
       ),
       `${name}: the selection still starts in the paragraph it left`
     );
-    await clickAt('Bravo', 0);
-    for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowLeft');
-    await page.waitForFunction(() =>
-      getSelection().toString().includes('here.')
-    );
+    // Firefox can drop the click into the previous cross-block selection:
+    // start over until the selection reaches the paragraph above.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await clickAt('Bravo', 0);
+      for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowLeft');
+      const reached = await page
+        .waitForFunction(
+          () => getSelection().toString().includes('here.'),
+          undefined,
+          { timeout: 5000 }
+        )
+        .then(
+          () => true,
+          () => false
+        );
+      if (reached) break;
+    }
     assert.equal(
       await trimmed(),
       'here.',
