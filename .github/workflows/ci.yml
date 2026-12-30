@@ -159,6 +159,17 @@ jobs:
           rtk proxy node scripts/verify/verify-notes-offline-editing.mjs
           rtk proxy node scripts/verify/verify-notes-offline-attachments.mjs
 
+      - name: Keep failure screenshots
+        # Checks save a screenshot of the page when they fail: the only view
+        # of a failure that does not reproduce locally.
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: browser-failures-${{ github.sha }}
+          path: agent-screenshots/
+          if-no-files-found: ignore
+          retention-days: 7
+
   release:
     if: startsWith(github.ref, 'refs/tags/') && github.event_name == 'push'
     needs: ci

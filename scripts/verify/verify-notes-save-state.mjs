@@ -9,6 +9,21 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 import { withoutServiceWorker } from '../lib/firefox-no-service-worker.mjs';
 
+// A tab re-checks a pending save on its own once it can, so it may save
+// before the 重試儲存 press lands; either way it must end up saved.
+async function retryOrAutoSave(tab) {
+  const saved = tab.locator('.cms-save-status[data-state="saved"]');
+  await Promise.race([
+    tab
+      .getByRole('alert', { name: '待確認儲存', exact: true })
+      .getByRole('button', { name: '重試儲存', exact: true })
+      .click()
+      .catch(() => {}),
+    saved.waitFor(),
+  ]);
+  await saved.waitFor();
+}
+
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-save-state-'))
 );
@@ -795,11 +810,7 @@ try {
         ),
       'new original-session draft'
     );
-    await adopter
-      .getByRole('alert', { name: '待確認儲存', exact: true })
-      .getByRole('button', { name: '重試儲存', exact: true })
-      .click();
-    await adopter.locator('.cms-save-status[data-state="saved"]').waitFor();
+    await retryOrAutoSave(adopter);
     assert(
       (await draftRecords()).some(
         (draft) =>
@@ -810,9 +821,7 @@ try {
     );
     await adopter.close();
     await page.unroute('**/api/workspace/{page,save}', rejectOrigin);
-    await failurePanel
-      .getByRole('button', { name: '重試儲存', exact: true })
-      .click();
+    await retryOrAutoSave(page);
     await until(
       read,
       (post) => post.markdown.includes('Original session wrote a newer'),
