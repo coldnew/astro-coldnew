@@ -299,6 +299,19 @@ try {
       assert(i < 80, `the picked tag is saved: ${text}`);
       await page.waitForTimeout(100);
     }
+    // A tab tapped while the day is still saving waits for the save instead
+    // of being dropped (a slow server, or a phone on a weak connection).
+    let releaseSave = () => {};
+    const held = new Promise((resolve) => {
+      releaseSave = resolve;
+    });
+    await page.route('**/api/workspace/save', async (route) => {
+      await held;
+      await route.continue();
+    });
+    const slowSave = page.waitForRequest('**/api/workspace/save');
+    await page.keyboard.type(' 好天氣', { delay: 40 });
+    await slowSave;
     await page.evaluate(() =>
       /** @type {HTMLElement | null} */ (document.activeElement)?.blur()
     );
@@ -306,6 +319,11 @@ try {
       .getByRole('navigation', { name: '日記' })
       .getByRole('button', { name: '日曆' })
       .click();
+    await page.waitForTimeout(500);
+    const saved = page.waitForResponse('**/api/workspace/save');
+    releaseSave();
+    await saved;
+    await page.unroute('**/api/workspace/save');
     // 年回顧: a summary card first, with no day to open.
     await page.getByRole('button', { name: `${year} 年回顧` }).click();
     const recap = page.getByRole('dialog', { name: `${year} 年回顧` });

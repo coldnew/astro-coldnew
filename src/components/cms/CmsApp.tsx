@@ -6234,8 +6234,7 @@ export function CmsApp() {
         setError(reason instanceof Error ? reason.message : String(reason));
       });
   };
-  const diaryNav = {
-    tab: (view === 'diary' && !selectedPath ? diaryPane : 'today') as DiaryTab,
+  const diaryActions = {
     onToday: () => {
       setDiaryPane('home');
       void openDaily();
@@ -6258,6 +6257,25 @@ export function CmsApp() {
       setDiaryPane('search');
       if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
     },
+  };
+  // The latest render's actions, so a tap that waited sees the saved page.
+  const diaryActionsRef = useRef(diaryActions);
+  diaryActionsRef.current = diaryActions;
+  // A tab tapped while the day is still saving waits for the save, instead
+  // of being dropped: leaving the page is refused while a save runs.
+  const whenIdle = (action: keyof typeof diaryActions, tries = 150) => {
+    if (!savingRef.current && !uploadingRef.current)
+      return diaryActionsRef.current[action]();
+    if (tries) setTimeout(() => whenIdle(action, tries - 1), 100);
+    else setStatus('儲存或上傳完成後再切換');
+  };
+  const diaryNav = {
+    tab: (view === 'diary' && !selectedPath ? diaryPane : 'today') as DiaryTab,
+    onToday: () => whenIdle('onToday'),
+    onHome: () => whenIdle('onHome'),
+    onCalendar: () => whenIdle('onCalendar'),
+    onAi: () => whenIdle('onAi'),
+    onSearch: () => whenIdle('onSearch'),
   };
   // ⋯ › 收藏: flips the favorite flag in the page frontmatter.
   const toggleFavorite = async () => {
