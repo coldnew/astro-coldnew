@@ -197,7 +197,26 @@ try {
       ['/notes', '/manifest.webmanifest'],
       ['/diary', '/diary.webmanifest'],
     ]) {
-      await page.goto(`${proxy.origin}${route}`);
+      // CI once timed out here in Firefox (/diary); list what was pending.
+      const pending = new Set();
+      const track = (request) => pending.add(request);
+      const settle = (request) => pending.delete(request);
+      page.on('request', track);
+      page.on('requestfinished', settle);
+      page.on('requestfailed', settle);
+      try {
+        await page.goto(`${proxy.origin}${route}`);
+      } catch (error) {
+        console.error(
+          `${route} still loading:`,
+          [...pending].map((request) => request.url())
+        );
+        throw error;
+      } finally {
+        page.off('request', track);
+        page.off('requestfinished', settle);
+        page.off('requestfailed', settle);
+      }
       assert.equal(
         await page.locator('link[rel="manifest"]').getAttribute('href'),
         manifest,
