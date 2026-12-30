@@ -12,3 +12,10 @@ export function deleteSlashQuery(slate: Editor) {
   });
   if (start) Transforms.delete(slate, { at: { anchor: start, focus: end } });
 }
+
+/** True when the block holds nothing but the typed "/query". */
+export function onlySlashQuery(slate: Editor | undefined) {
+  const text = slate ? Node.string(slate) : '';
+  const slash = text.lastIndexOf('/');
+  return !(slash >= 0 ? text.slice(0, slash) : text).trim();
+}

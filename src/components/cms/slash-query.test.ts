@@ -1,6 +1,6 @@
 import { createEditor, Node } from 'slate';
 import { describe, expect, it } from 'vitest';
-import { deleteSlashQuery } from './slash-query';
+import { deleteSlashQuery, onlySlashQuery } from './slash-query';
 
 const editorWith = (children: any[]) => {
   const slate = createEditor();
@@ -21,5 +21,17 @@ describe('deleteSlashQuery', () => {
     const slate = editorWith([{ text: 'plain' }]);
     deleteSlashQuery(slate);
     expect(Node.string(slate)).toBe('plain');
+  });
+});
+
+describe('onlySlashQuery', () => {
+  it('is true for a block holding only the command', () => {
+    expect(onlySlashQuery(editorWith([{ text: '  /ima' }]))).toBe(true);
+    expect(onlySlashQuery(editorWith([{ text: '' }]))).toBe(true);
+    expect(onlySlashQuery(undefined)).toBe(true);
+  });
+  it('is false when text comes before the command', () => {
+    expect(onlySlashQuery(editorWith([{ text: 'keep /ima' }]))).toBe(false);
+    expect(onlySlashQuery(editorWith([{ text: 'no slash' }]))).toBe(false);
   });
 });

@@ -295,7 +295,7 @@ import {
 } from './slash-complete';
 import { useSlashGhostPlace } from './slash-ghost';
 import { handleLinkMenuKey, handleSlashMenuKey } from './slash-menu-keys';
-import { deleteSlashQuery } from './slash-query';
+import { deleteSlashQuery, onlySlashQuery } from './slash-query';
 import type { SourceEditorHandle } from './source-editor';
 import { HttpError, sourceReadFailure } from './source-read-failure';
 import { retainSyncHistory } from './sync-editor-history';
@@ -3541,10 +3541,8 @@ export function CmsApp() {
           ? editor.getEditorValue()[slashBlockRef.current]
           : undefined;
         const slate = block ? editor.blockEditorsMap[block.id] : undefined;
-        const text = slate ? SlateNode.string(slate) : '';
-        const slash = text.lastIndexOf('/');
+        const empty = onlySlashQuery(slate);
         if (slate) deleteSlashQuery(slate);
-        const empty = !text.slice(0, Math.max(slash, 0)).trim();
         closeYooptaSlash();
         imageInsertAtRef.current = block
           ? block.meta.order + (empty ? 0 : 1)
@@ -3561,9 +3559,7 @@ export function CmsApp() {
           ? editor.getEditorValue()[slashBlockRef.current]
           : undefined;
         const slate = block ? editor.blockEditorsMap[block.id] : undefined;
-        const text = slate ? SlateNode.string(slate) : '';
-        const slash = text.lastIndexOf('/');
-        const empty = slash >= 0 ? !text.slice(0, slash).trim() : !text.trim();
+        const empty = onlySlashQuery(slate);
         const targetType = item.id;
         const content =
           item.id === 'Image'
@@ -3619,9 +3615,7 @@ export function CmsApp() {
           ? editor.getEditorValue()[slashBlockRef.current]
           : undefined;
         const slate = target ? editor.blockEditorsMap[target.id] : undefined;
-        const text = slate ? SlateNode.string(slate) : '';
-        const slash = text.lastIndexOf('/');
-        const empty = slash >= 0 ? !text.slice(0, slash).trim() : !text.trim();
+        const empty = onlySlashQuery(slate);
         if (target && slate && !empty) {
           // Text before the command stays: drop only "/query" and add the
           // new block after this one.
