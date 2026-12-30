@@ -85,6 +85,52 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     shell.problem = error.localizedDescription
   }
 
+  // alert / confirm / prompt as native alerts. Without these WebKit answers
+  // every confirm() with "cancel", so deletes and leaving a draft did nothing.
+  func webView(
+    _ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+    initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void
+  ) {
+    let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+    alert.addAction(UIAlertAction(title: "好", style: .default) { _ in completionHandler() })
+    present(alert, from: webView, otherwise: completionHandler)
+  }
+
+  func webView(
+    _ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+    initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void
+  ) {
+    let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+    alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in completionHandler(false) })
+    alert.addAction(UIAlertAction(title: "確定", style: .default) { _ in completionHandler(true) })
+    present(alert, from: webView) { completionHandler(false) }
+  }
+
+  func webView(
+    _ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String,
+    defaultText: String?, initiatedByFrame frame: WKFrameInfo,
+    completionHandler: @escaping (String?) -> Void
+  ) {
+    let alert = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
+    alert.addTextField { $0.text = defaultText }
+    alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in completionHandler(nil) })
+    alert.addAction(
+      UIAlertAction(title: "確定", style: .default) { _ in
+        completionHandler(alert.textFields?.first?.text ?? "")
+      })
+    present(alert, from: webView) { completionHandler(nil) }
+  }
+
+  /// Shows the alert over whatever is on screen; `otherwise` answers when nothing can host it.
+  private func present(
+    _ alert: UIAlertController, from view: UIView, otherwise: @escaping () -> Void
+  ) {
+    var top = view.window?.rootViewController
+    while let next = top?.presentedViewController { top = next }
+    guard let top else { return otherwise() }
+    top.present(alert, animated: true)
+  }
+
   // iOS ended the page's process (memory pressure): load it again.
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
     webView.reload()
