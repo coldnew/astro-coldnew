@@ -481,7 +481,12 @@ try {
     assert.equal(await pageCount(), countBefore, 'the desk writes nothing');
     await desk.close();
     assert.deepEqual(errors, []);
-    await api('workspaces/settings', { id: ws, features: [] });
+    // The next browser starts from the same workspace: nothing pinned.
+    await api('workspaces/settings', {
+      id: ws,
+      features: [],
+      diaryHighlights: null,
+    });
     await browser.close();
     browser = undefined;
     console.log(
