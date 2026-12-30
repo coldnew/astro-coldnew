@@ -380,6 +380,7 @@ import {
   Text as SlateText,
   Transforms as SlateTransforms,
 } from 'slate';
+import { IS_FOCUSED } from 'slate-dom';
 import { ReactEditor } from 'slate-react';
 
 // Features opened on demand load after the editor shell.
@@ -3877,6 +3878,10 @@ export function CmsApp() {
     const last = Math.max(
       ...Object.values(editor.getEditorValue()).map((block) => block.meta.order)
     );
+    // Firefox can drop the paragraph's blur while Slate updates the caret;
+    // still "focused", the paragraph then pulls the caret back from the note.
+    // Clear only Slate's flag: a real blur could close the iPhone keyboard.
+    IS_FOCUSED.delete(slate);
     editor.insertBlock('KnowledgeFootnote', {
       at: last + 1,
       focus: true,

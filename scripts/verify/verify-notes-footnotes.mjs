@@ -94,11 +94,17 @@ try {
         .filter({ hasText: '在游標處加入註腳' })
         .waitFor();
       await page.keyboard.press('Enter');
-      await page.waitForFunction(() =>
-        document.activeElement
-          ?.closest?.('[data-yoopta-block-id]')
-          ?.querySelector('.note-footnote')
-      );
+      // Firefox can hand focus back to the paragraph a frame after it moved
+      // to the note: wait until the caret is in the note and stays there.
+      const inNote = () =>
+        page.waitForFunction(() => {
+          const node = getSelection()?.anchorNode;
+          const element = node?.nodeType === 1 ? node : node?.parentElement;
+          return element?.closest('.note-footnote-text');
+        });
+      await inNote();
+      await delay(300);
+      await inNote();
       await page.keyboard.type(text, { delay: 20 });
     };
 
@@ -113,7 +119,10 @@ try {
     );
     await caretAtEnd('第二個主張。');
     await footnote('Second **bold** source');
-    const both = await until((md) => md.includes('[^2]: '), 'second footnote');
+    const both = await until(
+      (md) => md.includes('[^2]: Second'),
+      'second footnote'
+    );
     assert.match(
       both,
       /^這裡有主張。\[\^1\]\n\n第二個主張。\[\^2\]\n\n\[\^1\]: First source\n\n\[\^2\]: Second/
