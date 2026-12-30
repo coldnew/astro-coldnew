@@ -39,7 +39,8 @@ test('GFM tables render as editable Yoopta tables and save cell edits', () => {
   expect(saveMdx(value, session)).toBe(source);
   table.children[3].children[0].children[0].text = 'ns::os::CreateThread';
   const saved = saveMdx(value, session);
-  expect(saved).toMatch(/\| ns::os::CreateThread\s+\| 建立 Thread \|/);
+  // Only the edited row changes; the others keep their bytes.
+  expect(saved).toBe(source.replace('CreateTHread', 'CreateThread'));
   expect(Object.values(loadMdx(saved).value)[0].type).toBe('Table');
 });
 

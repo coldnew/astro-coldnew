@@ -93,26 +93,11 @@ try {
     for (let i = 0; i < 2; i++) await page.keyboard.press('Backspace');
     await page.keyboard.type('寫入', { delay: 40 });
     const saved = await until((md) => md.includes('寫入'));
-    // Only that cell's text changed; alignment and formatting stayed.
-    const cells = (md) =>
-      md
-        .split('\n')
-        .filter((line) => line.startsWith('|'))
-        .map((line) =>
-          line
-            .slice(1, -1)
-            .split('|')
-            // The separator keeps its alignment; dash counts are padding.
-            .map((part) => part.trim().replace(/-+/, '-'))
-        );
-    assert.deepEqual(cells(saved), [
-      ['函式', '用途'],
-      [':-', '-:'],
-      ['**open**', '打開檔案'],
-      ['`read`', '寫入'],
-    ]);
-    assert(saved.startsWith('Before the table.\n\n'), saved);
-    assert(saved.trimEnd().endsWith('After the table.'), saved);
+    // Only that cell changed: every other byte is as it was written.
+    assert.equal(
+      saved,
+      `Before the table.\n\n${table.replace('讀取', '寫入')}\nAfter the table.\n`
+    );
 
     // After a reload it is still a table with the edit.
     await open();

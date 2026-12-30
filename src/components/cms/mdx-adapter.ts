@@ -37,6 +37,7 @@ import {
 } from './image-model';
 import { LIST_TYPES, listNodes, projectList } from './list-adapter';
 import { readMailCard } from './mail-model';
+import { keepTableRows } from './table-source';
 import { readVideoEmbed, writeVideoEmbed } from './video-model';
 import { readXPostGrid } from './x-post-grid-model';
 import { readXPostCard } from './x-post-model';
@@ -1247,11 +1248,16 @@ export function saveMdx(
   }
   for (const unit of units) {
     const { block, original } = unit;
+    const printed = () => {
+      const raw = printBlock(block, fallback, session.format);
+      // An edited table keeps the lines of the rows that did not change.
+      return block.type === 'Table' && original
+        ? keepTableRows(original.raw, raw)
+        : raw;
+    };
     const raw =
       unit.raw ??
-      (original?.fingerprint === fingerprint(block)
-        ? original.raw
-        : printBlock(block, fallback, session.format));
+      (original?.fingerprint === fingerprint(block) ? original.raw : printed());
     let prefix = original?.prefix ?? (output ? '\n\n' : '');
     // A block moved to the top must not carry the separator of its old place.
     if (!output && original && original.order !== 0) prefix = '';
