@@ -9,6 +9,7 @@ import {
   slashAliases,
   slashCompletion,
   slashFeature,
+  slashLookalikeAt,
   slashOpensAfter,
 } from './slash-complete';
 
@@ -259,4 +260,11 @@ test('/ opens the menu at line start, after a space or Chinese, not inside words
     'é',
   ])
     expect(slashOpensAfter(before)).toBe(false);
+});
+
+test('takes a full-width slash or 、 where / would open the menu', () => {
+  for (const before of ['／', '、', '第一段 ／', '這裡、', 'hello 、'])
+    expect(slashLookalikeAt(before)).toBe(true);
+  for (const before of ['', '/', 'and／', 'a、', '這裡', '、 '])
+    expect(slashLookalikeAt(before)).toBe(false);
 });

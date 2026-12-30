@@ -224,6 +224,27 @@ try {
     await delay(500);
     assert.equal((await api('pages')).posts.length, before);
 
+    // A Chinese keyboard types the / key as 、 or ／, with no "/" keydown.
+    await caretAtEnd('Below divider');
+    await page.keyboard.press('Enter');
+    await delay(250);
+    await page.keyboard.insertText('、');
+    await page.locator('.cms-slash-menu').waitFor();
+    await page.keyboard.type('quote', { delay: 40 });
+    await page.locator('.cms-slash-menu').filter({ hasText: '引言' }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.cms-slash-menu').waitFor({ state: 'hidden' });
+    await until((md) => md.includes('/quote'));
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Backspace');
+    await page.keyboard.insertText('中文');
+    await page.keyboard.insertText('／');
+    await page.locator('.cms-slash-menu').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.cms-slash-menu').waitFor({ state: 'hidden' });
+    await until((md) => md.includes('中文/'));
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
+    await until((md) => !md.includes('中文'));
+
     // 184: toggles are <details> in MDX; folding never changes the file.
     await caretAtEnd('Below divider');
     await page.keyboard.press('Enter');

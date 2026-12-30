@@ -311,3 +311,13 @@ export function slashOpensAfter(before: string) {
     previous
   );
 }
+
+/**
+ * A Chinese keyboard types the "/" key as "／" (full-width) or "、". Either
+ * one just typed where "/" would open the menu stands in for it.
+ */
+export function slashLookalikeAt(before: string) {
+  const chars = [...before];
+  const last = chars.pop();
+  return (last === '／' || last === '、') && slashOpensAfter(chars.join(''));
+}

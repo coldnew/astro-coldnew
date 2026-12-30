@@ -291,6 +291,7 @@ import {
   slashAlias,
   slashCompletion,
   slashFeature,
+  slashLookalikeAt,
   slashOpensAfter,
 } from './slash-complete';
 import { useSlashGhostPlace } from './slash-ghost';
@@ -5369,6 +5370,51 @@ export function CmsApp() {
    * Read from the editor's model, which already has the new line right
    * after Enter; the page's own caret can lag a frame behind.
    */
+  /**
+   * Opens the menu from typed text, for keyboards whose "/" never arrives
+   * as a "/" keydown: Chinese ones type "／" or "、" (turned into "/" here)
+   * or insert "/" through the input method.
+   */
+  const openSlashFromInput = (target: HTMLElement) => {
+    if (yooptaSlash.open) return;
+    const id = target.closest<HTMLElement>('[data-yoopta-block-id]')?.dataset
+      .yooptaBlockId;
+    const slate = id ? editor.blockEditorsMap[id] : undefined;
+    if (!slate?.selection || !SlateRange.isCollapsed(slate.selection)) return;
+    const before = SlateEditor.string(slate, {
+      anchor: SlateEditor.start(slate, []),
+      focus: slate.selection.anchor,
+    });
+    if (slashLookalikeAt(before)) {
+      SlateTransforms.delete(slate, { unit: 'character', reverse: true });
+      SlateTransforms.insertText(slate, '/');
+    } else if (!(before.endsWith('/') && slashOpensAfter(before.slice(0, -1))))
+      return;
+    openYooptaSlash(target);
+  };
+  const openSlashFromInputRef = useRef(openSlashFromInput);
+  openSlashFromInputRef.current = openSlashFromInput;
+  useEffect(() => {
+    const onBeforeInput = (event: InputEvent) => {
+      if (
+        event.inputType !== 'insertText' ||
+        !['/', '／', '、'].includes(event.data ?? '')
+      )
+        return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (
+        !target?.closest('.cms-editor .yoopta-slate') ||
+        target.closest('input,textarea,select,.cm-editor')
+      )
+        return;
+      // Slate inserts the text in this event; read it a frame later.
+      requestAnimationFrame(() => openSlashFromInputRef.current(target));
+    };
+    document.addEventListener('beforeinput', onBeforeInput, true);
+    return () =>
+      document.removeEventListener('beforeinput', onBeforeInput, true);
+  }, []);
+
   const textBeforeCaret = () => {
     const order = editor.path.current;
     const block =
@@ -8784,6 +8830,10 @@ export function CmsApp() {
                     if (held) pageLinkMenuRef.current = held;
                     syncPageLinkMenuRef.current(true);
                     const before = textBeforeCaret();
+                    if (slashLookalikeAt(before)) {
+                      openSlashFromInputRef.current(target);
+                      return;
+                    }
                     const slash = before.lastIndexOf('/');
                     if (slash >= 0 && slashOpensAfter(before.slice(0, slash)))
                       openYooptaSlash(
