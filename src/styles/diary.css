@@ -1086,6 +1086,8 @@ li[data-on] .diary-desk-date {
 }
 .diary-chat textarea {
   flex: 1;
+  /* Firefox keeps a textarea's 20-column width otherwise, pushing 送出 off a phone screen. */
+  min-width: 0;
   min-height: 2.25rem;
   padding: 0.45rem 0.85rem;
   border: 1px solid var(--cms-border);
