@@ -328,6 +328,7 @@ import { useContextAnnotations } from './use-context-annotations';
 import { useDraftRecovery } from './use-draft-recovery';
 import { useNetworkOnline } from './use-network-online';
 import { useNotePreferences } from './use-note-preferences';
+import { useFlushOnHide, useReconcileOnReturn } from './use-page-lifecycle';
 import { usePageTreeFilter, useSidebarDrawer } from './use-page-tree';
 import { lastOpenedId, useRecentPages } from './use-recent-pages';
 import { useSaveReconnect } from './use-save-reconnect';
@@ -2446,28 +2447,10 @@ export function CmsApp() {
       ),
     []
   );
-  useEffect(() => {
-    // A reconnect gets a fresh stream, not a replay of missed filesystem events.
-    const reconcile = () => {
-      const path = currentRef.current.selectedPath;
-      if (path) externalChangeRef.current([{ type: 'page', path }]);
-    };
-    const visible = () => {
-      if (document.visibilityState === 'visible') reconcile();
-    };
-    const unsubscribe = subscribeWorkspaceEvents('hello', reconcile);
-    document.addEventListener('visibilitychange', visible);
-    window.addEventListener('online', reconcile);
-    window.addEventListener('pageshow', reconcile);
-    window.addEventListener('focus', reconcile);
-    return () => {
-      unsubscribe();
-      document.removeEventListener('visibilitychange', visible);
-      window.removeEventListener('online', reconcile);
-      window.removeEventListener('pageshow', reconcile);
-      window.removeEventListener('focus', reconcile);
-    };
-  }, []);
+  useReconcileOnReturn(() => {
+    const path = currentRef.current.selectedPath;
+    if (path) externalChangeRef.current([{ type: 'page', path }]);
+  });
 
   const popRef = useRef<(event: PopStateEvent) => void>(() => {});
   popRef.current = (event) => {
@@ -2999,29 +2982,17 @@ export function CmsApp() {
     const timer = window.setTimeout(() => void writeDraftRef.current(), 250);
     return () => window.clearTimeout(timer);
   }, [dirty, markdown, form]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Refs from useDraftRecovery are stable; read at flush time.
-  useEffect(() => {
-    // Leaving or hiding the tab flushes the latest text immediately.
-    const flush = () => {
-      settleEditorInputRef.current();
-      const latest = latestMarkdownRef.current();
-      if (
-        dirtyRef.current ||
-        latest !== currentRef.current.markdown ||
-        mergeDraftRef.current !== undefined
-      )
-        void writeDraftRef.current(latest);
-    };
-    const hidden = () => {
-      if (document.visibilityState === 'hidden') flush();
-    };
-    window.addEventListener('pagehide', flush);
-    document.addEventListener('visibilitychange', hidden);
-    return () => {
-      window.removeEventListener('pagehide', flush);
-      document.removeEventListener('visibilitychange', hidden);
-    };
-  }, []);
+  // Leaving or hiding the tab flushes the latest text immediately.
+  useFlushOnHide(() => {
+    settleEditorInputRef.current();
+    const latest = latestMarkdownRef.current();
+    if (
+      dirtyRef.current ||
+      latest !== currentRef.current.markdown ||
+      mergeDraftRef.current !== undefined
+    )
+      void writeDraftRef.current(latest);
+  });
   const {
     offerDraft,
     mergeOfferedDraft,
