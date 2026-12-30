@@ -186,8 +186,7 @@ const PAGE_TITLES: Record<SettingsPage, string> = {
 
 /**
  * One settings window, grouped by where a setting applies: 個人 (shared
- * preferences), 工作區 (the current one), 伺服器 (this notes server) and
- * 此裝置.
+ * preferences), 工作區 (the current one) and 伺服器 (this notes server).
  */
 export function ServerSettings({
   onClose,

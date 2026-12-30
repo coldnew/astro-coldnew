@@ -75,7 +75,7 @@ try {
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('heading', { name: '偏好設定', level: 1 }).waitFor();
     const nav = dialog.getByRole('navigation', { name: '設定分類' });
-    for (const group of ['個人', `工作區：Prefs ${name}`, '伺服器', '此裝置'])
+    for (const group of ['個人', `工作區：Prefs ${name}`, '伺服器'])
       await nav.getByRole('group', { name: group }).waitFor();
     const saved = dialog.getByRole('status').filter({ hasText: '設定已儲存' });
     const save = async (action) => {

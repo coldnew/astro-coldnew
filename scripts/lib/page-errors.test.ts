@@ -14,7 +14,8 @@ describe('appErrors', () => {
     expect(
       collect(
         'Fetch API cannot load http://127.0.0.1:4000/api/x due to access control checks.',
-        'error loading dynamically imported module: http://127.0.0.1:4000/assets/A-1.js'
+        'error loading dynamically imported module: http://127.0.0.1:4000/assets/A-1.js',
+        'Failed to fetch dynamically imported module: http://127.0.0.1:4000/assets/B-2.js'
       )
     ).toEqual([]);
   });
