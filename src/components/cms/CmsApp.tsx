@@ -300,7 +300,7 @@ import { handleLinkMenuKey, handleSlashMenuKey } from './slash-menu-keys';
 import { deleteSlashQuery, onlySlashQuery } from './slash-query';
 import type { SourceEditorHandle } from './source-editor';
 import { HttpError, sourceReadFailure } from './source-read-failure';
-import { retainSyncHistory } from './sync-editor-history';
+import { dropHistoryTouching, retainSyncHistory } from './sync-editor-history';
 import { traceSync } from './sync-timing';
 import { TasksView } from './TasksView';
 import { useTrashConfirmation } from './TrashConfirmation';
@@ -1411,22 +1411,7 @@ export function CmsApp() {
           (blocks) => yooptaMarkdown.serialize(editor, blocks)
         );
         if (plan) {
-          const changed = new Set(plan.changed);
-          for (const name of ['undos', 'redos'] as const) {
-            const stack = editor.historyStack[name];
-            let start = stack.length;
-            while (
-              start > 0 &&
-              stack[start - 1].operations.every((op) =>
-                op.type === 'set_slate'
-                  ? !changed.has(op.blockId)
-                  : op.type === 'set_block_path' ||
-                    op.type === 'validate_block_paths'
-              )
-            )
-              start--;
-            editor.historyStack[name] = stack.slice(start);
-          }
+          dropHistoryTouching(editor, new Set(plan.changed));
           mdxSession.current = plan.session;
           editor.withoutSavingHistory(() => {
             if (plan.changed.length)

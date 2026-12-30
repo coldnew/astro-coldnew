@@ -70,3 +70,25 @@ export function retainSyncHistory(
     redos: keep(editor.historyStack.redos),
   };
 }
+
+/**
+ * Before blocks are replaced in place by a sync: keeps only the most recent
+ * undo and redo steps that touch none of the `changed` blocks (only
+ * ordering steps besides), so undo never edits text that was replaced.
+ */
+export function dropHistoryTouching(editor: YooEditor, changed: Set<string>) {
+  for (const name of ['undos', 'redos'] as const) {
+    const stack = editor.historyStack[name];
+    let start = stack.length;
+    while (
+      start > 0 &&
+      stack[start - 1].operations.every((op) =>
+        op.type === 'set_slate'
+          ? !changed.has(op.blockId)
+          : op.type === 'set_block_path' || op.type === 'validate_block_paths'
+      )
+    )
+      start--;
+    editor.historyStack[name] = stack.slice(start);
+  }
+}

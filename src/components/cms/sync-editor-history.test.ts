@@ -1,7 +1,7 @@
 import type { YooEditor } from '@yoopta/editor';
 import { expect, it } from 'vitest';
 import { loadMdx, saveMdx } from './mdx-adapter';
-import { retainSyncHistory } from './sync-editor-history';
+import { dropHistoryTouching, retainSyncHistory } from './sync-editor-history';
 
 it('keeps undo for untouched local text blocks, remaps ordering and preserves raw source', () => {
   const before = loadMdx('Local text.\n\nRemote text.\n');
@@ -51,4 +51,23 @@ it('does not retain undo on blocks changed remotely', () => {
   } as unknown as YooEditor;
   const next = loadMdx('Remote.\n');
   expect(retainSyncHistory(editor, next.value, next.session).undos).toEqual([]);
+});
+
+it('drops the undo steps from the first one that touches a replaced block', () => {
+  const step = (...operations: object[]) => ({
+    operations,
+    path: { current: 0, selected: null },
+  });
+  const old = step({ type: 'set_slate', blockId: 'a' });
+  const touch = step({ type: 'set_slate', blockId: 'b' });
+  const keep = step(
+    { type: 'set_slate', blockId: 'a' },
+    { type: 'set_block_path' }
+  );
+  const editor = {
+    historyStack: { undos: [old, touch, keep], redos: [touch] },
+  } as unknown as YooEditor;
+  dropHistoryTouching(editor, new Set(['b']));
+  expect(editor.historyStack.undos).toEqual([keep]);
+  expect(editor.historyStack.redos).toEqual([]);
 });
