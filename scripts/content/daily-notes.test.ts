@@ -139,6 +139,8 @@ test('日記 chat appends a timed message once, both of two at once, never a fut
         ? store.save(payload)
         : store.save({ ...payload, path: `page-${++count}.mdx` }),
   });
+  // A day created after it has passed gets the backfill warning.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 28, 12) });
   const today = '2026-12-28';
   const send = (time: string, text: string, urls: string[] = []) =>
     daily.append('personal', today, { time, text, urls, today });
