@@ -5,6 +5,7 @@ import {
   captureBlockRange,
   replaceSelectedText,
   selectedPostUrl,
+  sourceAroundSelection,
   splitSelectedParagraph,
 } from './ai-scope';
 
@@ -92,6 +93,27 @@ test('selected post conversion preserves rich fragments and rejects partial name
       postUrl: url,
     })
   ).toBeUndefined();
+  const toSource = (block: { value: unknown[] }) =>
+    (block.value[0] as any).children.map((leaf: any) => leaf.text).join('');
+  const target = {
+    kind: 'selection' as const,
+    blockId: 'target',
+    range,
+    text: '作者貼文',
+    body: '',
+    postUrl: url,
+  };
+  expect(sourceAroundSelection(editor, target, 'CARD', toSource)).toBe(
+    'Before \n\nCARD\n\n after.'
+  );
+  expect(
+    sourceAroundSelection(
+      editor,
+      { ...target, text: 'stale' },
+      'CARD',
+      toSource
+    )
+  ).toBe('CARD');
 });
 
 test('replacing a whole marked leaf preserves marks between unmarked neighbours', () => {

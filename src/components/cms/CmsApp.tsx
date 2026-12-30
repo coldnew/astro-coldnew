@@ -49,7 +49,7 @@ import { featureLabel, workspaceFeatures } from '../../lib/workspace-features';
 import {
   AI_EDITABLE_TYPES,
   selectedPostUrl,
-  splitSelectedParagraph,
+  sourceAroundSelection,
 } from './ai-scope';
 import { BlockDeletionControls, TouchBlockMenu } from './BlockDeletionControls';
 import { copyText, uniqueId } from './browser-utils';
@@ -373,7 +373,6 @@ import {
   useState,
 } from 'react';
 import {
-  type Descendant as SlateDescendant,
   Editor as SlateEditor,
   Node as SlateNode,
   Range as SlateRange,
@@ -6223,26 +6222,24 @@ export function CmsApp() {
       return;
     }
     const insertion = xPostCardSource(data.post);
-    const parts = splitSelectedParagraph(editor, {
-      kind: 'selection',
-      blockId: scope.blockId,
-      text,
-      range,
-      body: '',
-      postUrl: url,
-    });
-    const partSource = (value: SlateDescendant[]) => {
-      if (!parts || !mdxSession.current) return '';
-      if (!value.some((node) => SlateNode.string(node).trim())) return '';
-      const piece = { ...parts.block, value };
-      return saveMdx({ [piece.id]: piece }, mdxSession.current, (blocks) =>
-        yooptaMarkdown.serialize(editor, blocks)
-      ).trim();
-    };
-    const source = parts
-      ? [partSource(parts.before), insertion, partSource(parts.after)]
-          .filter(Boolean)
-          .join('\n\n')
+    const session = mdxSession.current;
+    const source = session
+      ? sourceAroundSelection(
+          editor,
+          {
+            kind: 'selection',
+            blockId: scope.blockId,
+            text,
+            range,
+            body: '',
+            postUrl: url,
+          },
+          insertion,
+          (piece) =>
+            saveMdx({ [piece.id]: piece }, session, (blocks) =>
+              yooptaMarkdown.serialize(editor, blocks)
+            ).trim()
+        )
       : insertion;
     const inserted = insertAiBlocks(source, block.meta.order, block.id);
     const annotated = inserted

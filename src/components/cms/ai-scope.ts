@@ -1,5 +1,6 @@
-import type { YooEditor } from '@yoopta/editor';
+import type { YooEditor, YooptaBlockData } from '@yoopta/editor';
 import {
+  type Descendant,
   Editor,
   Node,
   Range,
@@ -127,4 +128,27 @@ export function splitSelectedParagraph(editor: YooEditor, target: AiTarget) {
       focus: Editor.end(slate, []),
     }),
   };
+}
+
+/**
+ * The MDX that replaces a paragraph when the selected link in it becomes
+ * `insertion` (e.g. a card): the text before and after stays as its own
+ * paragraphs, empty sides are dropped. Without a matching selection it is
+ * just `insertion`. `toSource` writes one block as MDX.
+ */
+export function sourceAroundSelection(
+  editor: YooEditor,
+  target: AiTarget,
+  insertion: string,
+  toSource: (block: YooptaBlockData) => string
+) {
+  const parts = splitSelectedParagraph(editor, target);
+  if (!parts) return insertion;
+  const side = (value: Descendant[]) =>
+    value.some((node) => Node.string(node).trim())
+      ? toSource({ ...parts.block, value } as YooptaBlockData)
+      : '';
+  return [side(parts.before), insertion, side(parts.after)]
+    .filter(Boolean)
+    .join('\n\n');
 }
