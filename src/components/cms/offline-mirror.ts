@@ -57,6 +57,11 @@ export async function mirrorAllPages(signal: AbortSignal) {
       assets: withAssets.has(post.id),
     }).catch(() => {});
   }
+  // 待辦's first view (all workspaces, open items), so it opens offline too
+  // before it was ever opened online; read-copies.ts keeps the answer.
+  await fetch('/api/workspace/index/tasks?', { cache: 'no-store', signal })
+    .then((response) => response.text())
+    .catch(() => {});
 }
 
 /** Sync offline edits and mirror now, whenever the device comes back online, and every 10 minutes. */

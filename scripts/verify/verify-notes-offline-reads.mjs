@@ -35,7 +35,7 @@ try {
     const target = (
       await fixture.api('page', {
         frontmatter: { title: `目標 ${name}`, workspaceId: 'personal' },
-        markdown: '被連結的頁面。\n',
+        markdown: `被連結的頁面。\n\n- [ ] 離線待辦 ${name}\n`,
       })
     ).post;
     await fixture.api('page', {
@@ -57,11 +57,43 @@ try {
       timeoutMs: 30000,
       label: `${name}: page mirrored`,
     });
+    await until(
+      () =>
+        page.evaluate(
+          () =>
+            new Promise((resolve) => {
+              const open = indexedDB.open('offline-reads', 1);
+              open.onerror = () => resolve(false);
+              open.onsuccess = () => {
+                const keys = open.result
+                  .transaction('reads')
+                  .objectStore('reads')
+                  .getAllKeys();
+                keys.onsuccess = () => {
+                  open.result.close();
+                  resolve(
+                    keys.result.some((key) => key.includes('index/tasks'))
+                  );
+                };
+                keys.onerror = () => resolve(false);
+              };
+            })
+        ),
+      Boolean,
+      { timeoutMs: 30000, label: `${name}: tasks kept` }
+    );
 
     proxy.setOnline(false);
     await page.reload();
     await page.getByText('被連結的頁面。').first().waitFor({ timeout: 30000 });
     await backlinks.getByText('1 個反向連結').waitFor();
+    // 待辦 was never opened online: the mirror round kept its first view.
+    await page.goto(`${proxy.origin}/notes?workspace=personal&view=tasks`);
+    await page
+      .getByText(`離線待辦 ${name}`)
+      .first()
+      .waitFor({ timeout: 30000 });
+    assert.equal(await page.getByText('Load failed').count(), 0);
     assert.deepEqual(errors, [], `${name}: browser errors`);
     await browser.close();
     proxy.setOnline(true);
