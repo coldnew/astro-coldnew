@@ -1,5 +1,9 @@
-import { expect, it } from 'vitest';
-import { findLinkTrigger, opensLinkTrigger } from './page-link-trigger';
+import { describe, expect, it } from 'vitest';
+import {
+  findLinkTrigger,
+  opensLinkTrigger,
+  triggerIsText,
+} from './page-link-trigger';
 
 it('reads the query after the latest opener', () => {
   expect(findLinkTrigger('參考 [[Rust')).toEqual({
@@ -102,4 +106,34 @@ it('offers 日記 tags after # only when asked, where a tag can start', () => {
   expect(findLinkTrigger('C#', tags)).toBeNull();
   expect(findLinkTrigger('# 標題', tags)).toBeNull();
   expect(findLinkTrigger('#旅行 好玩', tags)).toBeNull();
+});
+
+describe('triggerIsText', () => {
+  const none = { hasEmoji: null, tags: null, hasPage: () => false };
+  const at = (opener: 'emoji' | 'tag' | 'mention' | 'link', query: string) =>
+    ({ start: 0, query, opener }) as const;
+  it('keeps the picker for emoji until the list loads, then only on a match', () => {
+    expect(triggerIsText(at('emoji', 'smil'), none)).toBe(false);
+    const hasEmoji = (q: string) => q === 'smil';
+    expect(triggerIsText(at('emoji', 'smil'), { ...none, hasEmoji })).toBe(
+      false
+    );
+    expect(triggerIsText(at('emoji', 'zzz'), { ...none, hasEmoji })).toBe(true);
+  });
+  it('treats a tag nothing starts like as a new tag', () => {
+    const tags = [{ tag: '旅行' }];
+    expect(triggerIsText(at('tag', '旅'), { ...none, tags })).toBe(false);
+    expect(triggerIsText(at('tag', '工作'), { ...none, tags })).toBe(true);
+    expect(triggerIsText(at('tag', ''), { ...none, tags: [] })).toBe(true);
+    expect(triggerIsText(at('tag', ''), { ...none, tags })).toBe(false);
+  });
+  it('treats @word that is no date or page as text', () => {
+    expect(triggerIsText(at('mention', 'someone'), none)).toBe(true);
+    expect(triggerIsText(at('mention', '明天'), none)).toBe(false);
+    expect(
+      triggerIsText(at('mention', 'Plan'), { ...none, hasPage: () => true })
+    ).toBe(false);
+    expect(triggerIsText(at('mention', ''), none)).toBe(false);
+    expect(triggerIsText(at('link', 'x'), none)).toBe(false);
+  });
 });

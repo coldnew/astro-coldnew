@@ -1,3 +1,5 @@
+import { couldBeDate } from '../../lib/date-mention';
+
 /**
  * `[[` (or full-width `【【` from IME) and `@`/`＠` followed by the query, up
  * to the caret. `@` only counts at the start or after a space or punctuation,
@@ -124,4 +126,35 @@ export function headingQuery(query: string) {
 export function splitPageLink(url: string) {
   const match = /^page:([^?#\s]+)(?:#(.*))?$/.exec(url);
   return match ? { id: match[1], fragment: match[2] ?? '' } : null;
+}
+
+/**
+ * A trigger that can only be ordinary text, so the picker stays closed:
+ * `:name` with no emoji once the list has loaded (`hasEmoji` null until
+ * then), a `#tag` no known tag starts like (a new tag), and an `@word`
+ * that is neither a date nor a page title (e.g. a handle).
+ */
+export function triggerIsText(
+  trigger: LinkTrigger,
+  {
+    hasEmoji,
+    tags,
+    hasPage,
+  }: {
+    hasEmoji: ((query: string) => boolean) | null;
+    tags: { tag: string }[] | null;
+    hasPage: (query: string) => boolean;
+  }
+) {
+  const { opener, query } = trigger;
+  if (opener === 'emoji') return Boolean(hasEmoji && !hasEmoji(query));
+  if (opener === 'tag')
+    return Boolean(
+      tags &&
+        (!tags.length || query) &&
+        !tags.some((item) => item.tag.startsWith(query.toLowerCase()))
+    );
+  if (opener === 'mention')
+    return Boolean(query.trim() && !couldBeDate(query) && !hasPage(query));
+  return false;
 }

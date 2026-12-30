@@ -7,12 +7,7 @@ import { markdown as yooptaMarkdown } from '@yoopta/exports';
 import { createPortal } from 'react-dom';
 import { comparePages } from '../../../scripts/content/page-position.mjs';
 import { createAnnotation } from '../../lib/annotations.mjs';
-import {
-  couldBeDate,
-  dateOptions,
-  dayString,
-  diaryToday,
-} from '../../lib/date-mention';
+import { dateOptions, dayString, diaryToday } from '../../lib/date-mention';
 import { blankDay, dailyTemplateOf, isBlankDay } from '../../lib/diary-queries';
 import { selectionAnchor } from '../../lib/editor-draft.mjs';
 import {
@@ -242,6 +237,7 @@ import {
   findLinkTrigger,
   headingQuery,
   opensLinkTrigger,
+  triggerIsText,
 } from './page-link-trigger';
 import { planPageTrash } from './page-trash-plan';
 import { pasteMarkdownBlocks } from './paste-into-editor';
@@ -3754,39 +3750,19 @@ export function CmsApp() {
       setLinkMenu(null);
       return;
     }
-    // `:name` with no emoji, once the list has loaded, is just text.
     if (
-      trigger.opener === 'emoji' &&
-      emojiIndex &&
-      !searchEmoji(emojiIndex, trigger.query, 1).length
-    ) {
-      dismissedLink.current = key;
-      setLinkMenu(null);
-      return;
-    }
-    // A new tag (none starts like it) is just typed; nothing to pick.
-    if (
-      trigger.opener === 'tag' &&
-      diaryTagList &&
-      (!diaryTagList.length || trigger.query) &&
-      !diaryTagList.some((item) =>
-        item.tag.startsWith(trigger.query.toLowerCase())
-      )
-    ) {
-      dismissedLink.current = key;
-      setLinkMenu(null);
-      return;
-    }
-    // `@word` that matches no date or page is just text (e.g. a handle).
-    if (
-      trigger.opener === 'mention' &&
-      trigger.query.trim() &&
-      !couldBeDate(trigger.query) &&
-      !searchPages(
-        allPosts.filter((post) => !post.deletedAt),
-        trigger.query,
-        { limit: 1, titleOnly: true }
-      ).length
+      triggerIsText(trigger, {
+        hasEmoji: emojiIndex
+          ? (query) => searchEmoji(emojiIndex, query, 1).length > 0
+          : null,
+        tags: diaryTagList,
+        hasPage: (query) =>
+          searchPages(
+            allPosts.filter((post) => !post.deletedAt),
+            query,
+            { limit: 1, titleOnly: true }
+          ).length > 0,
+      })
     ) {
       dismissedLink.current = key;
       setLinkMenu(null);
