@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchJson } from './request-utils';
 
 /** The chat id used until the first message is sent. */
@@ -19,13 +19,17 @@ export const listedChats = (chats: AiChatSummary[]) =>
 export function useAiChats() {
   const [chats, setChats] = useState<AiChatSummary[]>([]);
   const visibleChats = listedChats(chats);
+  // Only the newest request may set the list: an older one answering last
+  // would bring back a chat's name from before a rename.
+  const latest = useRef(0);
   const loadChats = useCallback(async () => {
+    const request = ++latest.current;
     try {
       const data = await fetchJson<{ chats: typeof chats }>(
         '/api/workspace/chats',
         { cache: 'no-store' }
       );
-      setChats(data.chats);
+      if (request === latest.current) setChats(data.chats);
     } catch {
       /* The chat list is secondary; the chat view reports its own errors. */
     }
