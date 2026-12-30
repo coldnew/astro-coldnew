@@ -2,6 +2,7 @@ import { Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { type Entry, money } from '../finance-app-model';
 import { aiRequest } from '../ServerSettings';
+import { savedText, wasQueued } from './finance-offline';
 import type { Shared } from './finance-types';
 import { message } from './use-finance';
 
@@ -118,20 +119,22 @@ export function CategorySuggestions({
   const apply = async () => {
     setBusy(true);
     let saved = 0;
+    let queued = false;
     try {
       for (const group of groups) {
         const category = chosen[group.key];
         if (!category) continue;
         for (const item of group.entries) {
-          await call('/transactions/update', {
+          const result = await call('/transactions/update', {
             id: item.id,
             revision: item.revision,
             category,
           });
+          queued ||= wasQueued(result);
           saved++;
         }
       }
-      onSaved(`已替 ${saved} 筆交易設定分類`);
+      onSaved(savedText(`已替 ${saved} 筆交易設定分類`, queued));
       setAsked(false);
       setChosen({});
     } catch (reason) {

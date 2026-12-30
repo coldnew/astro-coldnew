@@ -9,6 +9,7 @@ import {
   money,
   signedAmount,
 } from '../finance-app-model';
+import { wasQueued } from './finance-offline';
 import type { Account } from './finance-types';
 import { message, type useFinance } from './use-finance';
 
@@ -57,10 +58,13 @@ export function ReconcileDialog({
     summary && target !== null ? target - summary.cleared : null;
   const toggle = async (entry: Entry) => {
     try {
-      await call('/transactions/status', {
+      const result = await call('/transactions/status', {
         ids: [entry.id],
         status: entry.status === 'cleared' ? 'uncleared' : 'cleared',
       });
+      // A queued mark can't show yet: the list comes from the server.
+      if (wasQueued(result))
+        onError('離線：結清標記會在連線後送出，對帳數字之後才會更新');
       setLocal((n) => n + 1);
     } catch (reason) {
       onError(message(reason));

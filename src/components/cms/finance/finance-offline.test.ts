@@ -1,5 +1,11 @@
 import { beforeEach, expect, it } from 'vitest';
-import { enqueue, flush, outbox } from './finance-offline';
+import {
+  enqueue,
+  flush,
+  outbox,
+  savedText,
+  wasQueued,
+} from './finance-offline';
 
 // Node has no localStorage: a Map stands in.
 const memory = new Map<string, string>();
@@ -84,4 +90,11 @@ it('keeps a change that is still unreachable when resent', async () => {
   };
   expect(await flush('w', offline)).toBe(0);
   expect(outbox('w')).toMatchObject([{ payload: { memo: 'a' } }]);
+});
+
+it('says when a change only waits on this device', () => {
+  expect(wasQueued({ queued: true })).toBe(true);
+  expect(wasQueued({ ok: true })).toBe(false);
+  expect(savedText('已還原', true)).toBe('已還原（離線，連線後送出）');
+  expect(savedText('已還原', false)).toBe('已還原');
 });

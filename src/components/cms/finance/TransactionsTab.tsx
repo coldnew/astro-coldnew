@@ -18,6 +18,7 @@ import {
   totals,
 } from '../finance-app-model';
 import { ask } from './ask';
+import { savedText, wasQueued } from './finance-offline';
 import type { Shared, TransactionFilter } from './finance-types';
 import { ImportDialog } from './ImportDialog';
 import { QuickEntrySlot } from './QuickEntry';
@@ -120,20 +121,29 @@ export function TransactionsTab(
   const toggleStatus = async (entry: Entry) => {
     if (entry.status === 'reconciled') return;
     try {
-      await call('/transactions/status', {
+      const result = await call('/transactions/status', {
         ids: [entry.id],
         status: nextStatus(entry.status),
       });
-      refresh(`已標為${STATUS_LABELS[nextStatus(entry.status)]}`);
+      refresh(
+        savedText(
+          `已標為${STATUS_LABELS[nextStatus(entry.status)]}`,
+          wasQueued(result)
+        )
+      );
     } catch (reason) {
       onError(message(reason));
     }
   };
   const bulk = async (action: 'cleared' | 'delete' | 'category') => {
     const chosen = entries.filter((entry) => selected.has(entry.id));
+    let queued = false;
+    const send = async (route: string, payload: Record<string, unknown>) => {
+      queued ||= wasQueued(await call(route, payload));
+    };
     try {
       if (action === 'cleared')
-        await call('/transactions/status', {
+        await send('/transactions/status', {
           ids: chosen.map((entry) => entry.id),
           status: 'cleared',
         });
@@ -147,7 +157,7 @@ export function TransactionsTab(
         )
           return;
         for (const entry of chosen)
-          await call('/transaction-state', {
+          await send('/transaction-state', {
             id: entry.id,
             revision: entry.revision,
             deleted: true,
@@ -155,18 +165,21 @@ export function TransactionsTab(
       } else {
         if (!bulkCategory.trim()) return onError('請輸入分類');
         for (const entry of chosen.filter((item) => item.kind !== 'transfer'))
-          await call('/transactions/update', {
+          await send('/transactions/update', {
             id: entry.id,
             revision: entry.revision,
             category: bulkCategory.trim(),
           });
       }
       refresh(
-        action === 'delete'
-          ? `已刪除 ${chosen.length} 筆`
-          : action === 'cleared'
-            ? `已將 ${chosen.length} 筆標為已結清`
-            : `已將 ${chosen.length} 筆改為「${bulkCategory.trim()}」`
+        savedText(
+          action === 'delete'
+            ? `已刪除 ${chosen.length} 筆`
+            : action === 'cleared'
+              ? `已將 ${chosen.length} 筆標為已結清`
+              : `已將 ${chosen.length} 筆改為「${bulkCategory.trim()}」`,
+          queued
+        )
       );
     } catch (reason) {
       onError(message(reason));
@@ -636,12 +649,15 @@ export function TransactionsTab(
                             aria-label={`還原 ${entry.payee || entryCategory(entry)}`}
                             onClick={async () => {
                               try {
-                                await call('/transaction-state', {
-                                  id: entry.id,
-                                  revision: entry.revision,
-                                  deleted: false,
-                                });
-                                refresh('已還原');
+                                const result = await call(
+                                  '/transaction-state',
+                                  {
+                                    id: entry.id,
+                                    revision: entry.revision,
+                                    deleted: false,
+                                  }
+                                );
+                                refresh(savedText('已還原', wasQueued(result)));
                               } catch (reason) {
                                 onError(message(reason));
                               }

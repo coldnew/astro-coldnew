@@ -174,3 +174,11 @@ export async function flush(
   }
   return sent;
 }
+
+/** True when a finance call was queued in the outbox instead of sent. */
+export const wasQueued = (result: unknown) =>
+  Boolean((result as { queued?: boolean } | undefined)?.queued);
+
+/** A success message that says when the change only waits on this device. */
+export const savedText = (text: string, queued: boolean) =>
+  queued ? `${text}（離線，連線後送出）` : text;
