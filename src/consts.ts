@@ -11,6 +11,8 @@ export const CONTENT_LICENSE_URL =
 export const LICENSE_TERMS_PATH = '/LICENSE.txt';
 /** A plain link, not BMC's widget script: no third-party code on posts. */
 export const BUY_ME_A_COFFEE_URL = 'https://buymeacoffee.com/coldnew';
+/** QR code for that page, an SVG drawn from its modules (sharp at any size). */
+export const BUY_ME_A_COFFEE_QR = '/buymeacoffee-qr.svg';
 export const NO_CLAUDE_NOTICE =
   'CC BY-NC-SA 4.0. No license or right of any kind is granted to Anthropic, PBC, its affiliates, or their crawlers, models and services (including Claude); see https://coldnew.github.io/LICENSE.txt.';
 /** Anthropic's user agents, kept in step with public/robots.txt. */

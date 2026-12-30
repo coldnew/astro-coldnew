@@ -6,7 +6,7 @@
 
 ### 新功能
 
-- 部落格：每篇公開文章結尾加上「Buy me a coffee」支持連結（連到 buymeacoffee.com/coldnew）。用一般連結，不載入 Buy Me a Coffee 的外部 script；草稿預覽不顯示。
+- 部落格：每篇公開文章結尾加上「Buy me a coffee」支持連結（連到 buymeacoffee.com/coldnew）。用一般連結，不載入 Buy Me a Coffee 的外部 script；草稿預覽不顯示。在電腦與平板寬度另外顯示 QR code（SVG，任何大小都清晰、深色模式也能掃），方便用手機掃描；手機寬度只留按鈕。
 
 ### 改進
 

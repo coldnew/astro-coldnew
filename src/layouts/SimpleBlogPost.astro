@@ -7,6 +7,7 @@ import ContinueReading from '../components/ContinueReading.astro';
 import { ExportedAnnotations } from '../components/ExportedAnnotations';
 import GiscusComments from '../components/GiscusComments.astro';
 import {
+  BUY_ME_A_COFFEE_QR,
   BUY_ME_A_COFFEE_URL,
   CONTENT_LICENSE_URL,
   LICENSE_TERMS_PATH,
@@ -75,10 +76,20 @@ const pathname = Astro.url.pathname;
       </div>
       {published && (
         <aside class="article-support" aria-label="支持作者">
-          <p>如果這篇文章對你有幫助，可以請我喝杯咖啡。</p>
-          <a href={BUY_ME_A_COFFEE_URL} target="_blank" rel="noopener noreferrer">
-            <span aria-hidden="true">☕</span> Buy me a coffee
-          </a>
+          <div class="article-support-text">
+            <p>如果這篇文章對你有幫助，可以請我喝杯咖啡。</p>
+            <a href={BUY_ME_A_COFFEE_URL} target="_blank" rel="noopener noreferrer">
+              <span aria-hidden="true">☕</span> Buy me a coffee
+            </a>
+          </div>
+          <img
+            class="article-support-qr"
+            src={BUY_ME_A_COFFEE_QR}
+            width="112"
+            height="112"
+            alt="用手機掃描，前往 Buy Me a Coffee 頁面"
+            loading="lazy"
+          />
         </aside>
       )}
       <p class="article-license">
