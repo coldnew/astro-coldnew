@@ -8,7 +8,13 @@ import { createPortal } from 'react-dom';
 import { comparePages } from '../../../scripts/content/page-position.mjs';
 import { createAnnotation } from '../../lib/annotations.mjs';
 import { dateOptions, dayString, diaryToday } from '../../lib/date-mention';
-import { blankDay, dailyTemplateOf, isBlankDay } from '../../lib/diary-queries';
+import {
+  blankDay,
+  dailyTemplateOf,
+  diaryDaysIn,
+  isBlankDay,
+  yearReviewsIn,
+} from '../../lib/diary-queries';
 import { selectionAnchor } from '../../lib/editor-draft.mjs';
 import {
   type EmojiEntry,
@@ -6156,20 +6162,8 @@ export function CmsApp() {
     local: localDraft,
     draftMatches: storedDraftRef.current === draftSignature(markdown, form),
   });
-  const diaryDays = allPosts.flatMap((page) =>
-    page.workspaceId === workspaceId &&
-    !page.deletedAt &&
-    typeof page.frontmatter?.daily === 'string'
-      ? [page.frontmatter.daily]
-      : []
-  );
-  const yearReviews = allPosts.flatMap((page) =>
-    page.workspaceId === workspaceId &&
-    !page.deletedAt &&
-    typeof page.frontmatter?.yearReview === 'number'
-      ? [{ year: page.frontmatter.yearReview, id: page.id }]
-      : []
-  );
+  const diaryDays = diaryDaysIn(allPosts, workspaceId);
+  const yearReviews = yearReviewsIn(allPosts, workspaceId);
   // 日記: swipe sideways across a day being read to the next or earlier day.
   const readingDay = diaryReading
     ? (selectedPost?.frontmatter?.daily as string)

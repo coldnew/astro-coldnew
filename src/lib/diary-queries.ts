@@ -187,3 +187,32 @@ export function tagCounts(written: DiaryEntry[]) {
     .map(([tag, days]) => ({ tag, days }))
     .sort((a, b) => b.days - a.days || a.tag.localeCompare(b.tag));
 }
+
+type PageSummaryLike = {
+  id: string;
+  workspaceId?: unknown;
+  deletedAt?: unknown;
+  frontmatter?: Record<string, unknown>;
+};
+
+/** The days that have a diary page in this workspace (trash left out). */
+export function diaryDaysIn(pages: PageSummaryLike[], workspaceId: unknown) {
+  return pages.flatMap((page) =>
+    page.workspaceId === workspaceId &&
+    !page.deletedAt &&
+    typeof page.frontmatter?.daily === 'string'
+      ? [page.frontmatter.daily]
+      : []
+  );
+}
+
+/** The year reviews in this workspace (trash left out). */
+export function yearReviewsIn(pages: PageSummaryLike[], workspaceId: unknown) {
+  return pages.flatMap((page) =>
+    page.workspaceId === workspaceId &&
+    !page.deletedAt &&
+    typeof page.frontmatter?.yearReview === 'number'
+      ? [{ year: page.frontmatter.yearReview, id: page.id }]
+      : []
+  );
+}
