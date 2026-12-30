@@ -4257,3 +4257,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-OFF06: 帳單 opens offline: the auto-post of due bills (`/schedules/run`) no longer blocks the list when the server is unreachable, and runs again next time. Found on the Carryseed iPhone; `verify-notes-finance-entry-sheet.mjs` opens 帳單 offline (Chromium, Firefox). Release decision: patch — a tab failed offline.
 
 - [x] FIN-UX10: the stock page's line and candlestick charts get axes (`finance/StockChart.tsx`): round price levels with gridlines on the right (`priceTicks`), three dates below (`axisDate`), and a readout of the picked day's open/high/low/close above; drag, touch or arrow keys pick a day. Unit tests for the ticks; `verify-notes-finance-invest.mjs` checks the axes and the arrow keys (Chromium). Release decision: minor — the charts can now be read.
+
+- [x] FIN-UX10b: holding a finger on the stock chart no longer starts an iOS text selection or the long-press menu (`user-select`, `-webkit-touch-callout`, `contextmenu`). Found and rechecked on the Carryseed iPhone (00919 from 自選股). Release decision: patch — part of the unreleased FIN-UX10.

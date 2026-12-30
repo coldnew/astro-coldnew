@@ -749,6 +749,8 @@ button.fin-watch-row:active { background: var(--fin-surface-muted); }
 
 /* Stock chart axes (StockChart): prices on the right, dates below, a readout above. */
 .fin-chart { display: grid; grid-template-columns: 1fr auto; margin: 8px 0 0; }
+/* A held finger picks a day; it must not start a text selection or the long-press menu. */
+.fin-chart-plot, .fin-chart-prices, .fin-chart-dates { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .fin-chart-readout { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; min-height: 20px; font-size: 13px; color: var(--fin-text-muted); font-variant-numeric: tabular-nums; }
 .fin-chart-readout span:first-child { color: var(--fin-text); font-weight: 600; }
 .fin-chart-plot { touch-action: pan-y; cursor: crosshair; border-radius: 4px; }

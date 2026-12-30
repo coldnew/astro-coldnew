@@ -85,6 +85,7 @@ export function StockChart({
           if (event.pointerType !== 'mouse') setPicked(undefined);
         }}
         onBlur={() => setPicked(undefined)}
+        onContextMenu={(event) => event.preventDefault()}
         onKeyDown={(event) => {
           const move = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
           if (!move) return;
