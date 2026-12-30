@@ -184,20 +184,24 @@ try {
     // An autosave still holding the workspace lock answers 503 busy on a
     // slow runner, and a click during the reload after the disk write sends
     // nothing; the user would press again, so the check does too.
+    // Watch for the request leaving, then wait as long as the server needs:
+    // a slow answer is not a lost click, and pressing again would find the
+    // button already gone.
     let rejectedResponse;
     for (let i = 0; ; i++) {
-      const rejected = page
-        .waitForResponse(
-          (response) =>
-            response.url().endsWith('/api/workspace/git/apply') &&
-            response.request().method() === 'POST',
+      const sent = page
+        .waitForRequest(
+          (request) =>
+            request.url().endsWith('/api/workspace/git/apply') &&
+            request.method() === 'POST',
           { timeout: 5000 }
         )
         .catch((error) => {
           if (i >= 10) throw error;
         });
       await preview.getByRole('button', { name: '確認提交這些檔案' }).click();
-      rejectedResponse = await rejected;
+      const request = await sent;
+      rejectedResponse = request && (await request.response());
       if ((rejectedResponse && rejectedResponse.status() !== 503) || i >= 10)
         break;
       await page.waitForTimeout(500);
