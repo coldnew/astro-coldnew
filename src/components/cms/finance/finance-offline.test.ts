@@ -3,6 +3,7 @@ import {
   enqueue,
   flush,
   outbox,
+  removing,
   savedText,
   wasQueued,
 } from './finance-offline';
@@ -97,4 +98,14 @@ it('says when a change only waits on this device', () => {
   expect(wasQueued({ ok: true })).toBe(false);
   expect(savedText('已還原', true)).toBe('已還原（離線，連線後送出）');
   expect(savedText('已還原', false)).toBe('已還原');
+});
+
+it('hides 待確認 items whose removal waits offline', () => {
+  enqueue('w', '/inbox/attach', { id: 'a', transactionId: 't' });
+  enqueue('w', '/inbox/remove', { id: 'a' });
+  expect([...removing('w')]).toEqual(['a']);
+  expect(outbox('w').map((item) => item.route)).toEqual([
+    '/inbox/attach',
+    '/inbox/remove',
+  ]);
 });

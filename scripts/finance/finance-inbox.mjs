@@ -306,10 +306,14 @@ export function createFinanceInbox({
     },
     /** Done with (confirmed or discarded). @param {string} workspace @param {unknown} id */
     async remove(workspace, id) {
-      const item = await this.find(workspace, id);
+      // Already gone is done: an offline device may send a removal twice.
+      const list = await load();
+      const item = list.find(
+        (row) => row.id === id && row.workspace === workspace
+      );
+      if (!item) return { ok: true };
       if (item.status === 'working')
         throw new ContentError('AI 正在整理這一項，請稍候', 409);
-      const list = await load();
       list.splice(list.indexOf(item), 1);
       await save();
       if (item.photo) await rm(photoFile(item.id), { force: true });

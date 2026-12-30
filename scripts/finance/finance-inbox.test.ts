@@ -75,7 +75,8 @@ it('keeps a sentence, reads it later with its own day, and survives a restart', 
   expect((await again.list('w')).items[0].status).toBe('ready');
   await again.remove('w', item.id);
   expect((await again.list('w')).items).toEqual([]);
-  await expect(again.remove('w', item.id)).rejects.toThrow('找不到');
+  // A second removal (an offline device resending) is already done.
+  await expect(again.remove('w', item.id)).resolves.toEqual({ ok: true });
 });
 
 it('keeps a receipt photo until it is attached or removed', async () => {

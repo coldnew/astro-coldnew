@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { removing } from './finance-offline';
 import type { Shared } from './finance-types';
 import type { Draft } from './SentenceEntry';
 
@@ -19,7 +20,11 @@ export type InboxItem = {
 export type Inbox = { items: InboxItem[]; reload: () => void };
 
 /** 待確認, refreshed every few seconds while something is still being read. */
-export function useInbox(call: Shared['call'], version: number): Inbox {
+export function useInbox(
+  call: Shared['call'],
+  version: number,
+  workspace: string
+): Inbox {
   const [items, setItems] = useState<InboxItem[]>([]);
   const [tick, setTick] = useState(0);
   const reload = useCallback(() => setTick((n) => n + 1), []);
@@ -27,13 +32,17 @@ export function useInbox(call: Shared['call'], version: number): Inbox {
   useEffect(() => {
     let live = true;
     call<{ items: InboxItem[] }>('/inbox')
-      .then((result) => live && setItems(result.items))
+      .then((result) => {
+        // A copy read offline still lists items confirmed since.
+        const gone = removing(workspace);
+        if (live) setItems(result.items.filter((item) => !gone.has(item.id)));
+      })
       // Without a finance model there is no 待確認; nothing to show.
       .catch(() => live && setItems([]));
     return () => {
       live = false;
     };
-  }, [call, version, tick]);
+  }, [call, version, tick, workspace]);
   const pending = items.some(
     (item) => item.status === 'queued' || item.status === 'working'
   );

@@ -31,7 +31,7 @@ let shownFocus = 0;
 export function QuickEntrySlot(props: Shared & { focus?: number }) {
   const [phone, setPhone] = useState(() => matchMedia(PHONE).matches);
   const sheet = useRef<HTMLDivElement>(null);
-  const inbox = useInbox(props.call, props.version);
+  const inbox = useInbox(props.call, props.version, props.workspace);
   useEffect(() => {
     const media = matchMedia(PHONE);
     const change = () => setPhone(media.matches);

@@ -555,6 +555,43 @@ try {
   assert.deepEqual((await fin(`/inbox?workspace=${ws}`)).items, []);
   await page.keyboard.press('Escape');
 
+  // FIN-OFF07: a card read online and confirmed offline: the transaction,
+  // its receipt and the finished item wait, then go out in that order.
+  await fab.tap();
+  await sheet.waitFor({ state: 'visible' });
+  await sheet.getByLabel('拍收據').setInputFiles({
+    name: 'IMG_0003.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    ),
+  });
+  await sheet.getByRole('button', { name: /^修改：全聯/ }).waitFor();
+  await context.setOffline(true);
+  await sheet.getByRole('button', { name: /全部確認（1 筆）/ }).tap();
+  await sheet.waitFor({ state: 'hidden' });
+  const waiting = page.getByRole('region', { name: '離線' });
+  await waiting.getByText('有 3 筆等連線後送出').waitFor({ timeout: 10000 });
+  assert.equal(
+    (await fin(`/inbox?workspace=${ws}`)).items.length,
+    1,
+    'the item stays on the server while offline'
+  );
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await waiting.waitFor({ state: 'hidden', timeout: 30000 });
+  const late = (
+    await fin(`/transactions?workspace=${ws}&limit=30`)
+  ).entries.filter((item) => item.payee === '全聯');
+  assert.equal(late.length, 3, JSON.stringify(late));
+  assert.match(
+    JSON.stringify(late),
+    /IMG_0003\.jpg/,
+    'offline receipt attached'
+  );
+  assert.deepEqual((await fin(`/inbox?workspace=${ws}`)).items, []);
+
   // 問帳本: the total comes from the ledger (全家 180 today + 全聯 438 on
   // 12/20, both 飲食); the model sees the question and names only.
   await fab.tap();

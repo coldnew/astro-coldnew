@@ -13,6 +13,9 @@ export const QUEUEABLE = new Set([
   '/transactions/update',
   '/transaction-state',
   '/transactions/status',
+  // FIN-OFF07: confirming a 待確認 card: its receipt and the finished item.
+  '/inbox/attach',
+  '/inbox/remove',
 ]);
 
 export type Queued = {
@@ -182,3 +185,11 @@ export const wasQueued = (result: unknown) =>
 /** A success message that says when the change only waits on this device. */
 export const savedText = (text: string, queued: boolean) =>
   queued ? `${text}（離線，連線後送出）` : text;
+
+/** 待確認 items whose removal waits in the outbox: not offered again. */
+export const removing = (workspace: string) =>
+  new Set(
+    outbox(workspace)
+      .filter((item) => item.route === '/inbox/remove')
+      .map((item) => String(item.payload.id))
+  );
