@@ -9,6 +9,8 @@ export const SITE_DESCRIPTION =
 export const CONTENT_LICENSE_URL =
   'https://creativecommons.org/licenses/by-nc-sa/4.0/';
 export const LICENSE_TERMS_PATH = '/LICENSE.txt';
+/** A plain link, not BMC's widget script: no third-party code on posts. */
+export const BUY_ME_A_COFFEE_URL = 'https://buymeacoffee.com/coldnew';
 export const NO_CLAUDE_NOTICE =
   'CC BY-NC-SA 4.0. No license or right of any kind is granted to Anthropic, PBC, its affiliates, or their crawlers, models and services (including Claude); see https://coldnew.github.io/LICENSE.txt.';
 /** Anthropic's user agents, kept in step with public/robots.txt. */

@@ -6,7 +6,11 @@ import { BlogFrame } from '../components/BlogFrame';
 import ContinueReading from '../components/ContinueReading.astro';
 import { ExportedAnnotations } from '../components/ExportedAnnotations';
 import GiscusComments from '../components/GiscusComments.astro';
-import { CONTENT_LICENSE_URL, LICENSE_TERMS_PATH } from '../consts';
+import {
+  BUY_ME_A_COFFEE_URL,
+  CONTENT_LICENSE_URL,
+  LICENSE_TERMS_PATH,
+} from '../consts';
 import { articleDates, metaDescription } from '../lib/article-content';
 import {
   buildBlogNavigation,
@@ -69,6 +73,14 @@ const pathname = Astro.url.pathname;
         <slot />
         <ExportedAnnotations entries={Astro.props.publicAnnotations} />
       </div>
+      {published && (
+        <aside class="article-support" aria-label="支持作者">
+          <p>如果這篇文章對你有幫助，可以請我喝杯咖啡。</p>
+          <a href={BUY_ME_A_COFFEE_URL} target="_blank" rel="noopener noreferrer">
+            <span aria-hidden="true">☕</span> Buy me a coffee
+          </a>
+        </aside>
+      )}
       <p class="article-license">
         本文採
         <a href={CONTENT_LICENSE_URL} target="_blank" rel="license noopener noreferrer">CC BY-NC-SA 4.0</a>
