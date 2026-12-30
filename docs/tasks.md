@@ -4249,3 +4249,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-OFF04: 帳本 prefetches every tab's first screen in the background (`finance/finance-prefetch.ts`, once a session, 3 s after the overview loads online), with the tabs' own params so the device copies match offline. Checked by `finance-prefetch.test.ts` and `verify-notes-finance-entry-sheet.mjs` (報表, never opened online, opens offline) in Chromium and Firefox. Release decision: minor — tabs never opened online now work offline.
 
 - [x] FIN-OFF05: the other callers of the queueable 帳本 routes (交易 status toggle, bulk actions, 還原, 分類建議, 對帳) say when a change only waits in the outbox (`savedText`/`wasQueued` in `finance-offline.ts`, unit-tested). `verify-notes-finance` and `-entry-sheet` pass in Chromium. Release decision: patch — honest messages for offline changes.
+
+- [x] FIN-OFF04b: the prefetch always keeps `/investments`: 投資 is in the phone tab bar even without an investment account, and on the Carryseed iPhone it showed 「Load failed」 offline. Release decision: patch — part of the unreleased FIN-OFF04.

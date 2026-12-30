@@ -4,7 +4,7 @@ import { financeRequest } from './use-finance';
 
 type Overview = {
   baseCurrency: string;
-  accounts: { currency: string; type?: string; archived?: unknown }[];
+  accounts: { currency: string }[];
 };
 
 /**
@@ -37,9 +37,9 @@ export function defaultReads(overview: Overview, today = new Date()) {
     ['/payees', {}],
     ['/rates', {}],
     ['/watchlist', {}],
+    // 投資 is always in the phone tab bar, even with no investment account.
+    ['/investments', {}],
   ];
-  if (overview.accounts.some((a) => a.type === 'investment' && !a.archived))
-    reads.push(['/investments', {}]);
   return reads;
 }
 

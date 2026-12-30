@@ -18,14 +18,6 @@ describe('defaultReads', () => {
     expect(keys).toContain('/reports?from=2026-01&to=2026-12&currency=USD');
     expect(keys).toContain('/review?period=month&at=2026-11&currency=USD');
     expect(keys).toContain('/budgets?month=2026-12&currency=TWD');
-    expect(keys).not.toContain('/investments?');
-  });
-
-  it('adds holdings only when an investment account is open', () => {
-    const reads = defaultReads({
-      ...overview,
-      accounts: [{ currency: 'TWD', type: 'investment', archived: 0 }],
-    });
-    expect(reads.some(([route]) => route === '/investments')).toBe(true);
+    expect(keys).toContain('/investments?');
   });
 });
