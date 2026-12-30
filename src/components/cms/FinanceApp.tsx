@@ -102,6 +102,8 @@ export function FinanceApp({
       setStock('');
     }
     if (tab !== 'investments') setDraft(undefined);
+    // One tab's error doesn't belong on the next one.
+    setError('');
   }, [tab]);
   const tabsRef = useRef<HTMLDivElement>(null);
   const reload = useCallback(() => setVersion((n) => n + 1), []);

@@ -4,7 +4,7 @@ import { financeRequest } from './use-finance';
 
 type Overview = {
   baseCurrency: string;
-  accounts: { currency: string }[];
+  accounts: { currency: string; type?: string; archived?: unknown }[];
 };
 
 /**
@@ -52,4 +52,27 @@ export async function prefetchFinance(workspace: string, overview: Overview) {
     seen.add(key);
     await financeRequest(workspace, route, undefined, params).catch(() => {});
   }
+  // 投資's quotes: the same symbols, in the same order, as Watchlist asks.
+  const get = <T>(route: string) =>
+    financeRequest<T>(workspace, route).catch(() => undefined);
+  const brokers = overview.accounts.some(
+    (item) => item.type === 'investment' && !item.archived
+  );
+  const holdings = brokers
+    ? ((await get<{ holdings: { symbol: string }[] }>('/investments'))
+        ?.holdings ?? [])
+    : [];
+  const watch =
+    (await get<{ watchlist: { symbol: string }[] }>('/watchlist'))?.watchlist ??
+    [];
+  const symbols = [
+    ...new Set([...holdings, ...watch].map((item) => item.symbol)),
+  ]
+    .slice(0, 100)
+    .join(',');
+  if (symbols)
+    await financeRequest(workspace, '/investments/prices', undefined, {
+      symbols,
+      limit: '2',
+    }).catch(() => {});
 }

@@ -200,6 +200,8 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // A watched symbol, so 投資 asks for quotes the prefetch must keep.
+  await fin('/watchlist', { workspace: ws, symbol: '0050' });
   await page.goto(`${origin}/notes?workspace=${ws}&view=finance`);
   const fab = page.getByRole('button', { name: '記一筆' });
   await fab.waitFor();
@@ -288,7 +290,8 @@ try {
         })
     );
   for (let tries = 0; ; tries += 1) {
-    if ((await kept()).some((key) => key.includes('/watchlist?'))) break;
+    if ((await kept()).some((key) => key.includes('/investments/prices?')))
+      break;
     assert(tries < 60, `prefetch never finished: ${await kept()}`);
     await page.waitForTimeout(500);
   }
@@ -305,6 +308,16 @@ try {
   assert.equal(await page.locator('.fin-error').count(), 0, 'no report error');
   await tab('交易');
   await ledgerSearch.waitFor();
+  // 投資 (with a watchlist's quotes) and 帳戶 open offline without an error.
+  for (const name of ['投資', '帳戶', '交易']) {
+    await tab(name);
+    await delay(1500);
+    assert.deepEqual(
+      await page.locator('.fin-error').allTextContents(),
+      [],
+      `${name} offline`
+    );
+  }
   // An edit made offline waits too (FIN-OFF03).
   // On the phone the whole row opens the editor (the button stretches over it).
   await page
