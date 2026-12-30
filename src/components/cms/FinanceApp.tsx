@@ -13,6 +13,7 @@ import {
   outbox,
   unreachable,
 } from './finance/finance-offline';
+import { prefetchFinance } from './finance/finance-prefetch';
 import type { Overview, TransactionFilter } from './finance/finance-types';
 import { GoalsTab } from './finance/GoalsTab';
 import {
@@ -27,6 +28,9 @@ import { financeRequest, message, useFinance } from './finance/use-finance';
 import { type FinanceTab, FINANCE_TAB_LABELS as TABS } from './finance-tabs';
 import { LargeTitle } from './LargeTitle';
 import { LINKED_QUERY } from './notes-history';
+
+/** Workspaces whose tabs were already prefetched this session. */
+const prefetched = new Set<string>();
 
 export { frequencyLabel } from './finance/schedules';
 
@@ -124,6 +128,11 @@ export function FinanceApp({
           setOffline(false);
           setError('');
           cacheOverview(workspaceId, data);
+          // FIN-OFF04: keep every tab's first screen for offline, once a session.
+          if (!prefetched.has(workspaceId)) {
+            prefetched.add(workspaceId);
+            setTimeout(() => void prefetchFinance(workspaceId, data), 3000);
+          }
         }
       })
       .catch((reason) => {

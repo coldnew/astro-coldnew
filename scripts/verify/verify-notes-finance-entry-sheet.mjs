@@ -271,6 +271,27 @@ try {
   await page.locator('.fin-tx-category', { hasText: '飲食' }).first().waitFor();
   await tab('總覽');
 
+  // The background prefetch (FIN-OFF04) has kept the tabs not opened yet.
+  const kept = () =>
+    page.evaluate(
+      () =>
+        new Promise((done) => {
+          const open = indexedDB.open('offline-reads');
+          open.onerror = () => done([]);
+          open.onsuccess = () => {
+            const keys = open.result
+              .transaction('reads')
+              .objectStore('reads')
+              .getAllKeys();
+            keys.onsuccess = () => done(keys.result.map(String));
+          };
+        })
+    );
+  for (let tries = 0; ; tries += 1) {
+    if ((await kept()).some((key) => key.includes('/watchlist?'))) break;
+    assert(tries < 60, `prefetch never finished: ${await kept()}`);
+    await page.waitForTimeout(500);
+  }
   // Offline (FIN-OFF01): the entry waits on the device, then goes out.
   await context.setOffline(true);
   // …and it opens again offline, from the device copy, without an error.
@@ -278,6 +299,12 @@ try {
   await ledgerSearch.waitFor();
   await page.locator('.fin-tx-category', { hasText: '飲食' }).first().waitFor();
   assert.equal(await page.locator('.fin-error').count(), 0, 'no read error');
+  // 報表 was never opened online: the background prefetch kept it (FIN-OFF04).
+  await tab('報表');
+  await page.getByRole('group', { name: '期間合計' }).waitFor();
+  assert.equal(await page.locator('.fin-error').count(), 0, 'no report error');
+  await tab('交易');
+  await ledgerSearch.waitFor();
   // An edit made offline waits too (FIN-OFF03).
   // On the phone the whole row opens the editor (the button stretches over it).
   await page
