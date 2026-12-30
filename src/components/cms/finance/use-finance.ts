@@ -1,5 +1,11 @@
 import { useCallback } from 'react';
-import { enqueue, QUEUEABLE, unreachable } from './finance-offline';
+import {
+  enqueue,
+  keepRead,
+  lastRead,
+  QUEUEABLE,
+  unreachable,
+} from './finance-offline';
 
 /** One finance API call for a workspace; errors carry the server message. */
 export async function financeRequest<T>(
@@ -19,8 +25,10 @@ export async function financeRequest<T>(
         headers: payload ? { 'Content-Type': 'application/json' } : undefined,
         body: payload ? JSON.stringify({ ...payload, workspace }) : undefined,
         cache: 'no-store',
-        // A dead connection (ZeroTier asleep) can hang for a minute.
-        signal: queueable ? AbortSignal.timeout?.(20_000) : undefined,
+        // A dead connection can hang for a minute; a read then falls back
+        // to its copy, a new entry to the outbox. Other writes just fail.
+        signal:
+          queueable || !payload ? AbortSignal.timeout?.(20_000) : undefined,
       }
     );
   } catch (reason) {
@@ -28,6 +36,11 @@ export async function financeRequest<T>(
     if (queueable && payload && unreachable(reason)) {
       enqueue(workspace, route, payload);
       return { queued: true } as T;
+    }
+    // No connection: a read answers with what this device saw last (FIN-OFF02).
+    if (!payload && unreachable(reason)) {
+      const copy = await lastRead<T>(`${route}?${query}`);
+      if (copy !== undefined) return copy;
     }
     throw reason;
   }
@@ -43,6 +56,7 @@ export async function financeRequest<T>(
     );
   }
   if (data === undefined) throw new Error('理財資料格式無效，請重新整理。');
+  if (!payload) void keepRead(`${route}?${query}`, data);
   return data as T;
 }
 

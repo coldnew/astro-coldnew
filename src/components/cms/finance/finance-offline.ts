@@ -107,3 +107,41 @@ export async function flush(
   }
   return sent;
 }
+
+/**
+ * FIN-OFF02: the last answer of every read (accounts, transactions, reports,
+ * the bill calendar…) is kept on the device, so each screen opens offline
+ * with what it showed last. IndexedDB, not localStorage: lists can be large.
+ */
+const READS = 'finance-reads';
+let readsDb: Promise<IDBDatabase | undefined> | undefined;
+const openReads = () =>
+  (readsDb ??= new Promise((resolve) => {
+    if (!globalThis.indexedDB) return resolve(undefined);
+    const request = indexedDB.open(READS, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('reads');
+    request.onsuccess = () => resolve(request.result);
+    // shortcut: no database (private mode, blocked) only loses offline copies.
+    request.onerror = () => resolve(undefined);
+    request.onblocked = () => resolve(undefined);
+  }));
+const readsStore = async (mode: IDBTransactionMode) =>
+  (await openReads())?.transaction('reads', mode).objectStore('reads');
+
+export async function keepRead(key: string, data: unknown) {
+  try {
+    (await readsStore('readwrite'))?.put(data, key);
+  } catch {
+    // A full storage only loses the offline copy.
+  }
+}
+
+export async function lastRead<T>(key: string): Promise<T | undefined> {
+  const store = await readsStore('readonly').catch(() => undefined);
+  if (!store) return undefined;
+  return new Promise((resolve) => {
+    const get = store.get(key);
+    get.onsuccess = () => resolve(get.result as T | undefined);
+    get.onerror = () => resolve(undefined);
+  });
+}

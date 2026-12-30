@@ -263,8 +263,22 @@ try {
   assert(saved, `saved transaction: ${JSON.stringify(entries)}`);
   assert.equal(saved.category, '飲食');
 
+  // Each screen keeps what it showed last (FIN-OFF02): open 交易 online…
+  const tab = (name) => page.getByRole('tab', { name }).first().tap();
+  const ledgerSearch = page.getByRole('search', { name: '篩選交易' });
+  await tab('交易');
+  await ledgerSearch.waitFor();
+  await page.locator('.fin-tx-category', { hasText: '飲食' }).first().waitFor();
+  await tab('總覽');
+
   // Offline (FIN-OFF01): the entry waits on the device, then goes out.
   await context.setOffline(true);
+  // …and it opens again offline, from the device copy, without an error.
+  await tab('交易');
+  await ledgerSearch.waitFor();
+  await page.locator('.fin-tx-category', { hasText: '飲食' }).first().waitFor();
+  assert.equal(await page.locator('.fin-error').count(), 0, 'no read error');
+  await tab('總覽');
   await fab.tap();
   await sheet.waitFor({ state: 'visible' });
   await sheet.getByRole('radio', { name: '交通' }).focus();
