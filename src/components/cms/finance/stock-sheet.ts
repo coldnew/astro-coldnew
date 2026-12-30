@@ -217,3 +217,25 @@ export function periodFlows(
     ...holdingFlows(later, value, today),
   ];
 }
+
+/**
+ * Round price levels (1, 2 or 5 × 10ⁿ apart) inside [low, high] for the
+ * chart's gridlines, about `count` of them.
+ */
+export function priceTicks(low: number, high: number, count = 4) {
+  if (!(high > low)) return Number.isFinite(low) ? [low] : [];
+  const raw = (high - low) / count;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const step =
+    [1, 2, 5, 10].map((n) => n * power).find((n) => n >= raw) ?? 10 * power;
+  const ticks: number[] = [];
+  for (let value = Math.ceil(low / step) * step; value <= high; value += step)
+    ticks.push(Number(value.toFixed(10)));
+  return ticks;
+}
+
+/** A date on the chart's time axis: M/D, or YYYY/M for monthly candles. */
+export const axisDate = (date: string, unit: 'day' | 'week' | 'month') =>
+  unit === 'month'
+    ? `${date.slice(0, 4)}/${Number(date.slice(5, 7))}`
+    : `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;

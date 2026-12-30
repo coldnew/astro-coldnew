@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  axisDate,
   candles,
   candleUnit,
   dayFigures,
   type PriceRow,
+  priceTicks,
   rangeStart,
 } from './stock-sheet';
 
@@ -153,4 +155,25 @@ it("IRR over a period starts from the holding at that day's close", async () => 
   expect(
     periodFlows(trades, [], 88000, '2026-01-01', '2025-01-01', 100)
   ).toBeNull();
+});
+
+describe('priceTicks', () => {
+  it('picks round levels inside the range', () => {
+    expect(priceTicks(25.7, 27.3)).toEqual([26, 26.5, 27]);
+    expect(priceTicks(812, 1093)).toEqual([900, 1000]);
+    expect(priceTicks(0.31, 0.44)).toEqual([0.35, 0.4]);
+  });
+  it('handles a flat or empty range', () => {
+    expect(priceTicks(10, 10)).toEqual([10]);
+    expect(
+      priceTicks(Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY)
+    ).toEqual([]);
+  });
+});
+
+describe('axisDate', () => {
+  it('shortens dates for the time axis', () => {
+    expect(axisDate('2026-03-05', 'day')).toBe('3/5');
+    expect(axisDate('2026-03-05', 'month')).toBe('2026/3');
+  });
 });

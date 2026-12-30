@@ -2,12 +2,11 @@ import { ChevronLeft } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { dayText, money } from '../finance-app-model';
 import type { Shared } from './finance-types';
-import { Line } from './InvestmentAccount';
 import { type Holding, TRADE_LABELS, type Trade } from './InvestmentsTab';
 import { RANGES, type Range, signedPercent } from './investment-account';
+import { StockChart } from './StockChart';
 import { StockLogo } from './StockLogo';
 import {
-  type Candle,
   candles,
   candleUnit,
   dayFigures,
@@ -18,53 +17,6 @@ import {
   xirr,
 } from './stock-sheet';
 import { message } from './use-finance';
-
-const WIDTH = 300;
-const HEIGHT = 160;
-
-/** Candlesticks: a wick from low to high and a body from open to close. */
-function Candles({ list }: { list: Candle[] }) {
-  if (list.length < 2) return null;
-  const top = Math.max(...list.map((item) => item.high));
-  const bottom = Math.min(...list.map((item) => item.low));
-  const span = top - bottom || 1;
-  const y = (value: number) => ((top - value) / span) * HEIGHT;
-  const step = WIDTH / list.length;
-  const body = Math.max(1, step * 0.6);
-  return (
-    <svg
-      className="fin-stock-chart fin-candles"
-      viewBox={`0 -2 ${WIDTH} ${HEIGHT + 4}`}
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      {list.map((item, i) => {
-        const x = i * step + step / 2;
-        const up = item.close >= item.open;
-        return (
-          <g
-            key={item.date}
-            className={up ? 'fin-candle-up' : 'fin-candle-down'}
-          >
-            <line
-              x1={x}
-              x2={x}
-              y1={y(item.high)}
-              y2={y(item.low)}
-              vectorEffect="non-scaling-stroke"
-            />
-            <rect
-              x={x - body / 2}
-              width={body}
-              y={y(Math.max(item.open, item.close))}
-              height={Math.max(0.8, Math.abs(y(item.open) - y(item.close)))}
-            />
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
 
 const number = (value: number | null, digits = 2) =>
   value === null
@@ -206,16 +158,25 @@ export function StockSheet({
               <span className="fin-muted"> · {rangeLabel}</span>
             </p>
           )}
-          {chart === 'line' ? (
-            <Line
-              className={`fin-stock-chart ${up ? 'fin-line-up' : 'fin-line-down'}`}
-              values={shown.map((row) => Number(row.price))}
-              width={WIDTH}
-              height={HEIGHT}
-            />
-          ) : (
-            <Candles list={candles(shown, candleUnit(range))} />
-          )}
+          <StockChart
+            list={
+              chart === 'candle'
+                ? candles(shown, candleUnit(range))
+                : shown.map((row) => {
+                    const close = Number(row.price);
+                    return {
+                      date: row.date,
+                      open: close,
+                      high: close,
+                      low: close,
+                      close,
+                    };
+                  })
+            }
+            kind={chart}
+            unit={chart === 'candle' ? candleUnit(range) : 'day'}
+            up={up}
+          />
           {shown.length < 2 && (
             <p className="fin-muted">
               這段期間的價格不足；到帳戶頁「補齊歷史價格」。

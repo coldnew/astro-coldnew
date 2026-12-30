@@ -746,3 +746,19 @@ button.fin-watch-row:active { background: var(--fin-surface-muted); }
 .fin-app .fin-setup-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .fin-app .fin-setup-row > span { flex: 1 1 0; min-width: 0; }
 .fin-app .fin-setup-row:has(> input[type='checkbox']) { flex-wrap: nowrap; }
+
+/* Stock chart axes (StockChart): prices on the right, dates below, a readout above. */
+.fin-chart { display: grid; grid-template-columns: 1fr auto; margin: 8px 0 0; }
+.fin-chart-readout { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; min-height: 20px; font-size: 13px; color: var(--fin-text-muted); font-variant-numeric: tabular-nums; }
+.fin-chart-readout span:first-child { color: var(--fin-text); font-weight: 600; }
+.fin-chart-plot { touch-action: pan-y; cursor: crosshair; border-radius: 4px; }
+.fin-chart-plot:focus-visible { outline: 2px solid var(--fin-accent); outline-offset: 2px; }
+.fin-chart-grid { stroke: var(--fin-text-muted); stroke-opacity: 0.25; stroke-dasharray: 2 3; }
+.fin-chart-cursor { stroke: var(--fin-text); stroke-opacity: 0.5; }
+.fin-chart-prices { position: relative; min-width: 44px; padding-left: 6px; }
+.fin-chart-prices span, .fin-chart-dates span { position: absolute; font-size: 11px; color: var(--fin-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-chart-prices span { transform: translateY(-50%); }
+.fin-chart-dates { position: relative; height: 18px; }
+.fin-chart-dates span { top: 3px; transform: translateX(-50%); }
+.fin-chart-dates span:first-child { transform: none; }
+.fin-chart-dates span:last-child { transform: translateX(-100%); }

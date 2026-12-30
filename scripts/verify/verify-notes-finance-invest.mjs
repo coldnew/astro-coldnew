@@ -304,6 +304,19 @@ try {
     await stock.getByRole('radio', { name: '6個月' }).click();
     await stock.getByRole('radio', { name: 'K線' }).click();
     await stock.locator('.fin-candles rect').first().waitFor();
+    // Axes: price levels on the right, dates below; a picked day's figures.
+    assert(
+      (await stock.locator('.fin-chart-prices span').count()) >= 1,
+      'price axis'
+    );
+    assert.equal(await stock.locator('.fin-chart-dates span').count(), 3);
+    const readout = stock.locator('.fin-chart-readout');
+    assert.match(await readout.textContent(), /開 .*高 .*低 .*收 /);
+    const latest = await readout.textContent();
+    await stock.getByRole('slider', { name: '選擇日期' }).focus();
+    await page.keyboard.press('ArrowLeft');
+    assert.notEqual(await readout.textContent(), latest, 'arrow picks a day');
+    await stock.screenshot({ path: 'agent-screenshots/stock-chart-axes.png' });
     await stock.getByRole('tab', { name: '交易' }).click();
     await stock
       .getByRole('list', { name: '2330 交易' })
