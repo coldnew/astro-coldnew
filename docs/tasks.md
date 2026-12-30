@@ -4253,3 +4253,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-OFF04b: the prefetch always keeps `/investments`: 投資 is in the phone tab bar even without an investment account, and on the Carryseed iPhone it showed 「Load failed」 offline. Release decision: patch — part of the unreleased FIN-OFF04.
 
 - [x] FIN-OFF04c: the prefetch also keeps the watchlist's quotes (`/investments/prices`, same symbols and order as `Watchlist`), and switching 帳本 tabs clears the previous tab's error. Found on the Carryseed iPhone (投資 showed 「Load failed」 offline, and it stayed on 交易); `verify-notes-finance-entry-sheet.mjs` now opens 投資, 帳戶 and 交易 offline with a watched symbol (Chromium, Firefox). Release decision: patch — part of the unreleased FIN-OFF04.
+
+- [x] FIN-OFF06: 帳單 opens offline: the auto-post of due bills (`/schedules/run`) no longer blocks the list when the server is unreachable, and runs again next time. Found on the Carryseed iPhone; `verify-notes-finance-entry-sheet.mjs` opens 帳單 offline (Chromium, Firefox). Release decision: patch — a tab failed offline.

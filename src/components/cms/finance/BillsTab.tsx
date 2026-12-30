@@ -4,6 +4,7 @@ import { uniqueId } from '../browser-utils';
 import { type Entry, entryCategory, money } from '../finance-app-model';
 import { ask } from './ask';
 import { BillCalendar } from './BillCalendar';
+import { unreachable } from './finance-offline';
 import type { Shared } from './finance-types';
 import { addDays } from './month';
 import { RecurringSuggestions } from './RecurringSuggestions';
@@ -36,8 +37,15 @@ export function BillsTab({
       // Opening the tab records auto-post bills that came due.
       if (!ran.current) {
         ran.current = true;
-        const { posted } = await call<{ posted: number }>('/schedules/run', {});
-        if (posted && live) onSaved(`已自動記錄 ${posted} 筆到期的排程`);
+        // Offline this can't run; the list still opens, and it runs next time.
+        const run = await call<{ posted: number }>('/schedules/run', {}).catch(
+          (reason) => {
+            if (!unreachable(reason)) throw reason;
+            ran.current = false;
+          }
+        );
+        if (run?.posted && live)
+          onSaved(`已自動記錄 ${run.posted} 筆到期的排程`);
       }
       const next = await call<{
         schedules: Schedule[];

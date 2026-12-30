@@ -308,8 +308,8 @@ try {
   assert.equal(await page.locator('.fin-error').count(), 0, 'no report error');
   await tab('交易');
   await ledgerSearch.waitFor();
-  // 投資 (with a watchlist's quotes) and 帳戶 open offline without an error.
-  for (const name of ['投資', '帳戶', '交易']) {
+  // 投資 (with a watchlist's quotes), 帳戶 and 帳單 open offline without an error.
+  for (const name of ['投資', '帳戶', '帳單', '交易']) {
     await tab(name);
     await delay(1500);
     assert.deepEqual(
