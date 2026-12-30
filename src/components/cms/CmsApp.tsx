@@ -329,6 +329,7 @@ import { extendTouchTextSelection } from './touch-text-selection';
 import { requestTrash } from './trash-client';
 import { NEW_CHAT, useAiChats, useAiDrawerChat } from './use-ai-chats';
 import { useContextAnnotations } from './use-context-annotations';
+import { useDailyMonth } from './use-daily-month';
 import { useDaySwipe } from './use-day-swipe';
 import { useDraftRecovery } from './use-draft-recovery';
 import { useNetworkOnline } from './use-network-online';
@@ -1595,23 +1596,9 @@ export function CmsApp() {
   const [calendarMonth, setCalendarMonth] = useState(() =>
     dayString(new Date()).slice(0, 7)
   );
-  const [dailyDays, setDailyDays] = useState<Set<string>>(new Set());
   const [libraryTab, setLibraryTab] = useState<'chats'>();
   const { chats, visibleChats, loadChats } = useAiChats();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: posts changing may add a day
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(
-      `/api/workspace/daily/month?workspace=${encodeURIComponent(workspaceId)}&month=${calendarMonth}`,
-      { signal: controller.signal, cache: 'no-store' }
-    )
-      .then((response) => (response.ok ? response.json() : { days: [] }))
-      .then((data: { days: { day: string }[] }) =>
-        setDailyDays(new Set(data.days.map((item) => item.day)))
-      )
-      .catch(() => {});
-    return () => controller.abort();
-  }, [workspaceId, calendarMonth, allPosts]);
+  const dailyDays = useDailyMonth(workspaceId, calendarMonth, allPosts);
   const {
     preferences,
     ready: preferencesReady,
