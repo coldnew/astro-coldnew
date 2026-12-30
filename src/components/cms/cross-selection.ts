@@ -2,6 +2,7 @@ import type { YooEditor } from '@yoopta/editor';
 import {
   Editor,
   type Point,
+  type PointRef,
   type Range as SlateRange,
   Transforms,
 } from 'slate';
@@ -299,7 +300,7 @@ export function installCrossSelection(editor: YooEditor): CrossSelection {
     const range = capture();
     if (!range || editor.readOnly) return;
     const { first, last, middle } = range;
-    let caret: { id: string; slate: ReactEditor; point: Point } | undefined;
+    let caretRef: { id: string; slate: ReactEditor; ref: PointRef } | undefined;
     const join =
       first.slate &&
       last.slate &&
@@ -321,12 +322,15 @@ export function installCrossSelection(editor: YooEditor): CrossSelection {
       if (first.slate && first.point) {
         const slate = first.slate,
           point = first.point;
+        // Follows the edits: the leaf the point was in can be deleted or
+        // merged into its neighbour.
+        const ref = Editor.pointRef(slate, point, { affinity: 'backward' });
         Transforms.delete(slate, {
           at: { anchor: point, focus: Editor.end(slate, []) },
         });
         if (join && tail.length)
           Transforms.insertNodes(slate, tail, { at: Editor.end(slate, []) });
-        caret = { id: first.id, slate, point };
+        caretRef = { id: first.id, slate, ref };
       }
       if (!join && last.slate && last.point)
         Transforms.delete(last.slate, {
@@ -338,6 +342,8 @@ export function installCrossSelection(editor: YooEditor): CrossSelection {
             editor.deleteBlock({ blockId: id, focus: false });
         });
     });
+    const point = caretRef?.ref.unref();
+    const caret = caretRef && point && { ...caretRef, point };
     leave(false);
     getSelection()?.removeAllRanges();
     const target = caret;
@@ -347,8 +353,8 @@ export function installCrossSelection(editor: YooEditor): CrossSelection {
         | undefined;
       if (slate)
         try {
-          ReactEditor.focus(slate);
           Transforms.select(slate, target.point);
+          ReactEditor.focus(slate);
           editor.setPath({
             current: editor.getEditorValue()[target.id]?.meta.order,
           });
