@@ -39,7 +39,7 @@ export async function financeRequest<T>(
     }
     // No connection: a read answers with what this device saw last (FIN-OFF02).
     if (!payload && unreachable(reason)) {
-      const copy = await lastRead<T>(`${route}?${query}`);
+      const copy = await lastRead<T>(`finance:${route}?${query}`);
       if (copy !== undefined) return copy;
     }
     throw reason;
@@ -56,7 +56,7 @@ export async function financeRequest<T>(
     );
   }
   if (data === undefined) throw new Error('理財資料格式無效，請重新整理。');
-  if (!payload) void keepRead(`${route}?${query}`, data);
+  if (!payload) void keepRead(`finance:${route}?${query}`, data);
   return data as T;
 }
 

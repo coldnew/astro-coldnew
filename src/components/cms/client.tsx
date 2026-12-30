@@ -29,8 +29,11 @@ import { reportError } from './error-report';
 import { startKeyTrace } from './key-trace';
 import { NotesPwaStatus } from './NotesPwaStatus';
 import { LAUNCHER } from './notes-history';
+import { installReadCopies } from './read-copies';
 
 startKeyTrace();
+// Every screen offline: reads keep their last answer on this device.
+installReadCopies();
 
 const root = document.getElementById('cms-root');
 startAppLock();
