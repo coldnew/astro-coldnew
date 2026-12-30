@@ -235,6 +235,7 @@ try {
       }),
       false
     );
+    const size = page.viewportSize();
     await page.setViewportSize({ width: 390, height: 844 });
     assert.equal(
       await page.evaluate(
@@ -246,6 +247,8 @@ try {
     await page.screenshot({
       path: `agent-screenshots/off01-${engine.name()}.png`,
     });
+    // Back to this browser's own size: on a narrow screen the page tools move into ⋯.
+    await page.setViewportSize(size);
     await proxy.setOnline(true);
     // Another online session changes the source; the old offline copy is explicit.
     await fixture.api('page', {

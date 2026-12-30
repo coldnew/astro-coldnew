@@ -199,6 +199,7 @@ try {
       original.markdown
     );
     assert.equal(writes, 0);
+    const size = page.viewportSize();
     await page.setViewportSize({ width: 390, height: 844 });
     assert.equal(
       await page.evaluate(
@@ -210,6 +211,8 @@ try {
     await page.screenshot({
       path: `agent-screenshots/off02-${engine.name()}.png`,
     });
+    // Back to this browser's own size: on a narrow screen the page tools move into ⋯.
+    await page.setViewportSize(size);
     await handoff();
     assert.equal(
       (await fixture.api(`page?id=${original.id}`)).post.markdown,

@@ -364,6 +364,7 @@ try {
     assert(fork.offlineAttachments.items.every((item) => item.url));
     await sibling.close();
     await page.bringToFront();
+    const size = page.viewportSize();
     await page.setViewportSize({ width: 390, height: 844 });
     assert.equal(
       await page.evaluate(
@@ -375,6 +376,8 @@ try {
     await page.screenshot({
       path: `agent-screenshots/off03-${engine.name()}.png`,
     });
+    // Back to this browser's own size: on a narrow screen the page tools move into ⋯.
+    await page.setViewportSize(size);
     await page
       .getByRole('link', { name: '連線後核對並同步這份草稿', exact: true })
       .click();
