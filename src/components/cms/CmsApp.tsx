@@ -289,6 +289,7 @@ import {
   slashFeature,
   slashOpensAfter,
 } from './slash-complete';
+import { useSlashGhostPlace } from './slash-ghost';
 import { handleSlashMenuKey } from './slash-menu-keys';
 import type { SourceEditorHandle } from './source-editor';
 import { HttpError, sourceReadFailure } from './source-read-failure';
@@ -1160,71 +1161,7 @@ export function CmsApp() {
         yooptaSlash.selected
       )?.text.slice(yooptaSlash.search.trim().length) || ''
     : '';
-  const [ghostPlace, setGhostPlace] = useState<{
-    left: number;
-    top: number;
-    height: number;
-    font: {
-      fontFamily: string;
-      fontSize: string;
-      fontWeight: string;
-      fontStyle: string;
-      letterSpacing: string;
-    };
-    color: string;
-  } | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: placed again whenever the query or highlight changes
-  useLayoutEffect(() => {
-    if (!slashGhost) {
-      setGhostPlace(null);
-      return;
-    }
-    const place = () => {
-      const selection = window.getSelection();
-      const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
-      const node = range?.startContainer;
-      const element = node?.nodeType === 1 ? node : node?.parentElement;
-      // Only right after the typed query, never while an IME composes.
-      if (
-        !range?.collapsed ||
-        !(element instanceof Element) ||
-        !element.closest('.yoopta-editor') ||
-        !(range.startContainer.textContent ?? '')
-          .slice(0, range.startOffset)
-          .endsWith(yooptaSlash.search)
-      ) {
-        setGhostPlace(null);
-        return;
-      }
-      const rect = range.getClientRects()[0] ?? range.getBoundingClientRect();
-      if (!rect || (!rect.height && !rect.top)) {
-        setGhostPlace(null);
-        return;
-      }
-      const style = getComputedStyle(element);
-      setGhostPlace({
-        left: rect.right,
-        top: rect.top,
-        height: rect.height,
-        // Safari leaves the font shorthand empty; copy its parts.
-        font: {
-          fontFamily: style.fontFamily,
-          fontSize: style.fontSize,
-          fontWeight: style.fontWeight,
-          fontStyle: style.fontStyle,
-          letterSpacing: style.letterSpacing,
-        },
-        color: style.color,
-      });
-    };
-    place();
-    window.addEventListener('scroll', place, true);
-    window.addEventListener('resize', place);
-    return () => {
-      window.removeEventListener('scroll', place, true);
-      window.removeEventListener('resize', place);
-    };
-  }, [slashGhost, yooptaSlash.search, yooptaSlash.selected]);
+  const ghostPlace = useSlashGhostPlace(slashGhost, yooptaSlash.search);
 
   const loadPosts = useCallback(async () => {
     const request = ++catalogRequestRef.current;
