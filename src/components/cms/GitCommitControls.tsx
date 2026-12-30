@@ -52,13 +52,15 @@ export function GitCommitControls({
   const generation = useRef(0);
   const [error, setError] = useState('');
   const selection = JSON.stringify(paths);
+  // A new selection drops the plan. Unsaved edits only disable 確認 (a brief
+  // reload must not lose the reviewed plan and message); the server refuses
+  // a plan the files no longer match.
   useEffect(() => {
     void selection;
-    void unsaved;
     generation.current++;
     setPlan(undefined);
     setError('');
-  }, [selection, unsaved]);
+  }, [selection]);
   useEffect(
     () => () => {
       generation.current++;
