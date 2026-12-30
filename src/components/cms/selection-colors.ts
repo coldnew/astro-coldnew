@@ -334,6 +334,30 @@ export function restoreColorSelection(
   };
   // Slate first synchronizes the focused host; the native cross-block range is
   // restored afterwards without moving keyboard focus away from the text.
-  if (parts.length > 1) requestAnimationFrame(paint);
-  else paint();
+  if (parts.length > 1) {
+    requestAnimationFrame(paint);
+    keepCrossSelection(paint);
+  } else paint();
+}
+
+/**
+ * CI-FLAKY03: a block that re-renders soon after (the save's answer) can make
+ * Slate drop the native cross-block range. For a moment, a selection that
+ * empties without the person touching anything is painted again.
+ */
+function keepCrossSelection(paint: () => void, ms = 1500) {
+  const stop = () => {
+    clearTimeout(timer);
+    document.removeEventListener('selectionchange', check);
+    for (const type of ['pointerdown', 'keydown'])
+      document.removeEventListener(type, stop, true);
+  };
+  const check = () => {
+    const selection = window.getSelection();
+    if (!selection?.rangeCount || selection.isCollapsed) paint();
+  };
+  const timer = setTimeout(stop, ms);
+  document.addEventListener('selectionchange', check);
+  for (const type of ['pointerdown', 'keydown'])
+    document.addEventListener(type, stop, true);
 }
