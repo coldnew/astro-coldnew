@@ -4,6 +4,7 @@ import {
 } from '../../lib/image-carousel';
 import { isVideoSrc } from '../../lib/image-files';
 import { printKnowledge } from '../../lib/knowledge-syntax';
+import { getImageAlt } from './post-values';
 
 export function imageProps(src = '', alt = '', title = '') {
   return {
@@ -15,6 +16,22 @@ export function imageProps(src = '', alt = '', title = '') {
     bgColor: null,
     fit: null,
     sizes: { width: 0, height: 0 },
+  };
+}
+
+/** The editor's image element for an uploaded file, alt text from its name. */
+export function uploadedImageElement(
+  image: { url: string; fileName: string },
+  id: string
+) {
+  return {
+    id,
+    type: 'image',
+    children: [{ text: '' }],
+    props: {
+      ...imageProps(image.url, getImageAlt(image.fileName)),
+      nodeType: 'void',
+    },
   };
 }
 

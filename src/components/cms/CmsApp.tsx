@@ -149,7 +149,7 @@ import {
 import { GitPanel } from './GitPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { InlineAi } from './InlineAi';
-import { imageProps } from './image-model';
+import { imageProps, uploadedImageElement } from './image-model';
 import { ImeComposition, ImeHeld } from './ime-composition';
 import { planIncrementalMdx } from './incremental-mdx';
 import {
@@ -5614,15 +5614,9 @@ export function CmsApp() {
                 props: {
                   variant: uploaded.length === 2 ? 'side-by-side' : 'basic',
                 },
-                children: uploaded.map((image) => ({
-                  id: uniqueId(),
-                  type: 'image',
-                  children: [{ text: '' }],
-                  props: {
-                    ...imageProps(image.url, getImageAlt(image.fileName)),
-                    nodeType: 'void',
-                  },
-                })),
+                children: uploaded.map((image) =>
+                  uploadedImageElement(image, uniqueId())
+                ),
               },
             ],
           },
@@ -5633,17 +5627,7 @@ export function CmsApp() {
             editor.insertBlock('Image', {
               at: at + index,
               blockData: {
-                value: [
-                  {
-                    id: uniqueId(),
-                    type: 'image',
-                    children: [{ text: '' }],
-                    props: {
-                      ...imageProps(image.url, getImageAlt(image.fileName)),
-                      nodeType: 'void',
-                    },
-                  },
-                ],
+                value: [uploadedImageElement(image, uniqueId())],
               },
             });
         });

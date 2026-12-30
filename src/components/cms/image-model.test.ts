@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { writeImage } from './image-model';
+import { uploadedImageElement, writeImage } from './image-model';
 import { loadMdx, saveMdx } from './mdx-adapter';
 import { noteImageUrl } from './page-context';
 
@@ -204,4 +204,21 @@ test('a video slide is written as NoteImage in MDX, never as a markdown image', 
     '<NoteImage src="clip.mp4" alt="海" />'
   );
   expect(writeImage({ src: 'a.png', alt: '' }, 'mdx')).toBe('![](a.png)');
+});
+
+test('uploadedImageElement makes a void image with alt text from the file name', () => {
+  const element = uploadedImageElement(
+    { url: '/a/my-trip_photo.jpg', fileName: 'my-trip_photo.jpg' },
+    'x1'
+  );
+  expect(element).toMatchObject({
+    id: 'x1',
+    type: 'image',
+    children: [{ text: '' }],
+    props: {
+      src: '/a/my-trip_photo.jpg',
+      alt: 'my trip photo',
+      nodeType: 'void',
+    },
+  });
 });
