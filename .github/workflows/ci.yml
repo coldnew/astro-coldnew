@@ -108,13 +108,15 @@ jobs:
 
   browser:
     # The editor checks drive real text selection and IME in Chromium, Firefox
-    # and WebKit; they are written against macOS, where the notes are used.
+    # and WebKit. They run on Linux: hosted macOS runners were often not
+    # available at all (jobs cancelled after waiting). Run them on macOS
+    # locally before a release.
     # Advisory until they are stable on hosted runners: failures are annotated
     # but do not fail the run or block a release. Run them locally before a
     # release.
     continue-on-error: true
     timeout-minutes: 120
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout complete source history
         uses: actions/checkout@v5
@@ -136,8 +138,11 @@ jobs:
       - name: Install dependencies
         run: rtk proxy npm ci
 
+      - name: Install video tools and CJK fonts
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-cjk
+
       - name: Install browsers for verification
-        run: rtk proxy npx playwright install chromium firefox webkit
+        run: rtk proxy npx playwright install --with-deps chromium firefox webkit
 
       - name: Verify standalone notes and publication isolation
         # The verify:notes manifest, one check at a time, continuing past
