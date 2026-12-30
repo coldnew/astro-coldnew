@@ -42,7 +42,8 @@ try {
   const pageCount = async () =>
     (await api('pages?markdown=0')).posts.filter((post) => !post.deletedAt)
       .length;
-  const now = new Date();
+  // The diary's day starts at 4 AM (DIARY_DAY_START_HOUR in date-mention.ts).
+  const now = new Date(Date.now() - 4 * 3_600_000);
   const pad = (n) => String(n).padStart(2, '0');
   const monthDay = `${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const year = now.getFullYear();
