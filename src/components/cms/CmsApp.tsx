@@ -155,7 +155,11 @@ import {
 import { GitPanel } from './GitPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { InlineAi } from './InlineAi';
-import { imageProps, uploadedImageElement } from './image-model';
+import {
+  imageProps,
+  uploadedCarouselElement,
+  uploadedImageElement,
+} from './image-model';
 import { ImeComposition, ImeHeld } from './ime-composition';
 import { planIncrementalMdx } from './incremental-mdx';
 import {
@@ -5533,15 +5537,15 @@ export function CmsApp() {
     }
   };
   /** `replace`: an empty image block the new images take the place of. */
+  // Videos go in as playable media too, the same way the picker adds them.
+  const isMedia = (file: File) => isImageFile(file) || isVideoFile(file);
   const handleImageFiles = async (
     files: File[],
     replace?: string,
     /** The photo already in the block, kept first when pictures are added to it. */
     keep: UploadedImage[] = []
   ) => {
-    const images = files.filter(
-      (file) => isImageFile(file) || isVideoFile(file)
-    );
+    const images = files.filter(isMedia);
     if (
       !images.length ||
       uploadingRef.current ||
@@ -5567,25 +5571,10 @@ export function CmsApp() {
       }
       const carousel = uploaded.length > 1 && !selectedPath.endsWith('.md');
       if (visual && carousel)
-        // Several images at once become one carousel, not a long column.
         editor.insertBlock('ImageCarousel', {
           at,
           focus: false,
-          blockData: {
-            value: [
-              {
-                id: uniqueId(),
-                type: 'image-carousel',
-                // Two images read best next to each other; more become a carousel.
-                props: {
-                  variant: uploaded.length === 2 ? 'side-by-side' : 'basic',
-                },
-                children: uploaded.map((image) =>
-                  uploadedImageElement(image, uniqueId())
-                ),
-              },
-            ],
-          },
+          blockData: { value: [uploadedCarouselElement(uploaded, uniqueId)] },
         });
       else if (visual) {
         editor.batchOperations(() => {
@@ -5617,8 +5606,6 @@ export function CmsApp() {
     }
   };
 
-  // Videos go in as playable media too, the same way the picker adds them.
-  const isMedia = (file: File) => isImageFile(file) || isVideoFile(file);
   const getImageFiles = (files: FileList | null) =>
     Array.from(files ?? []).filter(isMedia);
 

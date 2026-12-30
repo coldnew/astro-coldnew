@@ -35,6 +35,22 @@ export function uploadedImageElement(
   };
 }
 
+/**
+ * The carousel element for several uploads at once: two side by side, more
+ * as a carousel, so they don't become a long column.
+ */
+export function uploadedCarouselElement(
+  images: { url: string; fileName: string }[],
+  id: () => string
+) {
+  return {
+    id: id(),
+    type: 'image-carousel',
+    props: { variant: images.length === 2 ? 'side-by-side' : 'basic' },
+    children: images.map((image) => uploadedImageElement(image, id())),
+  };
+}
+
 /** Only a standalone image or our literal image component is reversible. */
 export function readImage(node: any, allowJsx: boolean) {
   if (

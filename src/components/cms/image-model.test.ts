@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
-import { uploadedImageElement, writeImage } from './image-model';
+import {
+  uploadedCarouselElement,
+  uploadedImageElement,
+  writeImage,
+} from './image-model';
 import { loadMdx, saveMdx } from './mdx-adapter';
 import { noteImageUrl } from './page-context';
 
@@ -221,4 +225,20 @@ test('uploadedImageElement makes a void image with alt text from the file name',
       nodeType: 'void',
     },
   });
+});
+
+test('several uploads become one carousel: two side by side, more as a carousel', () => {
+  let n = 0;
+  const id = () => `id${n++}`;
+  const image = { url: '/a.png', fileName: 'a.png' };
+  const two = uploadedCarouselElement([image, image], id);
+  expect(two).toMatchObject({
+    id: 'id0',
+    type: 'image-carousel',
+    props: { variant: 'side-by-side' },
+  });
+  expect(two.children.map((child) => child.id)).toEqual(['id1', 'id2']);
+  expect(uploadedCarouselElement([image, image, image], id).props.variant).toBe(
+    'basic'
+  );
 });
