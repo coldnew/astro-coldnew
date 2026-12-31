@@ -293,7 +293,13 @@ export function CompanionEditor({
             }
           />
           {companion && (
-            <div className="companion-delete">
+            <div
+              className="companion-delete"
+              // The confirm step opens below the fold on the phone.
+              ref={(node) => {
+                if (confirmDelete) node?.scrollIntoView({ block: 'end' });
+              }}
+            >
               {confirmDelete ? (
                 <>
                   <p>

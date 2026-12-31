@@ -94,10 +94,14 @@ test('companions: files per companion, one MDX per day, memory, touch, model and
 
   // Memory edited by the user; a deleted companion goes to .trash.
   expect(
-    await companions.setMemory('wakaba', [' 喜歡  拉麵 ', '', '養貓'])
-  ).toEqual(['喜歡 拉麵', '養貓']);
+    await companions.setMemory('wakaba', [
+      ' 喜歡  拉麵 ',
+      '',
+      '2026-12-30 養貓',
+    ])
+  ).toEqual(['2027-01-01 喜歡 拉麵', '2026-12-30 養貓']);
   expect(await readFile(path.join(root, 'wakaba', 'memory.md'), 'utf8')).toBe(
-    '- 喜歡 拉麵\n- 養貓\n'
+    '- 2027-01-01 喜歡 拉麵\n- 2026-12-30 養貓\n'
   );
   const extra = await companions.save({ name: '暫時' });
   await companions.remove(extra.id);

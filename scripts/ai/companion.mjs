@@ -271,9 +271,14 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
     await profile(id);
     if (!Array.isArray(lines)) throw new ContentError('記憶格式不正確');
     if (lines.length > 500) throw new ContentError('記憶太多（最多 500 行）');
+    const today = diaryToday(now());
+    // Lines carry the day they were learned, like the ones she saves.
     const kept = lines
       .map((line) => String(line).replace(/\s+/g, ' ').trim().slice(0, 300))
-      .filter(Boolean);
+      .filter(Boolean)
+      .map((line) =>
+        /^\d{4}-\d{2}-\d{2} /.test(line) ? line : `${today} ${line}`
+      );
     await serial(`${id}/memory`, () =>
       writeAtomic(
         path.join(folder(id), 'memory.md'),

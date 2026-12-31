@@ -325,7 +325,7 @@
   height: 100%;
 }
 .companion-editor-form {
-  padding: 0 16px 32px;
+  padding: 0 16px calc(32px + env(safe-area-inset-bottom));
 }
 .companion-group {
   margin: 0;
