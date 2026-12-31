@@ -47,7 +47,7 @@
 - [x] COMP04 聲音：用系統語音（`speechSynthesis`，zh-TW）念台詞，嘴巴跟著動；可靜音（記在本機）。
 - [ ] COMP05 串流回覆：台詞逐字出現、邊收邊念（現在等整句）。
 - [ ] COMP06 語音輸入：原生 `SFSpeechRecognizer` bridge，按住說話；說話時打斷角色（barge-in）。
-- [ ] COMP07 記憶管理：在對話紀錄裡刪改 `memory.md` 的行（現在只能看）。
+- [x] COMP07 記憶管理：對話紀錄的「記得的事」可以忘記某一行或新增一行（`POST /api/companion/memory` 整份寫回 `memory.md`）。
 - [ ] COMP08 主動搭話：打開 App 時依時間與上次聊天問候；可選用本機通知（App 的 bridge）。
 - [ ] COMP09 和工作區連動：經同意後讀今天的日記摘要、待辦，聊天時自然提到（只讀，不寫）。
 - [ ] COMP10 three.js 角色：VRM 模型（使用者自備或 VRoid 自製）、同一組 props；表情用 blendshape，嘴型用 `aa/ih/ou`。
@@ -58,7 +58,7 @@
 - [x] COMP16 一天一檔：`<id>/YYYY-MM-DD.mdx`；對話紀錄可選日期（手機全螢幕，寬螢幕側欄），並列出記得的事。
 - [ ] COMP17 更多外觀：服裝款式、表情強度、背景場景；或上傳自己的 2D 立繪分層（PNG 各部位）。
 - [ ] COMP18 好感度與關係：依互動累積、影響語氣（像 Grok companions），存在 `profile.md`。
-- [ ] COMP19 刪除與封存伴侶：移到工作區垃圾桶，可還原。
+- [x] COMP19 刪除伴侶：編輯畫面「刪除伴侶」→ 確認後整個資料夾移到 `companion/.trash/<id>-<時間>`，搬回來就還原（`POST /api/companion/delete`）。
 - [ ] COMP12 觸覺與動作：觸摸時 `UIImpactFeedbackGenerator`；待機小動作（歪頭、揮手）。
 
 ## 驗證

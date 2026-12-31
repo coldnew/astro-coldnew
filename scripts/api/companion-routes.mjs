@@ -93,6 +93,27 @@ export function createCompanionRoutes({
         post(req, res, (payload, signal) => companions.say(payload, signal)),
     },
     {
+      // What a companion remembers, as edited by the user.
+      method: 'POST',
+      path: '/api/companion/memory',
+      handler: ({ req, res }) =>
+        post(req, res, async (payload) => ({
+          memories: await companions.setMemory(
+            String(payload.id ?? ''),
+            payload.memories
+          ),
+        })),
+    },
+    {
+      method: 'POST',
+      path: '/api/companion/delete',
+      handler: ({ req, res }) =>
+        post(req, res, async (payload) => {
+          await companions.remove(String(payload.id ?? ''));
+          return { companions: await companions.list() };
+        }),
+    },
+    {
       method: 'POST',
       path: '/api/companion/save',
       handler: ({ req, res }) =>

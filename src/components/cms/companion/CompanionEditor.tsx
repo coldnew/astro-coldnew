@@ -34,12 +34,15 @@ export function CompanionEditor({
   defaultModel,
   onSaved,
   onCancel,
+  onDeleted,
 }: {
   companion?: Companion;
   defaultModel: string;
   onSaved: (companion: Companion) => void;
   onCancel: () => void;
+  onDeleted: (companions: Companion[]) => void;
 }) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState<Omit<Companion, 'id'> & { id?: string }>(
     () =>
       companion ?? {
@@ -82,6 +85,25 @@ export function CompanionEditor({
     } catch (reason) {
       setError(errorText(reason));
     } finally {
+      setSaving(false);
+    }
+  };
+  const remove = async () => {
+    if (!companion) return;
+    setSaving(true);
+    setError('');
+    try {
+      const { companions } = await fetchJson<{ companions: Companion[] }>(
+        '/api/companion/delete',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: companion.id }),
+        }
+      );
+      onDeleted(companions);
+    } catch (reason) {
+      setError(errorText(reason));
       setSaving(false);
     }
   };
@@ -270,6 +292,41 @@ export function CompanionEditor({
               setDraft({ ...draft, persona: event.target.value })
             }
           />
+          {companion && (
+            <div className="companion-delete">
+              {confirmDelete ? (
+                <>
+                  <p>
+                    刪除「{companion.name}」？設定、記憶與對話會移到
+                    companion/.trash，要還原時把資料夾搬回來。
+                  </p>
+                  <button
+                    type="button"
+                    className="companion-row-button companion-danger"
+                    disabled={saving}
+                    onClick={() => void remove()}
+                  >
+                    確定刪除
+                  </button>
+                  <button
+                    type="button"
+                    className="companion-row-button"
+                    onClick={() => setConfirmDelete(false)}
+                  >
+                    取消
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="companion-row-button companion-danger"
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  刪除伴侶
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </section>

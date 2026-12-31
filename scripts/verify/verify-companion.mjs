@@ -4,7 +4,7 @@
 // <id>/YYYY-MM-DD.mdx; a new companion gets its own look and model; the
 // day's log shows the talk; offline it says so calmly.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import path from 'node:path';
 import { chromium, devices, firefox } from 'playwright';
@@ -139,7 +139,23 @@ try {
     await page.getByRole('button', { name: '對話紀錄' }).click();
     const log = page.getByRole('complementary', { name: '對話紀錄' });
     await log.getByText('嘿嘿，好舒服。').waitFor();
-    await log.getByText(/記得的事/).waitFor();
+    // Memories can be forgotten and added; memory.md follows.
+    await log.getByText(/記得的事/).click();
+    await log.getByRole('textbox', { name: '新增記得的事' }).fill('喜歡拉麵');
+    await log.getByRole('button', { name: '加入' }).click();
+    await log.getByRole('button', { name: /^忘記：.*麻糬/ }).click();
+    const memoryFile = path.join(
+      fixture.root,
+      'companion',
+      'wakaba',
+      'memory.md'
+    );
+    await until(
+      () => readFile(memoryFile, 'utf8'),
+      (text) => text.includes('喜歡拉麵') && !text.includes('麻糬'),
+      { label: `${name}: memory edited` }
+    );
+    await log.getByText('記得的事（1）').waitFor();
     await log.getByRole('button', { name: '完成' }).click();
 
     // A second companion: own name, look and model on the private server.
@@ -168,6 +184,28 @@ try {
       .getByRole('button', { name: '若葉' })
       .click();
     await page.getByRole('heading', { name: '若葉' }).waitFor();
+
+    // Deleting a companion moves her folder to companion/.trash.
+    await page.getByRole('button', { name: '若葉' }).click();
+    await page
+      .getByRole('dialog', { name: '選擇伴侶' })
+      .getByRole('button', { name: other })
+      .click();
+    await page.getByRole('button', { name: '編輯伴侶' }).click();
+    await page.getByRole('button', { name: '刪除伴侶' }).click();
+    await page.getByRole('button', { name: '確定刪除' }).click();
+    await page.getByRole('heading', { name: '若葉' }).waitFor();
+    const { companions } = await (
+      await fetch(`${fixture.origin}/api/companion`)
+    ).json();
+    assert.ok(
+      !companions.some((c) => c.name === other),
+      `${name}: deleted companion is gone`
+    );
+    const trashed = await readdir(
+      path.join(fixture.root, 'companion', '.trash')
+    );
+    assert.ok(trashed.length >= 1, `${name}: deleted companion kept in .trash`);
     assert.deepEqual(errors, [], `${name}: page errors`);
     await browser.close();
     console.log(`${name}: companion passed`);

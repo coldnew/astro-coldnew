@@ -262,6 +262,47 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
       .filter(Boolean);
   }
 
+  /**
+   * Replaces what a companion remembers (the user deleted or added lines).
+   * @param {string} id
+   * @param {unknown} lines
+   */
+  async function setMemory(id, lines) {
+    await profile(id);
+    if (!Array.isArray(lines)) throw new ContentError('記憶格式不正確');
+    if (lines.length > 500) throw new ContentError('記憶太多（最多 500 行）');
+    const kept = lines
+      .map((line) => String(line).replace(/\s+/g, ' ').trim().slice(0, 300))
+      .filter(Boolean);
+    await serial(`${id}/memory`, () =>
+      writeAtomic(
+        path.join(folder(id), 'memory.md'),
+        kept.map((line) => `- ${line}\n`).join('')
+      )
+    );
+    return kept;
+  }
+
+  /**
+   * Moves a companion's folder to `companion/.trash/` (hidden from the
+   * list); moving it back restores everything.
+   * @param {string} id
+   */
+  async function remove(id) {
+    await profile(id);
+    await serial(id, async () => {
+      await mkdir(path.join(root, '.trash'), { recursive: true });
+      await rename(
+        folder(id),
+        path.join(
+          root,
+          '.trash',
+          `${id}-${now().toISOString().replace(/[:.]/g, '-')}`
+        )
+      );
+    });
+  }
+
   /** Days with conversation, newest first. @param {string} id */
   async function days(id) {
     const names = await readdir(folder(id)).catch(() => []);
@@ -391,6 +432,8 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
     save,
     profile,
     memory,
+    setMemory,
+    remove,
     days,
     day,
     say,

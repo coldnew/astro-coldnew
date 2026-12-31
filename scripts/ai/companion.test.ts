@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -91,6 +91,21 @@ test('companions: files per companion, one MDX per day, memory, touch, model and
   await companions.save({ ...mio, name: '澪醬' });
   expect((await companions.profile(mio.id)).name).toBe('澪醬');
   expect(await companions.days(mio.id)).toHaveLength(1);
+
+  // Memory edited by the user; a deleted companion goes to .trash.
+  expect(
+    await companions.setMemory('wakaba', [' 喜歡  拉麵 ', '', '養貓'])
+  ).toEqual(['喜歡 拉麵', '養貓']);
+  expect(await readFile(path.join(root, 'wakaba', 'memory.md'), 'utf8')).toBe(
+    '- 喜歡 拉麵\n- 養貓\n'
+  );
+  const extra = await companions.save({ name: '暫時' });
+  await companions.remove(extra.id);
+  expect((await companions.list()).map((c) => c.id)).not.toContain(extra.id);
+  const trash = await readdir(path.join(root, '.trash'));
+  expect(trash).toHaveLength(1);
+  expect(trash[0].startsWith(extra.id)).toBe(true);
+  await expect(companions.remove('.trash')).rejects.toThrow('找不到');
 
   fail = true;
   const failed = await companions.say({ companionId: 'wakaba', text: '在嗎' });

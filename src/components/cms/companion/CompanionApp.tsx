@@ -19,6 +19,7 @@ import {
 import { errorText, fetchJson } from '../request-utils';
 import { Avatar2D, type Emotion, type TouchPart } from './Avatar2D';
 import { CompanionEditor } from './CompanionEditor';
+import { CompanionMemories } from './CompanionMemories';
 import { speak } from './companion-speech';
 import type {
   Companion,
@@ -200,6 +201,13 @@ export function CompanionApp() {
           companion={editing === 'current' ? current : undefined}
           defaultModel={state.defaultModel}
           onCancel={() => setEditing(undefined)}
+          onDeleted={(companions) => {
+            stopSpeech.current();
+            setState({ ...state, companions });
+            setCurrentId(companions[0]?.id ?? '');
+            localStorage.setItem(CURRENT_KEY, companions[0]?.id ?? '');
+            setEditing(undefined);
+          }}
           onSaved={(saved) => {
             setState({
               ...state,
@@ -340,15 +348,12 @@ export function CompanionApp() {
             messages={day?.chat.messages ?? []}
             name={current?.name ?? ''}
           />
-          {(day?.memories.length ?? 0) > 0 && (
-            <details className="companion-memories">
-              <summary>記得的事（{day?.memories.length}）</summary>
-              <ul>
-                {day?.memories.map((fact) => (
-                  <li key={fact}>{fact}</li>
-                ))}
-              </ul>
-            </details>
+          {current && day && (
+            <CompanionMemories
+              companionId={current.id}
+              memories={day.memories}
+              onChange={(memories) => setDay({ ...day, memories })}
+            />
           )}
         </aside>
       </div>
