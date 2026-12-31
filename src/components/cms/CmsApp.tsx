@@ -3325,6 +3325,10 @@ export function CmsApp() {
   }, [editor, yooptaSlash.open, syncYooptaSlashSearch]);
 
   const slashAnchorRef = useRef<DOMRect | null>(null);
+  // Set in the opening frame: a "/" both keyed and input asks twice in one
+  // frame, and a second open a frame later would undo an Esc in between.
+  const slashOpenRef = useRef(false);
+  slashOpenRef.current = yooptaSlash.open;
   const openYooptaSlash = useCallback((target: HTMLElement, search = '') => {
     slashBlockRef.current =
       target.closest<HTMLElement>('[data-yoopta-block-id]')?.dataset
@@ -3344,6 +3348,7 @@ export function CmsApp() {
           ? rangeRect
           : fallbackRect;
       slashAnchorRef.current = rect;
+      slashOpenRef.current = true;
       setYooptaSlash({
         open: true,
         search,
@@ -5288,7 +5293,7 @@ export function CmsApp() {
    * or insert "/" through the input method.
    */
   const openSlashFromInput = (target: HTMLElement) => {
-    if (yooptaSlash.open) return;
+    if (slashOpenRef.current) return;
     const id = target.closest<HTMLElement>('[data-yoopta-block-id]')?.dataset
       .yooptaBlockId;
     const slate = id ? editor.blockEditorsMap[id] : undefined;
