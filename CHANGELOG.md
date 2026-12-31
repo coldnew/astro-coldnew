@@ -6,6 +6,7 @@
 
 ### 新功能
 
+- iOS App 支援 iPad：以原生 iPad 全螢幕執行，可橫向、直向，也能用分割畫面與幕前調度；iPhone 仍維持直向。有 Touch ID 的裝置（例如 iPad Air）登入按鈕顯示「使用 Touch ID 登入」。
 - 部落格：每篇公開文章結尾加上「Buy me a coffee」支持連結（連到 buymeacoffee.com/coldnew）。用一般連結，不載入 Buy Me a Coffee 的外部 script；草稿預覽不顯示。在電腦與平板寬度另外顯示 QR code（SVG，任何大小都清晰、深色模式也能掃），方便用手機掃描；手機寬度只留按鈕。
 
 ### 改進

@@ -22,6 +22,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         [
           "app": "ios",
           "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
+          "biometry": AppKey.biometryName,
         ], nil)
     case "hasKey":
       replyHandler(AppKey.exists ? "saved" : AppKey.available ? "none" : "unavailable", nil)
@@ -31,7 +32,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     case "unlock":
       Task { @MainActor in
         if let key = await AppKey.unlock() { replyHandler(key, nil) } else {
-          replyHandler(nil, "已取消 Face ID")
+          replyHandler(nil, "已取消 \(AppKey.biometryName)")
         }
       }
     case "upload":

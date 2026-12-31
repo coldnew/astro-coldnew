@@ -34,9 +34,13 @@ targets:
             UIApplicationShortcutItemTitle: 帳本
             UIApplicationShortcutItemIconSymbolName: dollarsign.circle
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # iPad: every orientation, which Split View and Stage Manager also need.
+        UISupportedInterfaceOrientations~ipad:
+          [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.coldnew.notes
         # Same picture as the /app launcher (notes/icons/app.svg).
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        TARGETED_DEVICE_FAMILY: "1"
+        # iPhone and iPad.
+        TARGETED_DEVICE_FAMILY: "1,2"

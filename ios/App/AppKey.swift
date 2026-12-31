@@ -28,6 +28,17 @@ enum AppKey {
     LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
   }
 
+  /// What this device calls its biometrics: an iPad Air has Touch ID.
+  static var biometryName: String {
+    let context = LAContext()
+    _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+    switch context.biometryType {
+    case .touchID: return "Touch ID"
+    case .opticID: return "Optic ID"
+    default: return "Face ID"
+    }
+  }
+
   /// True when a key is kept, without asking for Face ID.
   static var exists: Bool {
     let context = LAContext()

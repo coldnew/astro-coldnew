@@ -718,6 +718,13 @@ const LOGIN_PAGE = `<!doctype html>
   const ask = (message) => native.postMessage(message);
   // 'saved', 'none' (Face ID ready, no key yet) or 'unavailable'.
   const keyState = native ? ask({ type: 'hasKey' }).catch(() => 'unavailable') : null;
+  // An iPad has Touch ID, an iPhone Face ID: the app says which.
+  if (native)
+    ask({ type: 'ping' })
+      .then(({ biometry }) => {
+        if (biometry) passkey.textContent = '使用 ' + biometry + ' 登入';
+      })
+      .catch(() => {});
   if (native)
     keyState.then((state) => {
       passkey.hidden = state !== 'saved';
