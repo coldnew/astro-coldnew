@@ -379,6 +379,27 @@
   color: var(--companion-muted);
   font-size: 11px;
 }
+.companion-focus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 12px;
+  padding: 0 4px 0 14px;
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--companion-card);
+  color: var(--companion-ink);
+  font-variant-numeric: tabular-nums;
+}
+.companion-focus button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--companion-tint);
+  font: inherit;
+}
 .companion-queued p {
   opacity: 0.6;
 }

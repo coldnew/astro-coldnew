@@ -6,7 +6,7 @@ import { CompanionCall } from './CompanionCall';
 import { CompanionEditor } from './CompanionEditor';
 import { CompanionList } from './CompanionList';
 import { CompanionMemories } from './CompanionMemories';
-import { CompanionThread } from './CompanionThread';
+import { CompanionThread, STARTERS } from './CompanionThread';
 import { companionGreeting } from './companion-greeting';
 import { speak } from './companion-speech';
 import type {
@@ -19,6 +19,11 @@ const MUTE_KEY = 'companion-muted';
 const CURRENT_KEY = 'companion-current';
 const SCREEN_KEY = 'companion-screen';
 const SCENE_KEY = 'companion-scenes';
+// 陪我專心一下: a 25-minute timer; she says when it is over (COMP30).
+const FOCUS_KEY = 'companion-focus';
+const FOCUS_MINUTES = 25;
+type Focus = { id: string; end: number };
+const FOCUS_STARTER = STARTERS[2];
 type Screen = 'list' | 'thread' | 'call';
 
 const offline = (reason: unknown) =>
@@ -60,6 +65,19 @@ export function CompanionApp() {
       return {};
     }
   });
+  const [focus, setFocusState] = useState<Focus | undefined>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(FOCUS_KEY) ?? 'null') ?? undefined;
+    } catch {
+      return undefined;
+    }
+  });
+  const setFocus = (next?: Focus) => {
+    setFocusState(next);
+    if (next) localStorage.setItem(FOCUS_KEY, JSON.stringify(next));
+    else localStorage.removeItem(FOCUS_KEY);
+  };
+  const [clock, setClock] = useState(() => Date.now());
   const [waiting, setWaiting] = useState(false);
   // Texts typed while she is replying, sent one by one afterwards.
   const [queued, setQueued] = useState<string[]>([]);
@@ -178,7 +196,7 @@ export function CompanionApp() {
       : greeting || `嗨，我是${current?.name ?? '……'}。`);
 
   const send = async (
-    payload: { text?: string; touch?: TouchPart },
+    payload: { text?: string; touch?: TouchPart | 'focus' },
     via: 'text' | 'call'
   ) => {
     if (waiting || !current) return;
@@ -230,6 +248,11 @@ export function CompanionApp() {
       if (reply?.error) {
         setEmotion('sad');
       } else {
+        if (payload.text === FOCUS_STARTER)
+          setFocus({
+            id: current.id,
+            end: Date.now() + FOCUS_MINUTES * 60_000,
+          });
         setEmotion(data.emotion);
         // Only a call speaks; the thread stays quiet.
         if (via === 'call')
@@ -256,6 +279,19 @@ export function CompanionApp() {
     setQueued(rest);
     void send({ text: next }, 'text');
   }, [waiting, queued]);
+
+  useEffect(() => {
+    if (!focus) return;
+    const tick = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, [focus]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fires once when the timer runs out.
+  useEffect(() => {
+    if (!focus || clock < focus.end || waiting || current?.id !== focus.id)
+      return;
+    setFocus(undefined);
+    void send({ touch: 'focus' }, 'text');
+  }, [clock, focus, waiting, current?.id]);
 
   const open = (id: string) => {
     localStorage.setItem(CURRENT_KEY, id);
@@ -355,6 +391,12 @@ export function CompanionApp() {
             notice={notice}
             onEarlier={() => void loadEarlier()}
             queued={queued}
+            focusLeft={
+              focus?.id === current.id
+                ? Math.max(0, focus.end - clock)
+                : undefined
+            }
+            onStopFocus={() => setFocus(undefined)}
             onSend={(text) =>
               waiting
                 ? setQueued((old) => [...old, text])

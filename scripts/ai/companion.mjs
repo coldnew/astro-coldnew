@@ -31,6 +31,8 @@ const TOUCHES = /** @type {Record<string, string>} */ ({
   head: '（輕輕摸了摸你的頭）',
   face: '（戳了戳你的臉頰）',
   body: '（拍了拍你的肩膀）',
+  // Not a touch: the focus timer ran out (COMP30).
+  focus: '（陪你專心的 25 分鐘到了，提醒我休息一下）',
 });
 
 /** How a companion looks and sounds; the app draws and voices it. */

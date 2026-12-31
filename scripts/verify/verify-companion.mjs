@@ -241,6 +241,31 @@ try {
     await otherThread.getByText('麻糬好可愛！').waitFor();
     assert.equal(JSON.parse(prompts.at(-1)).model, 'other-model');
 
+    // 陪我專心一下 starts a timer; when it runs out she is told.
+    await otherThread
+      .getByRole('textbox', { name: '想說的話' })
+      .fill('陪我專心一下');
+    await otherThread.getByRole('textbox', { name: '想說的話' }).press('Enter');
+    await otherThread
+      .getByRole('timer', { name: '專心剩下的時間' })
+      .getByText(/專心中 · 2[45]:/)
+      .waitFor();
+    // Shorten the timer to two seconds; it is read back after a reload.
+    await page.evaluate(() => {
+      const focus = JSON.parse(localStorage.getItem('companion-focus') ?? '{}');
+      localStorage.setItem(
+        'companion-focus',
+        JSON.stringify({ ...focus, end: Date.now() + 2000 })
+      );
+    });
+    await page.reload();
+    await until(
+      () => prompts.at(-1) ?? '',
+      (body) => body.includes('25 分鐘到了'),
+      { label: `${name}: told when the focus time is over` }
+    );
+    await otherThread.getByRole('timer').waitFor({ state: 'detached' });
+
     // Deleting a companion moves her folder to companion/.trash.
     await otherThread.getByRole('button', { name: '編輯伴侶' }).click();
     await page.getByRole('button', { name: '刪除伴侶' }).click();

@@ -84,6 +84,8 @@ export function CompanionThread({
   pending,
   waiting,
   queued = [],
+  focusLeft,
+  onStopFocus,
   notice,
   onEarlier,
   onSend,
@@ -101,6 +103,9 @@ export function CompanionThread({
   waiting: boolean;
   /** Sent after her reply; typing never waits for her. */
   queued?: string[];
+  /** Milliseconds left on 陪我專心一下, when it runs for her. */
+  focusLeft?: number;
+  onStopFocus?: () => void;
   notice: string;
   onEarlier: () => void;
   onSend: (text: string) => void;
@@ -261,6 +266,17 @@ export function CompanionThread({
         )}
         <li ref={end} aria-hidden="true" />
       </ol>
+      {focusLeft !== undefined && (
+        <div className="companion-focus">
+          <span role="timer" aria-label="專心剩下的時間">
+            專心中 · {String(Math.floor(focusLeft / 60_000)).padStart(2, '0')}:
+            {String(Math.floor(focusLeft / 1000) % 60).padStart(2, '0')}
+          </span>
+          <button type="button" onClick={onStopFocus}>
+            結束
+          </button>
+        </div>
+      )}
       <form className="companion-input" onSubmit={submit}>
         <input
           aria-label="想說的話"
