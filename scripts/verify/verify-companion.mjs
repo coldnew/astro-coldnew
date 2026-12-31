@@ -1,4 +1,4 @@
-// 陪伴 as a messenger (COMP01–04, 07, 11, 14–16, 19, 21–23): the launcher opens
+// 陪伴 as a messenger (COMP01–04, 07, 11, 14–17, 19, 21–23): the launcher opens
 // the thread; without a private model it says so; a text message gets a
 // bubble (told it is texting, never spoken); a call shows her face, a touch
 // is a reaction and its turns are saved with via="call" and fold into one
@@ -407,6 +407,13 @@ try {
     await page
       .getByRole('combobox', { name: '髮型' })
       .selectOption('twintails');
+    const outfit = page.getByRole('combobox', { name: '服裝款式' });
+    for (const style of ['hoodie', 'sailor']) {
+      await outfit.selectOption(style);
+      await page
+        .locator(`.companion-editor-preview [data-outfit="${style}"]`)
+        .waitFor();
+    }
     const model = page.getByRole('combobox', { name: '模型' });
     await model.locator('option', { hasText: 'other-model' }).waitFor({
       state: 'attached',
@@ -450,6 +457,7 @@ try {
 
     // Deleting a companion moves her folder to companion/.trash.
     await otherThread.getByRole('button', { name: '編輯伴侶' }).click();
+    assert.equal(await outfit.inputValue(), 'sailor');
     await page.getByRole('button', { name: '刪除伴侶' }).click();
     await page.getByRole('button', { name: '確定刪除' }).click();
     await list.getByRole('button', { name: /若葉/ }).click();

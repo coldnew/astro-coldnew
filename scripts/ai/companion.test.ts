@@ -31,6 +31,8 @@ test('cleanLook keeps known choices and colors only', () => {
   expect(
     cleanLook({ hair: 'bob', hairColor: '#FF0000', accessory: 'crown', x: 1 })
   ).toMatchObject({ hair: 'bob', hairColor: '#ff0000', accessory: 'heart' });
+  expect(cleanLook({ outfit: 'hoodie' }).outfit).toBe('hoodie');
+  expect(cleanLook({ outfit: 'other' }).outfit).toBe('vneck');
   expect(cleanLook({ skin: 'red' }).skin).toBe('#ffe9de');
 });
 

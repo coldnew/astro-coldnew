@@ -45,10 +45,12 @@ export const DEFAULT_LOOK = {
   hairColor: '#4a3a6e',
   eyeColor: '#5b4a8a',
   skin: '#ffe9de',
+  outfit: 'vneck',
   outfitColor: '#8f7fe0',
   accessory: 'heart',
 };
 const LOOK_CHOICES = /** @type {Record<string, string[]>} */ ({
+  outfit: ['vneck', 'hoodie', 'sailor'],
   hair: ['long', 'bob', 'twintails', 'ponytail', 'short'],
   accessory: ['heart', 'ribbon', 'glasses', 'flower', 'none'],
 });

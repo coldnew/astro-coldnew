@@ -296,6 +296,19 @@ export function CompanionEditor({
                 ))}
               </select>
             </label>
+            <label>
+              <span>服裝款式</span>
+              <select
+                value={draft.look.outfit}
+                onChange={(event) =>
+                  look({ outfit: event.target.value as Appearance['outfit'] })
+                }
+              >
+                <option value="vneck">V 領上衣</option>
+                <option value="hoodie">連帽上衣</option>
+                <option value="sailor">水手服</option>
+              </select>
+            </label>
             {COLORS.map(([key, label]) => (
               <label key={key}>
                 <span>{label}</span>

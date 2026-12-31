@@ -14,6 +14,7 @@ export type Appearance = {
   hairColor: string;
   eyeColor: string;
   skin: string;
+  outfit: 'vneck' | 'hoodie' | 'sailor';
   outfitColor: string;
   accessory: 'heart' | 'ribbon' | 'glasses' | 'flower' | 'none';
 };
@@ -22,6 +23,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   hairColor: '#4a3a6e',
   eyeColor: '#5b4a8a',
   skin: '#ffe9de',
+  outfit: 'vneck',
   outfitColor: '#8f7fe0',
   accessory: 'heart',
 };
@@ -111,7 +113,7 @@ export function Avatar2D({
     return () => window.clearTimeout(timer);
   }, [still]);
 
-  const { hair, hairColor, eyeColor, skin, outfitColor, accessory } =
+  const { hair, hairColor, eyeColor, skin, outfit, outfitColor, accessory } =
     appearance;
   const look =
     emotion === 'thinking'
@@ -198,8 +200,41 @@ export function Avatar2D({
             onClick={touch('body')}
             data-touch="body"
           />
-          <path d="M150 440l50 46 50-46z" fill="#fff" />
           <rect x="182" y="370" width="36" height="70" rx="14" fill={skin} />
+          <g pointerEvents="none" data-outfit={outfit}>
+            {outfit === 'hoodie' ? (
+              <>
+                <path
+                  d="M200 476 Q98 453 124 414 Q140 391 200 443 Q260 391 276 414 Q302 453 200 476"
+                  fill={outfitColor}
+                  stroke="#0002"
+                  strokeWidth="5"
+                />
+                <path
+                  d="M180 465l-5 57 M220 465l5 47"
+                  fill="none"
+                  stroke="#fff"
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                />
+                <path d="M121 560l24-29h110l24 29" fill="#0001" />
+              </>
+            ) : outfit === 'sailor' ? (
+              <>
+                <path d="M122 448l36-16 42 48 42-48 36 16-78 62z" fill="#fff" />
+                <path
+                  d="M132 445l68 55 68-55"
+                  fill="none"
+                  stroke={outfitColor}
+                  strokeWidth="5"
+                />
+                <path d="M200 498l-37-15v31l37-11 37 11v-31z" fill="#dc546c" />
+                <circle cx="200" cy="500" r="10" fill="#ff8994" />
+              </>
+            ) : (
+              <path d="M150 440l50 46 50-46z" fill="#fff" />
+            )}
+          </g>
           <ellipse
             cx="200"
             cy="270"
