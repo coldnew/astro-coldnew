@@ -97,7 +97,13 @@ export function FindBar({
       const target = document.activeElement;
       if (
         !target ||
-        !(bar.current?.contains(target) || root()?.contains(target)) ||
+        // Nothing focused counts too: the editor drops focus to the body for
+        // a moment when Backspace removes a line.
+        !(
+          target === document.body ||
+          bar.current?.contains(target) ||
+          root()?.contains(target)
+        ) ||
         target.closest('[role="menu"],[role="dialog"],[role="listbox"]') ||
         // The / and page-link menus keep focus in the text; Esc is theirs.
         document.querySelector('.cms-slash-menu')
