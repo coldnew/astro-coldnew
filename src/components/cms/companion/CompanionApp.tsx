@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { errorText, fetchJson } from '../request-utils';
 import type { Emotion, TouchPart } from './Avatar2D';
 import { CompanionCall } from './CompanionCall';
+import { CompanionCheckIn } from './CompanionCheckIn';
 import { CompanionEditor } from './CompanionEditor';
 import { CompanionList } from './CompanionList';
 import { CompanionMemories } from './CompanionMemories';
@@ -284,7 +285,7 @@ export function CompanionApp() {
       : greeting || `嗨，我是${current?.name ?? '……'}。`);
 
   const send = async (
-    payload: { text?: string; touch?: TouchPart | 'focus' },
+    payload: { text?: string; touch?: TouchPart | 'focus' | 'checkin' },
     via: 'text' | 'call'
   ) => {
     if (waiting || !current) return;
@@ -388,6 +389,29 @@ export function CompanionApp() {
     void send({ touch: 'focus' }, 'text');
   }, [clock, focus, waiting, current?.id]);
 
+  // Opened from her daily notification: her thread, and she starts (COMP20).
+  const [checkIn, setCheckIn] = useState(() =>
+    new URLSearchParams(location.search).get('checkin')
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: steps forward as the companion and thread load.
+  useEffect(() => {
+    if (!checkIn) return;
+    history.replaceState(null, '', location.pathname);
+    if (!state) return;
+    if (!state.companions.some((item) => item.id === checkIn)) {
+      setCheckIn(null);
+      return;
+    }
+    if (current?.id !== checkIn) {
+      open(checkIn);
+      return;
+    }
+    if (thread?.id !== checkIn || waiting) return;
+    setCheckIn(null);
+    go('thread');
+    void send({ touch: 'checkin' }, 'text');
+  }, [checkIn, state, current?.id, thread?.id, waiting]);
+
   const open = (id: string) => {
     localStorage.setItem(CURRENT_KEY, id);
     setCurrentId(id);
@@ -425,6 +449,9 @@ export function CompanionApp() {
             open(saved.id);
           }}
         >
+          {editing === 'current' && current && (
+            <CompanionCheckIn id={current.id} name={current.name} />
+          )}
           {editing === 'current' && current && thread?.id === current.id && (
             <CompanionMemories
               companionId={current.id}

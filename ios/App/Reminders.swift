@@ -48,3 +48,32 @@ enum Reminders {
     return fire
   }
 }
+
+/// 陪伴's daily check-in (COMP20): one repeating notification; a tap opens `path`.
+enum CheckIn {
+  static let id = "companion-checkin"
+
+  /// Schedules or removes it; false when notifications are not allowed.
+  static func set(_ body: [String: Any]) async -> Bool {
+    let center = UNUserNotificationCenter.current()
+    center.removePendingNotificationRequests(withIdentifiers: [id])
+    guard body["enabled"] as? Bool == true else { return true }
+    guard let title = body["title"] as? String, let text = body["body"] as? String,
+      let path = body["path"] as? String, path.hasPrefix("/"),
+      let hour = body["hour"] as? Int, let minute = body["minute"] as? Int,
+      (try? await center.requestAuthorization(options: [.alert, .sound])) == true
+    else { return false }
+    let content = UNMutableNotificationContent()
+    content.title = title
+    content.body = text
+    content.sound = .default
+    content.userInfo = ["path": path]
+    let trigger = UNCalendarNotificationTrigger(
+      dateMatching: DateComponents(hour: hour, minute: minute), repeats: true)
+    do {
+      try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+      NSLog("companion check-in: daily at %02d:%02d", hour, minute)
+      return true
+    } catch { return false }
+  }
+}

@@ -33,6 +33,9 @@ const TOUCHES = /** @type {Record<string, string>} */ ({
   body: '（拍了拍你的肩膀）',
   // Not a touch: the focus timer ran out (COMP30).
   focus: '（陪你專心的 25 分鐘到了，提醒我休息一下）',
+  // Her daily notification was tapped (COMP20): she starts the talk. The
+  // thread hides this turn by its start (CHECK_IN in CompanionThread.tsx).
+  checkin: '（點開了你傳來的通知。你先開口，關心我今天過得怎麼樣）',
 });
 
 /** How a companion looks and sounds; the app draws and voices it. */

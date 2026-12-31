@@ -16,6 +16,10 @@ export const STARTERS = [
   '說說你最近的事',
 ];
 
+// The tap on her daily notification is told to the model as this (the
+// `checkin` touch in scripts/ai/companion.mjs); the thread shows only her reply.
+const CHECK_IN = '（點開了你傳來的通知';
+
 type Item =
   | { kind: 'day'; day: string }
   | { kind: 'message'; message: CompanionMessage }
@@ -28,6 +32,8 @@ export function threadItems(chats: CompanionChat[]) {
     if (!chat.messages.length) continue;
     items.push({ kind: 'day', day: chat.id });
     for (const message of chat.messages) {
+      if (message.role === 'user' && message.content.startsWith(CHECK_IN))
+        continue;
       const last = items.at(-1);
       if (message.via !== 'call') items.push({ kind: 'message', message });
       else if (last?.kind === 'call') last.messages.push(message);

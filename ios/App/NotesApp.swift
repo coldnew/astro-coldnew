@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 enum Server {
   static let origin = URL(string: "https://coldnew.duckdns.org")!
@@ -40,15 +41,42 @@ final class Shell: ObservableObject {
 
   /// A quick action: open that app (path is the shortcut type, e.g. /diary).
   func open(path: String) {
-    guard path.hasPrefix("/") else { return }
-    startURL = LocalWeb.origin.appendingPathComponent(String(path.dropFirst()))
+    guard path.hasPrefix("/"), let url = URL(string: LocalWeb.origin.absoluteString + path)
+    else { return }
+    startURL = url
     problem = nil
     webView?.go(to: startURL)
   }
 }
 
 /// SwiftUI has no quick-action hook: a scene delegate receives them.
-final class AppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+  func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    UNUserNotificationCenter.current().delegate = self
+    return true
+  }
+
+  // Shown even while the app is open.
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+  ) async -> UNNotificationPresentationOptions {
+    NSLog("notification shown: %@", notification.request.identifier)
+    return [.banner, .sound]
+  }
+
+  // A tapped notification that names a page (陪伴's check-in) opens it.
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
+  ) async {
+    guard let path = response.notification.request.content.userInfo["path"] as? String else {
+      return
+    }
+    await MainActor.run { Shell.shared.open(path: path) }
+  }
+
   func application(
     _ application: UIApplication, configurationForConnecting session: UISceneSession,
     options: UIScene.ConnectionOptions

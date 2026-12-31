@@ -70,6 +70,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       }
     case "listenStop":
       Task { @MainActor in replyHandler(await Listener.stop(), nil) }
+    case "checkIn":
+      Task { @MainActor in replyHandler(await CheckIn.set(body), nil) }
     case "forgetKey":
       AppKey.forget()
       replyHandler(true, nil)

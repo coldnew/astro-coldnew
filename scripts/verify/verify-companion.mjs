@@ -297,6 +297,56 @@ try {
     assert.match(await told.innerText(), /喜歡拉麵/);
     await page.getByRole('button', { name: '取消' }).click();
 
+    // Her daily notification (COMP20), in the App: set in the editor; a tap
+    // opens her thread and she starts.
+    const app = await context.newPage();
+    await app.addInitScript(() => {
+      const asked = [];
+      const native = {
+        postMessage: async (message) => {
+          asked.push(message);
+          return message.type === 'checkIn' ? true : null;
+        },
+      };
+      Object.assign(window, { asked, webkit: { messageHandlers: { native } } });
+    });
+    await app.goto(`${fixture.origin}/companion`);
+    await app.getByRole('button', { name: '編輯伴侶' }).click();
+    await app.getByRole('checkbox', { name: /每天傳通知/ }).check();
+    await app.getByRole('textbox', { name: '通知時間' }).waitFor();
+    const scheduled = await app.evaluate(() =>
+      window.asked.filter((message) => message.type === 'checkIn')
+    );
+    assert.deepEqual(
+      { ...scheduled.at(-1), body: undefined },
+      {
+        type: 'checkIn',
+        enabled: true,
+        title: '若葉',
+        body: undefined,
+        path: '/companion?checkin=wakaba',
+        hour: 21,
+        minute: 0,
+      }
+    );
+    await app.goto(`${fixture.origin}/companion?checkin=wakaba`);
+    await until(
+      () => Promise.resolve(prompts.at(-1) ?? ''),
+      (prompt) => prompt.includes('點開了你傳來的通知'),
+      { label: `${name}: the check-in makes her start` }
+    );
+    await app
+      .getByRole('region', { name: '和若葉的對話' })
+      .locator('.companion-typing')
+      .waitFor({ state: 'detached' });
+    assert.doesNotMatch(app.url(), /checkin/);
+    assert.doesNotMatch(
+      await app.getByRole('region', { name: '和若葉的對話' }).innerText(),
+      /點開了你傳來的通知/,
+      'the thread shows only her reply'
+    );
+    await app.close();
+
     // A second companion from the chat list: own name, look and model.
     const other = `澪${name}`;
     await thread.getByRole('button', { name: '伴侶', exact: true }).click();

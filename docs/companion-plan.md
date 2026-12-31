@@ -50,7 +50,7 @@
 - [x] COMP06 語音輸入：通話畫面的麥克風按鈕「按住說話」，放開就送出聽到的話；一按下她就停止說話（barge-in）。App 用原生 `SFSpeechRecognizer`（zh-TW，`Listener.swift`，bridge `listenStart`／`listenStop`），瀏覽器用 Web Speech API，兩者都沒有就不顯示按鈕。權限被拒、沒有麥克風、沒聽到都會在字幕處說明。
 - [x] COMP07 記憶管理：編輯伴侶畫面的「記得的事」可以忘記某一行或新增一行（`POST /api/companion/memory` 整份寫回 `memory.md`）。
 - [x] COMP08 主動搭話：打開陪伴時依時段（早安／午安／下午／晚上／深夜）與上次聊天問候（初次見面、隔幾天、好久不見、同一天隔三小時以上「又見面了」）；三小時內維持她上一句。本機產生、不呼叫 AI、不存進對話，離線也能用（`companion-greeting.ts`）。
-- [ ] COMP20 本機通知：用 App 的 bridge 排程提醒（例如晚上問今天過得如何），可在設定關閉。
+- [x] COMP20 本機通知：App 裡編輯伴侶的「每天找你聊天」，選一位伴侶與時間（預設 21:00），每天由她傳一則本機通知（bridge `checkIn`，`ios/App/Reminders.swift` 的 `CheckIn`，不需要推播伺服器）；點通知打開她的對話，她先開口關心你今天過得如何（`checkin` 觸發，這一句不顯示在對話裡）。同一台裝置一次一位伴侶；關掉就移除通知。App 開著時也會顯示橫幅。
 - [ ] COMP09 和工作區連動：經同意後讀今天的日記摘要、待辦，聊天時自然提到（只讀，不寫）。
 - [ ] COMP10 three.js 角色：VRM 模型（使用者自備或 VRoid 自製）、同一組 props；表情用 blendshape，嘴型用 `aa/ih/ou`。
 - [ ] COMP11 原生語音：`AVSpeechSynthesizer` bridge 與可選的自訂 TTS 端點（例如本機 GPT-SoVITS），嘴型改用音量。
