@@ -1,10 +1,13 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
+import { constants } from 'node:fs';
 import {
   appendFile,
   mkdir,
+  open,
   readdir,
   readFile,
+  realpath,
   rename,
   writeFile,
 } from 'node:fs/promises';
@@ -45,11 +48,13 @@ export const DEFAULT_LOOK = {
   hairColor: '#4a3a6e',
   eyeColor: '#5b4a8a',
   skin: '#ffe9de',
+  renderer: 'svg',
   outfit: 'vneck',
   outfitColor: '#8f7fe0',
   accessory: 'heart',
 };
 const LOOK_CHOICES = /** @type {Record<string, string[]>} */ ({
+  renderer: ['svg', 'vrm'],
   outfit: ['vneck', 'hoodie', 'sailor'],
   hair: ['long', 'bob', 'twintails', 'ponytail', 'short'],
   accessory: ['heart', 'ribbon', 'glasses', 'flower', 'none'],
@@ -242,16 +247,57 @@ export function createCompanions({
   }
   /** @typedef {Awaited<ReturnType<typeof profile>>} Companion */
   /** @param {Companion} companion */
-  const writeProfile = (companion) =>
-    writeAtomic(
-      path.join(folder(companion.id), 'profile.md'),
+  const writeProfile = async (companion) => {
+    const file = path.join(folder(companion.id), 'profile.md');
+    // Preserve hand-edited fields while allowing the model and voice to reset.
+    const { data } = matter(await readOr(file, ''));
+    const { model: _model, voice, look, ...extra } = data;
+    const { name: _name, ...voiceExtra } = voice ?? {};
+    await writeAtomic(
+      file,
       stringifyNote(`\n${companion.persona.trim()}\n`, {
+        ...extra,
         name: companion.name,
         ...(companion.model ? { model: companion.model } : {}),
-        look: companion.look,
-        voice: companion.voice,
+        look: { ...look, ...companion.look },
+        voice: { ...voiceExtra, ...companion.voice },
       })
     );
+  };
+
+  /** Only the companion's own regular, self-contained model. @param {string} id */
+  async function avatar(id) {
+    const file = path.join(folder(id), 'avatar.vrm');
+    const expected = path.join(
+      await realpath(path.dirname(root)),
+      path.basename(root),
+      id,
+      'avatar.vrm'
+    );
+    if ((await realpath(file).catch(() => '')) !== expected)
+      throw new ContentError('找不到角色檔案', 404);
+    const handle = await open(
+      expected,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+    );
+    try {
+      const info = await handle.stat();
+      if (!info.isFile() || info.size > 64 * 1024 * 1024)
+        throw new ContentError('角色檔案必須是 64 MiB 以內的 VRM');
+      const header = Buffer.alloc(12);
+      await handle.read(header, 0, 12, 0);
+      if (
+        header.toString('ascii', 0, 4) !== 'glTF' ||
+        header.readUInt32LE(4) !== 2 ||
+        header.readUInt32LE(8) !== info.size
+      )
+        throw new ContentError('角色檔案格式錯誤');
+      return { handle, size: info.size };
+    } catch (error) {
+      await handle.close();
+      throw error;
+    }
+  }
 
   /** Every companion; the first visit writes out 若葉. */
   async function list() {
@@ -576,6 +622,7 @@ export function createCompanions({
     list,
     save,
     profile,
+    avatar,
     memory,
     setMemory,
     remove,

@@ -7,19 +7,22 @@
 - **聊天在手機，細修在網頁。** 介面是 notes 的網頁 UI，跑在原生 App 裡（`app://notes/companion`）；需要硬體的部分（語音辨識、觸覺回饋）走原生 bridge。編輯器（外觀、聲音、模型、角色設定）手機也能用，但寬螢幕才是主要場地：預覽在左、表單在右；聊天頁在寬螢幕會多一欄當天的對話紀錄。
 - **檔案是資料。** 每位伴侶一個資料夾 `workspace/companion/<id>/`：
   - `profile.md`：frontmatter 是名字、外觀（`look`）、聲音（`voice`）、模型（`model`，空白用私人 AI 預設）；內文是角色設定。第一次使用寫出「若葉」（`wakaba/`）。
+  - `avatar.vrm`（選用）：使用者自備的 3D 角色，和 `profile.md` 放在一起。
   - `memory.md`：一行一件記住的事（`- YYYY-MM-DD 事情`），可以手改、刪掉。
   - `YYYY-MM-DD.mdx`：那一天的對話，一天一檔，跟日記一樣以日為單位（換日時間同日記）；格式是 chat-store 的 `<Message>` MDX。
   - 跟著工作區備份，永遠不發布。
 - **只用私人模型。** 跟日記的 AI 一樣走 `use: 'finance'`（本機或私人端點），對話不送雲端。每位伴侶可以選同一台私人伺服器上的另一個模型（`/models` 列出來），不能指向別的端點。
 - **AI 失敗不擋畫面。** 離線或模型掛了，角色照樣在、會眨眼，台詞說明原因。
-- **渲染器可替換。** 角色元件只吃 `emotion`、`mouth`、`gaze`、`appearance`、`onTouch`；SVG 版先做（髮型、髮色、瞳色、膚色、衣服、配件可換），之後 three.js（VRM）版吃同樣的 props，`appearance` 再加上模型檔。
-- **不用 Live2D Cubism。** Cubism Core 是專有授權、需另簽約才能散佈；要更生動時走 three.js + VRM（`@pixiv/three-vrm`，MIT）或自製骨架。
+- **渲染器可替換。** 角色元件只吃 `emotion`、`mouth`、`gaze`、`appearance`、`onTouch`；SVG 版先做（髮型、髮色、瞳色、膚色、衣服、配件可換），three.js（VRM）版也用同一組 props。由 `look.renderer` 選擇渲染器。
+- **不用 Live2D Cubism。** Cubism Core 是專有授權、需另簽約才能散佈；3D 使用 three.js + VRM（`@pixiv/three-vrm`，MIT）。
 
 ## 協定
 
 `GET /api/companion` → `{ ready, defaultModel, today, companions: [{ id, name, model, look, voice, persona }] }`
 
 `GET /api/companion/day?id=<id>&day=YYYY-MM-DD`（不帶 day 是今天）→ `{ chat, days, memories }`
+
+`GET /api/companion/avatar?id=<id>` → 該伴侶的 `avatar.vrm`，僅經工作區 API 串流傳送。拒絕符號連結、錯誤的 GLB 檔頭與超過 64 MiB 的檔案。
 
 `GET /api/companion/models` → `{ models }`（私人 AI 伺服器上的模型）
 
@@ -52,7 +55,7 @@
 - [x] COMP08 主動搭話：打開陪伴時依時段（早安／午安／下午／晚上／深夜）與上次聊天問候（初次見面、隔幾天、好久不見、同一天隔三小時以上「又見面了」）；三小時內維持她上一句。本機產生、不呼叫 AI、不存進對話，離線也能用（`companion-greeting.ts`）。
 - [x] COMP20 本機通知：App 裡編輯伴侶的「每天找你聊天」，選一位伴侶與時間（預設 21:00），每天由她傳一則本機通知（bridge `checkIn`，`ios/App/Reminders.swift` 的 `CheckIn`，不需要推播伺服器）；點通知打開她的對話，她先開口關心你今天過得如何（`checkin` 觸發，這一句不顯示在對話裡）。同一台裝置一次一位伴侶；關掉就移除通知。App 開著時也會顯示橫幅。
 - [x] COMP09 和工作區連動：編輯伴侶裡「讓伴侶看昨天和今天的日記」，預設關閉、所有伴侶共用（`companion/consent.json`）。打開後，她收到每個日記工作區昨天與今天的整理（沒有整理就用開頭 300 字）和還沒勾的待辦（`daily.digest`），放在 `<user_diary>`，要她自然提起、不要逐條念。只讀；日記讀不到時照常回覆。
-- [ ] COMP10 three.js 角色：VRM 模型（使用者自備或 VRoid 自製）、同一組 props；表情用 blendshape，嘴型用 `aa/ih/ou`。
+- [x] COMP10 three.js 角色：先儲存伴侶，再把自己有權使用的 VRM（例如 VRoid 匯出的單一檔案，含貼圖）放在 `workspace/companion/<id>/avatar.vrm`。編輯伴侶時選「角色類型」→「3D 角色（VRM）」並儲存（`look.renderer: vrm`）。只在預覽與通話載入，聊天頭像沿用 SVG。支援頭部轉向、觸摸、表情與 `aa/ih/ou` 嘴型，實際效果取決於模型提供的 blendshape。檔案、模組或 WebGL 失敗時顯示 2D 插畫。
 - [x] COMP11 原生語音：App 用 `AVSpeechSynthesizer`（`voices`、`speak`、`speakStop`），瀏覽器用 Web Speech。編輯器可試聽裝置上的中文語音，識別碼存進 `profile.md` 的 `voice.name`。換裝置找不到時用預設中文語音。通話逐句排隊，打斷、靜音或掛斷時停止，嘴型仍用合成節奏。
 - [ ] COMP11b 後續：允許選用私人自訂 TTS 端點（例如本機 GPT-SoVITS），依實際音量驅動嘴型。
 - [x] COMP13 鍵盤開著時角色被推出畫面（Carryseed 實測）：App 釘在 `visualViewport` 的範圍，鍵盤出現時舞台縮小、臉與台詞都在。
@@ -77,4 +80,4 @@
 ## 驗證
 
 - `scripts/ai/companion.test.ts`：回覆解析、外觀過濾、每位伴侶的檔案、一天一檔與跨日歷史、觸摸、各自的模型、失敗保留原話、不能跳出資料夾。
-- `scripts/verify/verify-companion.mjs`（Chromium iPhone 模擬、Firefox）：啟動器進入、未設定提示、對話與表情、觸摸、記憶寫檔、當天 MDX、對話紀錄、新伴侶（髮型、模型）與切換、離線提示。
+- `scripts/verify/verify-companion.mjs`（Chromium iPhone 模擬、Firefox）：啟動器進入、未設定提示、對話與表情、觸摸、記憶寫檔、當天 MDX、對話紀錄、新伴侶（髮型、服裝、模型）與切換、語音選擇、離線提示、VRM 延遲載入、預覽、觸摸與 2D 備援。測試角色由 `scripts/lib/companion-vrm-fixture.mjs` 在記憶體建立。

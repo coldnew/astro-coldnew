@@ -1,4 +1,4 @@
-// 陪伴 as a messenger (COMP01–04, 07, 11, 14–17, 19, 21–23): the launcher opens
+// 陪伴 as a messenger (COMP01–04, 07, 10–11, 14–17, 19, 21–23): the launcher opens
 // the thread; without a private model it says so; a text message gets a
 // bubble (told it is texting, never spoken); a call shows her face, a touch
 // is a reaction and its turns are saved with via="call" and fold into one
@@ -6,10 +6,11 @@
 // edited; the chat list switches companions; a new one gets her own model;
 // deleting moves her to .trash; offline it says so calmly.
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import path from 'node:path';
 import { chromium, devices, firefox } from 'playwright';
+import { testVrm } from '../lib/companion-vrm-fixture.mjs';
 import { createNotesHarness, until } from '../lib/notes-harness.mjs';
 import { appErrors } from '../lib/page-errors.mjs';
 
@@ -473,6 +474,49 @@ try {
       path.join(fixture.root, 'companion', '.trash')
     );
     assert.ok(trashed.length >= 1, `${name}: deleted companion kept in .trash`);
+    // A private VRM loads only in the preview or a call. Text stays usable
+    // with a broken file, and headless engines without WebGL keep the SVG.
+    assert.equal(
+      await page.evaluate(() =>
+        performance
+          .getEntriesByType('resource')
+          .some((r) => r.name.includes('avatar-vrm-'))
+      ),
+      false
+    );
+    const avatar = path.join(fixture.root, 'companion', 'wakaba', 'avatar.vrm');
+    await writeFile(avatar, 'broken');
+    await thread.getByRole('button', { name: '編輯伴侶' }).click();
+    const renderer = page.getByRole('combobox', { name: '角色類型' });
+    await renderer.selectOption('vrm');
+    await page.getByText(/無法顯示 3D 角色/).waitFor();
+    await page
+      .locator('.companion-editor-preview svg.companion-avatar')
+      .waitFor();
+    await renderer.selectOption('svg');
+    await writeFile(avatar, testVrm());
+    await renderer.selectOption('vrm');
+    const webgl = await page.evaluate(() =>
+      Boolean(document.createElement('canvas').getContext('webgl2'))
+    );
+    if (name === 'chromium') assert.ok(webgl, 'Chromium must exercise WebGL');
+    const rendered = webgl
+      ? '.companion-vrm[data-status="ready"] canvas'
+      : '.companion-vrm[data-status="failed"] svg';
+    await page.locator(rendered).waitFor();
+    await page.getByRole('button', { name: '儲存' }).click();
+    await thread.getByRole('button', { name: '打給若葉' }).click();
+    await call.locator(rendered).waitFor();
+    if (webgl) {
+      await call.locator('canvas').click({ position: { x: 100, y: 40 } });
+      await call.getByRole('img', { name: '角色，表情：happy' }).waitFor();
+      assert.match(prompts.at(-1), /摸了摸你的頭/);
+    }
+    await call.getByRole('button', { name: '掛斷' }).click();
+    await thread.getByRole('button', { name: '編輯伴侶' }).click();
+    await renderer.selectOption('svg');
+    await page.getByRole('button', { name: '儲存' }).click();
+    await thread.getByRole('button', { name: '編輯伴侶' }).waitFor();
     assert.deepEqual(errors, [], `${name}: page errors`);
     await browser.close();
     console.log(`${name}: companion passed`);

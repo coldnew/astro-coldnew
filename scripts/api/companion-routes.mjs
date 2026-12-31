@@ -1,5 +1,6 @@
 // @ts-check
 import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { createCompanions } from '../ai/companion.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
@@ -90,6 +91,29 @@ export function createCompanionRoutes({
             }))
           ),
         });
+      },
+    },
+    {
+      method: 'GET',
+      path: '/api/companion/avatar',
+      handler: async ({ res, url }) => {
+        const { handle, size } = await companions.avatar(
+          url.searchParams.get('id') ?? ''
+        );
+        try {
+          res.writeHead(200, {
+            'Content-Type': 'model/gltf-binary',
+            'Content-Length': size,
+            'Cache-Control': 'private, no-store',
+            'X-Content-Type-Options': 'nosniff',
+          });
+          await pipeline(
+            handle.createReadStream({ autoClose: false }),
+            res
+          ).catch(() => res.destroy());
+        } finally {
+          await handle.close();
+        }
       },
     },
     {

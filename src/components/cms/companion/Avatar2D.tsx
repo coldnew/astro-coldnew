@@ -14,6 +14,7 @@ export type Appearance = {
   hairColor: string;
   eyeColor: string;
   skin: string;
+  renderer: 'svg' | 'vrm';
   outfit: 'vneck' | 'hoodie' | 'sailor';
   outfitColor: string;
   accessory: 'heart' | 'ribbon' | 'glasses' | 'flower' | 'none';
@@ -23,15 +24,13 @@ export const DEFAULT_APPEARANCE: Appearance = {
   hairColor: '#4a3a6e',
   eyeColor: '#5b4a8a',
   skin: '#ffe9de',
+  renderer: 'svg',
   outfit: 'vneck',
   outfitColor: '#8f7fe0',
   accessory: 'heart',
 };
 
-/**
- * What any renderer of a companion takes. The SVG one is first; a three.js
- * (VRM) one can take the same props later.
- */
+/** Shared by the SVG and VRM renderers. */
 export type AvatarProps = {
   emotion: Emotion;
   /** How open the mouth is, 0–1 (speech drives it). */

@@ -1,7 +1,8 @@
 import { Mic, PhoneOff, Send, Volume2, VolumeX } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { haptic } from '../offline-photos';
-import { Avatar2D, type Emotion, type TouchPart } from './Avatar2D';
+import { Avatar } from './Avatar';
+import type { Emotion, TouchPart } from './Avatar2D';
 import { canListen, type Listening, listen } from './companion-listen';
 import type { Companion } from './companion-types';
 
@@ -119,7 +120,8 @@ export function CompanionCall({
         onPointerMove={(event) => follow(event.clientX, event.clientY)}
         onPointerLeave={() => setGaze({ x: 0, y: 0 })}
       >
-        <Avatar2D
+        <Avatar
+          companionId={companion.id}
           emotion={emotion}
           mouth={mouth}
           gaze={gaze}

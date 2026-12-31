@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { errorText, fetchJson } from '../request-utils';
-import { type Appearance, Avatar2D, DEFAULT_APPEARANCE } from './Avatar2D';
+import { Avatar } from './Avatar';
+import { type Appearance, DEFAULT_APPEARANCE } from './Avatar2D';
 import { type DeviceVoice, deviceVoices, speak } from './companion-speech';
 import type { Companion } from './companion-types';
 
@@ -214,7 +215,8 @@ export function CompanionEditor({
       </header>
       <div className="companion-editor-body">
         <div className="companion-editor-preview">
-          <Avatar2D
+          <Avatar
+            companionId={draft.id}
             emotion="happy"
             mouth={mouth}
             gaze={{ x: 0, y: 0 }}
@@ -264,6 +266,22 @@ export function CompanionEditor({
 
           <h2 className="companion-group-title">外觀</h2>
           <fieldset className="companion-group">
+            {draft.id && (
+              <label>
+                <span>角色類型</span>
+                <select
+                  value={draft.look.renderer}
+                  onChange={(event) =>
+                    look({
+                      renderer: event.target.value as Appearance['renderer'],
+                    })
+                  }
+                >
+                  <option value="svg">2D 插畫</option>
+                  <option value="vrm">3D 角色（VRM）</option>
+                </select>
+              </label>
+            )}
             <label>
               <span>髮型</span>
               <select
@@ -321,6 +339,13 @@ export function CompanionEditor({
             ))}
           </fieldset>
 
+          {draft.look.renderer === 'vrm' && (
+            <p className="companion-hint">
+              請把自備的 VRM（64 MiB 以內）放在{' '}
+              <code>workspace/companion/{draft.id}/avatar.vrm</code>。
+              髮型與服裝等設定用於 2D 頭像，3D 無法顯示時也會使用。
+            </p>
+          )}
           <h2 className="companion-group-title">聲音</h2>
           <fieldset className="companion-group">
             {voices.length > 0 && (

@@ -1,4 +1,10 @@
-import { mkdtemp, readdir, readFile } from 'node:fs/promises';
+import {
+  mkdtemp,
+  readdir,
+  readFile,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -31,6 +37,8 @@ test('cleanLook keeps known choices and colors only', () => {
   expect(
     cleanLook({ hair: 'bob', hairColor: '#FF0000', accessory: 'crown', x: 1 })
   ).toMatchObject({ hair: 'bob', hairColor: '#ff0000', accessory: 'heart' });
+  expect(cleanLook({ renderer: 'https://example.com' }).renderer).toBe('svg');
+  expect(cleanLook({ renderer: 'vrm' }).renderer).toBe('vrm');
   expect(cleanLook({ outfit: 'hoodie' }).outfit).toBe('hoodie');
   expect(cleanLook({ outfit: 'other' }).outfit).toBe('vneck');
   expect(cleanLook({ skin: 'red' }).skin).toBe('#ffe9de');
@@ -176,4 +184,43 @@ test('companions: files per companion, one MDX per day, memory, touch, model and
   await expect(
     companions.say({ companionId: '../pages', text: 'x' })
   ).rejects.toThrow('找不到');
+});
+
+test('avatars stay in their companion folder and must be binary glTF', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'companion-avatar-'));
+  const companions = createCompanions({
+    root,
+    generate: async () => ({ text: '' }),
+  });
+  await companions.list();
+  await expect(companions.avatar('../outside')).rejects.toMatchObject({
+    status: 404,
+  });
+  await expect(companions.avatar('wakaba')).rejects.toMatchObject({
+    status: 404,
+  });
+  const profile = path.join(root, 'wakaba', 'profile.md');
+  await writeFile(
+    profile,
+    '---\nname: 若葉\ncustom: keep\nlook:\n  detail: keep\nvoice:\n  name: old\n---\n'
+  );
+  await companions.save({
+    id: 'wakaba',
+    name: '若葉',
+    look: { renderer: 'vrm' },
+  });
+  const saved = await readFile(profile, 'utf8');
+  expect(saved).toContain('custom: keep');
+  expect(saved).toContain('detail: keep');
+  expect(saved).not.toContain('name: old');
+  const file = path.join(root, 'wakaba', 'avatar.vrm');
+  await writeFile(file, '<html>');
+  await expect(companions.avatar('wakaba')).rejects.toMatchObject({
+    status: 400,
+  });
+  const other = await companions.save({ name: '澪' });
+  await symlink(file, path.join(root, other.id, 'avatar.vrm'));
+  await expect(companions.avatar(other.id)).rejects.toMatchObject({
+    status: 404,
+  });
 });
