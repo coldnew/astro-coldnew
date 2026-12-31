@@ -307,6 +307,7 @@ export function ChatView({
   const end = useRef<HTMLDivElement>(null);
   const historyMenu = useRef<HTMLDetailsElement>(null);
   const sending = Boolean(pending);
+  const editingTitle = useRef(false);
 
   const load = useCallback(async () => {
     if (chatId === NEW_CHAT) {
@@ -325,7 +326,8 @@ export function ChatView({
       `chat?id=${encodeURIComponent(chatId)}`
     );
     setChat(data.chat);
-    setTitle(data.chat.title);
+    // A reload (the file changed on disk) must not wipe a title being typed.
+    if (!editingTitle.current) setTitle(data.chat.title);
   }, [chatId]);
   const chatRef = useRef<ChatRecord | undefined>(undefined);
   chatRef.current = chat;
@@ -734,7 +736,13 @@ export function ChatView({
           placeholder="新對話"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          onBlur={() => void rename()}
+          onFocus={() => {
+            editingTitle.current = true;
+          }}
+          onBlur={() => {
+            editingTitle.current = false;
+            void rename();
+          }}
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.currentTarget.blur();
             if (event.key === 'Escape') {

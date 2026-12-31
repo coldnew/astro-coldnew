@@ -400,6 +400,12 @@ try {
     // Rename in the header; reload restores the chat from the URL.
     const titleInput = chat.getByRole('textbox', { name: '對話名稱' });
     await titleInput.fill(`牛肉湯對話 ${name}`);
+    // The file changing on disk meanwhile reloads the chat (CI, once): the
+    // name being typed must survive it.
+    const chatFile = path.join(root, 'chats', `${chatId}.mdx`);
+    await writeFile(chatFile, `${await readFile(chatFile, 'utf8')}\n`);
+    await delay(1500);
+    assert.equal(await titleInput.inputValue(), `牛肉湯對話 ${name}`);
     await titleInput.press('Enter');
     await sidebarChats
       .getByRole('button', { name: `牛肉湯對話 ${name}`, exact: true })
