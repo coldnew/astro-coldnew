@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { devices, webkit } from 'playwright';
 import { createNotesHarness, waitSaved } from '../lib/notes-harness.mjs';
+import { appErrors } from '../lib/page-errors.mjs';
 
 const fixture = await createNotesHarness({ prefix: 'notes-ios-selection-' });
 const profiles = [
@@ -86,7 +87,7 @@ try {
     const page = await context.newPage();
     page.setDefaultTimeout(20000);
     const errors = [];
-    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('pageerror', appErrors(errors, fixture.origin));
     const url = `${fixture.origin}/app?workspace=personal&path=${encodeURIComponent(source.path)}`;
     await page.goto(url);
     const leaf = page

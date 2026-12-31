@@ -302,6 +302,8 @@ try {
         .innerText()
     ).includes('來源：AI 摘要')
   );
+  // The annotation saves above can leave 發布設定 closed (seen once in CI, Firefox).
+  await publishPanel();
   await page
     .getByRole('textbox', { name: 'Blog slug', exact: true })
     .fill('annotation-preview');
