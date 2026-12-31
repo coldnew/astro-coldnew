@@ -290,11 +290,16 @@ try {
       name: engine.name() === 'firefox' ? '匯出此工作區財務 JSON' : '重新載入',
       exact: true,
     });
-    if (await trigger.isVisible()) await trigger.click().catch(() => {});
-    await panel
+    const missing = panel
       .getByRole('alert')
-      .filter({ hasText: 'ledger.json 遺失' })
-      .waitFor();
+      .filter({ hasText: 'ledger.json 遺失' });
+    // A click while the post-save reload still runs can be ignored (CI, once):
+    // try again until the alert shows.
+    for (let tries = 0; !(await missing.isVisible()) && tries < 15; tries++) {
+      if (await trigger.isVisible()) await trigger.click().catch(() => {});
+      await missing.waitFor({ timeout: 2000 }).catch(() => {});
+    }
+    await missing.waitFor();
     assert.equal(
       await panel.getByRole('row').count(),
       0,

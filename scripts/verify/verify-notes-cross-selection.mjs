@@ -360,6 +360,16 @@ try {
 
     // Inside one paragraph nothing changes.
     await clickAt('Bravo', 0);
+    // After the cross-paragraph drag the paragraph comes back first; a key
+    // pressed before its caret is there was lost once in CI (WebKit).
+    await page.waitForFunction(() => {
+      const caret = getSelection();
+      return (
+        caret?.isCollapsed &&
+        caret.anchorOffset === 0 &&
+        caret.anchorNode?.textContent?.startsWith('Bravo')
+      );
+    });
     for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowRight');
     await stays('Bravo', 'shift+right inside one paragraph');
     assert.equal(
