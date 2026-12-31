@@ -3,6 +3,17 @@
  * while it speaks. No voice (or muted): the mouth still moves for about as
  * long as the line takes to read.
  */
+/**
+ * Where the finished sentences of a reply that is still coming in end: the
+ * position after the last 。！？ (or ! ? …) at or after `from`, else `from`.
+ */
+export function sentenceEnd(text: string, from: number): number {
+  let end = from;
+  for (let i = from; i < text.length; i += 1)
+    if ('。！？!?…\n'.includes(text[i])) end = i + 1;
+  return end;
+}
+
 export function speak(
   text: string,
   {
@@ -10,11 +21,14 @@ export function speak(
     onMouth,
     pitch = 1.2,
     rate = 1.05,
+    queue = false,
   }: {
     muted: boolean;
     onMouth: (open: number) => void;
     pitch?: number;
     rate?: number;
+    /** Speak after what is already being said, instead of cutting it off. */
+    queue?: boolean;
   }
 ): () => void {
   let done = false;
@@ -49,7 +63,7 @@ export function speak(
     line.pitch = pitch;
     line.onend = stop;
     line.onerror = stop;
-    synth.cancel();
+    if (!queue) synth.cancel();
     synth.speak(line);
   }
   return () => {

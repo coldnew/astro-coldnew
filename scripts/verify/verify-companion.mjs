@@ -29,18 +29,22 @@ const provider = createHttpServer(async (req, res) => {
   // A slow reply, to type more while she answers.
   if (body.includes('慢慢想')) await new Promise((r) => setTimeout(r, 2500));
   const content = body.includes('摸了摸你的頭')
-    ? '[happy] 嘿嘿，好舒服。[場景：櫻花]'
+    ? '[happy] 嘿嘿，好舒服。我們去看櫻花吧！[場景：櫻花]'
     : '[shy] 麻糬好可愛！[記住：養了一隻貓叫麻糬]';
   // A streamed reply comes in two pieces, the second a little later.
   if (JSON.parse(body).stream) {
     res.setHeader('Content-Type', 'text/event-stream');
-    const half = content.indexOf('！') + 1 || content.length;
+    // One sentence per piece; 說慢一點 waits before the last one.
+    const pieces = content.split(/(?<=[。！])/);
     const piece = (text) =>
       `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`;
-    res.write(piece(content.slice(0, half)));
-    if (body.includes('說慢一點'))
-      await new Promise((r) => setTimeout(r, 2500));
-    res.end(`${piece(content.slice(half))}data: [DONE]\n\n`);
+    for (const [index, text] of pieces.entries()) {
+      if (index === pieces.length - 1 && body.includes('說慢一點'))
+        await new Promise((r) => setTimeout(r, 2500));
+      else if (index) await new Promise((r) => setTimeout(r, 200));
+      res.write(piece(text));
+    }
+    res.end('data: [DONE]\n\n');
     return;
   }
   res.end(
@@ -81,9 +85,27 @@ try {
     const errors = [];
     page.on('pageerror', appErrors(errors, fixture.origin));
     // Muted: no speech in a headless browser, the mouth still moves.
-    await page.addInitScript(() =>
-      localStorage.setItem('companion-muted', '1')
-    );
+    await page.addInitScript(() => {
+      localStorage.setItem('companion-muted', '1');
+      // A speech engine that only writes down what she would say.
+      const said = [];
+      Object.assign(window, { said });
+      window.SpeechSynthesisUtterance = class {
+        constructor(text) {
+          this.text = text;
+        }
+      };
+      Object.defineProperty(window, 'speechSynthesis', {
+        value: {
+          getVoices: () => [],
+          cancel: () => said.push('<cancel>'),
+          speak: (line) => {
+            said.push(line.text);
+            setTimeout(() => line.onend?.(), 50);
+          },
+        },
+      });
+    });
 
     await page.goto(`${fixture.origin}/app`);
     await page.getByRole('link', { name: '陪伴' }).click();
@@ -165,12 +187,25 @@ try {
     await thread.getByRole('button', { name: '打給若葉' }).click();
     const call = page.getByRole('region', { name: '和若葉通話中' });
     await call.getByRole('timer').waitFor();
+    // Unmuted for the pat: each sentence is spoken as soon as it arrives.
+    await call.getByRole('button', { name: '開啟聲音' }).click();
+    await page.evaluate(() => window.said.splice(0));
     await call
       .locator('[data-touch="head"]')
       // The breathing never stops moving it: no stability wait.
       .click({ position: { x: 60, y: 40 }, force: true });
     await call.locator('.companion-line').getByText('嘿嘿，好舒服。').waitFor();
     await call.getByRole('img', { name: '角色，表情：happy' }).waitFor();
+    await until(
+      () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+      (said) => said.length === 2,
+      { label: `${name}: two sentences spoken one after the other` }
+    );
+    assert.deepEqual(
+      (await page.evaluate(() => window.said)).filter((s) => s !== '<cancel>'),
+      ['嘿嘿，好舒服。', '我們去看櫻花吧！']
+    );
+    await call.getByRole('button', { name: '關閉聲音' }).click();
     // The reply's [場景：櫻花] is drawn behind her, never shown as text.
     await call.locator('.companion-stage[data-scene="櫻花"]').waitFor();
     assert.doesNotMatch(await call.innerText(), /場景/);

@@ -8,7 +8,7 @@ import { CompanionList } from './CompanionList';
 import { CompanionMemories } from './CompanionMemories';
 import { CompanionThread, STARTERS } from './CompanionThread';
 import { companionGreeting } from './companion-greeting';
-import { speak } from './companion-speech';
+import { sentenceEnd, speak } from './companion-speech';
 import type {
   CompanionChat,
   CompanionDay,
@@ -293,10 +293,27 @@ export function CompanionApp() {
     setNotice('');
     setPending(payload.text ?? '');
     setEmotion('thinking');
+    // On a call each sentence is spoken as soon as it has arrived.
+    const voice = { muted, onMouth: setMouth, ...current.voice, queue: true };
+    const stops: (() => void)[] = [];
+    let spoken = 0;
+    const say = (text: string) => {
+      if (via !== 'call' || !text.trim()) return;
+      stops.push(speak(text, voice));
+      stopSpeech.current = () => {
+        for (const stop of stops) stop();
+      };
+    };
     try {
       const data = await sayStreamed(
         { companionId: current.id, ...payload, via },
-        (raw) => setStreamed(visible(raw))
+        (raw) => {
+          const words = visible(raw);
+          setStreamed(words);
+          const end = sentenceEnd(words, spoken);
+          say(words.slice(spoken, end));
+          spoken = end;
+        }
       );
       const date = data.chat.id;
       setThread((old) =>
@@ -336,13 +353,8 @@ export function CompanionApp() {
             end: Date.now() + FOCUS_MINUTES * 60_000,
           });
         setEmotion(data.emotion);
-        // Only a call speaks; the thread stays quiet.
-        if (via === 'call')
-          stopSpeech.current = speak(reply?.content ?? '', {
-            muted,
-            onMouth: setMouth,
-            ...current.voice,
-          });
+        // Only a call speaks; the thread stays quiet. What is left unsaid now.
+        say((reply?.content ?? '').slice(spoken));
       }
     } catch (reason) {
       setEmotion('sad');
