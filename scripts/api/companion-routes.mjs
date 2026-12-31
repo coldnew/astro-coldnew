@@ -1,12 +1,17 @@
 // @ts-check
 import path from 'node:path';
-import { createCompanion } from '../ai/companion.mjs';
+import { createCompanions } from '../ai/companion.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /**
- * 陪伴's API: its state, and one thing said at a time.
+ * 陪伴's API: the companions, one day of conversation, saying something,
+ * and editing a companion (look, voice, persona, model).
  * @param {{
- *   ai: { settings: () => Promise<any>, generate: (request: Record<string, unknown>, signal?: AbortSignal) => Promise<{ text: string }> },
+ *   ai: {
+ *     settings: () => Promise<any>,
+ *     generate: (request: Record<string, unknown>, signal?: AbortSignal) => Promise<{ text: string }>,
+ *     listModels: (payload: Record<string, unknown>, signal?: AbortSignal) => Promise<{ models: { id: string }[] }>,
+ *   },
  *   BLOG_DIR: string,
  *   getRequestBody: (req: import('node:http').IncomingMessage) => Promise<string>,
  *   sendJson: (res: import('node:http').ServerResponse, status: number, body: unknown) => void,
@@ -19,11 +24,23 @@ export function createCompanionRoutes({
   getRequestBody,
   sendJson,
 }) {
-  const companion = createCompanion({
+  const companions = createCompanions({
     // Beside pages/ and chats/: workspace/companion.
     root: path.join(path.dirname(BLOG_DIR), 'companion'),
     generate: (request, signal) => ai.generate(request, signal),
   });
+  /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res @param {(payload: Record<string, any>, signal: AbortSignal) => Promise<unknown>} run */
+  const post = async (req, res, run) => {
+    const payload = parseJsonObject(await getRequestBody(req));
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    res.on('close', cancel);
+    try {
+      sendJson(res, 200, await run(payload, controller.signal));
+    } finally {
+      res.off('close', cancel);
+    }
+  };
   return [
     {
       method: 'GET',
@@ -32,26 +49,56 @@ export function createCompanionRoutes({
         const settings = await ai.settings();
         sendJson(res, 200, {
           ready: Boolean(settings.financeEndpoint && settings.financeModel),
-          name: await companion.name(),
-          chat: await companion.latest(),
-          memories: (await companion.memory()).length,
+          defaultModel: settings.financeModel ?? '',
+          today: companions.today(),
+          companions: await companions.list(),
         });
+      },
+    },
+    {
+      // One companion's day (today without ?day), the days and memories.
+      method: 'GET',
+      path: '/api/companion/day',
+      handler: async ({ res, url }) => {
+        const id = url.searchParams.get('id') ?? '';
+        const day = url.searchParams.get('day') || companions.today();
+        sendJson(res, 200, {
+          chat: await companions.day(id, day),
+          days: await companions.days(id),
+          memories: await companions.memory(id),
+        });
+      },
+    },
+    {
+      // Models on the private server, for each companion to pick from.
+      method: 'GET',
+      path: '/api/companion/models',
+      handler: async ({ res }) => {
+        const settings = await ai.settings();
+        const { models } = settings.financeEndpoint
+          ? await ai
+              .listModels({
+                endpoint: settings.financeEndpoint,
+                clearApiKey: true,
+              })
+              .catch(() => ({ models: [] }))
+          : { models: [] };
+        sendJson(res, 200, { models: models.map((model) => model.id) });
       },
     },
     {
       method: 'POST',
       path: '/api/companion/say',
-      handler: async ({ req, res }) => {
-        const payload = parseJsonObject(await getRequestBody(req));
-        const controller = new AbortController();
-        const cancel = () => controller.abort();
-        res.on('close', cancel);
-        try {
-          sendJson(res, 200, await companion.say(payload, controller.signal));
-        } finally {
-          res.off('close', cancel);
-        }
-      },
+      handler: ({ req, res }) =>
+        post(req, res, (payload, signal) => companions.say(payload, signal)),
+    },
+    {
+      method: 'POST',
+      path: '/api/companion/save',
+      handler: ({ req, res }) =>
+        post(req, res, async (payload) => ({
+          companion: await companions.save(payload),
+        })),
     },
   ];
 }

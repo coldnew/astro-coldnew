@@ -493,7 +493,10 @@ export function createAiService(
           ...base,
           enabled: true,
           endpoint: financeEndpointSetting(base.financeEndpoint),
-          model: base.financeModel,
+          // A companion may pick another model on the same private server.
+          model:
+            (typeof payload.model === 'string' && payload.model.trim()) ||
+            base.financeModel,
           apiKey: '',
         }
       : applyAiProfile(base, profile);

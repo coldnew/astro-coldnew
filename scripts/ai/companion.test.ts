@@ -2,7 +2,7 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { createCompanion, parseReply } from './companion.mjs';
+import { cleanLook, createCompanions, parseReply } from './companion.mjs';
 
 test('parseReply: the face, the words and what to remember, tags never spoken', () => {
   expect(parseReply('[happy] 真的嗎？太好了！[記住：喜歡吃拉麵]')).toEqual({
@@ -19,36 +19,87 @@ test('parseReply: the face, the words and what to remember, tags never spoken', 
   expect(parseReply('[dancing] 嗯').emotion).toBe('neutral');
 });
 
-test('say: keeps the chat and memory as files; a touch is said in words; failure keeps the words', async () => {
+test('cleanLook keeps known choices and colors only', () => {
+  expect(
+    cleanLook({ hair: 'bob', hairColor: '#FF0000', accessory: 'crown', x: 1 })
+  ).toMatchObject({ hair: 'bob', hairColor: '#ff0000', accessory: 'heart' });
+  expect(cleanLook({ skin: 'red' }).skin).toBe('#ffe9de');
+});
+
+test('companions: files per companion, one MDX per day, memory, touch, model and failures', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'companion-'));
   const asked: Record<string, unknown>[] = [];
+  let clock = new Date('2026-12-31T10:00:00Z');
   let fail = false;
-  const companion = createCompanion({
+  const companions = createCompanions({
     root,
-    now: () => new Date('2026-12-31T10:00:00Z'),
+    now: () => clock,
     generate: async (request) => {
       asked.push(request);
       if (fail) throw new Error('模型離線');
       return { text: '[shy] 嘿嘿，謝謝你。[記住：養了一隻貓叫麻糬]' };
     },
   });
-  expect(await companion.name()).toBe('若葉');
-  const first = await companion.say({ text: '我家的貓叫麻糬' });
+  const [wakaba] = await companions.list();
+  expect(wakaba).toMatchObject({ id: 'wakaba', name: '若葉' });
+
+  const first = await companions.say({
+    companionId: 'wakaba',
+    text: '我家的貓叫麻糬',
+  });
   expect(first.emotion).toBe('shy');
-  expect(first.chat.messages.at(-1)?.content).toBe('嘿嘿，謝謝你。');
-  expect(await readFile(path.join(root, 'memory.md'), 'utf8')).toBe(
-    '- 2026-12-31 養了一隻貓叫麻糬\n'
+  const today = companions.today();
+  const file = await readFile(
+    path.join(root, 'wakaba', `${today}.mdx`),
+    'utf8'
+  );
+  expect(file).toContain('title: 若葉 · ');
+  expect(file).toContain('我家的貓叫麻糬');
+  expect(await readFile(path.join(root, 'wakaba', 'memory.md'), 'utf8')).toBe(
+    `- ${today} 養了一隻貓叫麻糬\n`
   );
 
-  const touched = await companion.say({ touch: 'head' });
-  expect(touched.chat.id).toBe(first.chat.id);
+  await companions.say({ companionId: 'wakaba', touch: 'head' });
   expect(String(asked[1].instruction)).toContain('摸了摸你的頭');
   expect(String(asked[1].context)).toContain('養了一隻貓叫麻糬');
   expect(asked[1].history).toHaveLength(2);
+  expect(asked[1].model).toBeUndefined();
+
+  // The next day is a new file, and yesterday is still in the history.
+  clock = new Date('2027-01-01T10:00:00Z');
+  await companions.say({ companionId: 'wakaba', text: '早安' });
+  expect(await companions.days('wakaba')).toEqual([companions.today(), today]);
+  expect(asked[2].history).toHaveLength(4);
+
+  // A second companion with its own look, voice, persona and model.
+  const mio = await companions.save({
+    name: '澪',
+    model: 'qwen3:8b',
+    look: { hair: 'twintails', hairColor: '#e46a8c' },
+    voice: { pitch: 1.4, rate: 2.5 },
+    persona: '你是澪，個性活潑。',
+  });
+  expect(mio.voice).toEqual({ pitch: 1.4, rate: 1.05 });
+  await companions.say({ companionId: mio.id, text: '嗨' });
+  expect(asked[3]).toMatchObject({ model: 'qwen3:8b' });
+  expect(String(asked[3].instruction)).toContain('你是澪');
+  expect(asked[3].history).toEqual([]);
+  expect((await companions.list()).map((c) => c.name).sort()).toEqual(
+    ['澪', '若葉'].sort()
+  );
+  // Editing keeps the days and memory.
+  await companions.save({ ...mio, name: '澪醬' });
+  expect((await companions.profile(mio.id)).name).toBe('澪醬');
+  expect(await companions.days(mio.id)).toHaveLength(1);
 
   fail = true;
-  const failed = await companion.say({ text: '在嗎' });
+  const failed = await companions.say({ companionId: 'wakaba', text: '在嗎' });
   expect(failed.chat.messages.at(-2)?.content).toBe('在嗎');
   expect(failed.chat.messages.at(-1)?.error).toBe('模型離線');
-  await expect(companion.say({ text: ' ' })).rejects.toThrow('請輸入');
+  await expect(
+    companions.say({ companionId: 'wakaba', text: ' ' })
+  ).rejects.toThrow('請輸入');
+  await expect(
+    companions.say({ companionId: '../pages', text: 'x' })
+  ).rejects.toThrow('找不到');
 });

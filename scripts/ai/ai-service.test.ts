@@ -720,12 +720,25 @@ test('finance AI uses only its own local model, never the main endpoint, key or 
     financeRetryMinutes: 15,
   });
   await ai.generate({ instruction: '記帳', context: '{}', use: 'finance' });
+  await ai.generate({
+    instruction: '聊天',
+    context: '{}',
+    use: 'finance',
+    model: 'qwen3:8b',
+  });
   await ai.generate({ instruction: '摘要', context: '{}' });
   expect(calls).toEqual([
     {
       url: 'http://127.0.0.1:11434/v1/chat/completions',
       auth: undefined,
       model: 'gemma4:e4b',
+      reasoning: 'none',
+    },
+    {
+      // Another model, still only on the private server, still no key.
+      url: 'http://127.0.0.1:11434/v1/chat/completions',
+      auth: undefined,
+      model: 'qwen3:8b',
       reasoning: 'none',
     },
     {
