@@ -35,6 +35,10 @@ export function answerParts(text: string) {
  * offline); the AI's answers stay in the chat. Without the private AI, or
  * offline, only the answer fails: the words still reach today.
  */
+// A network failure is "Load failed" / "Failed to fetch" in the browser.
+const failure = (reason: unknown) =>
+  reason instanceof TypeError ? '連不到伺服器' : (reason as Error).message;
+
 export function DiaryAi({
   workspaceId,
   greeting,
@@ -87,7 +91,7 @@ export function DiaryAi({
       setOpening(undefined);
       setChat(data.chat);
     } catch (reason) {
-      setError(`暫時無法使用：${(reason as Error).message}`);
+      setError(`暫時無法使用：${failure(reason)}`);
     }
   };
   const submit = async (event?: FormEvent) => {
@@ -131,7 +135,7 @@ export function DiaryAi({
       setChat(data.chat);
       setOpening(undefined);
     } catch (reason) {
-      setError(`暫時無法使用：${(reason as Error).message}`);
+      setError(`暫時無法使用：${failure(reason)}`);
     } finally {
       setBusy(false);
     }

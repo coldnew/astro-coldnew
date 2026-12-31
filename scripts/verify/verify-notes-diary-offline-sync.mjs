@@ -66,6 +66,17 @@ try {
       exact: true,
     })
     .waitFor();
+  // AI is only unavailable offline, in words, not the browser's "Failed to fetch".
+  await tabs.getByRole('button', { name: 'AI' }).click();
+  const chat = page.getByRole('form', { name: '問日記' });
+  await chat.getByRole('checkbox', { name: '記到今天' }).uncheck();
+  await chat.getByRole('textbox', { name: '問題' }).fill('這週我做了什麼');
+  await page.keyboard.press('Enter');
+  await page.getByText('暫時無法使用：連不到伺服器').first().waitFor();
+  assert.equal(
+    await page.getByText(/Failed to fetch|Load failed|NetworkError/).count(),
+    0
+  );
 
   proxy.setOnline(true);
   await page.reload();
