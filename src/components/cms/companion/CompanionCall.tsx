@@ -1,6 +1,7 @@
-import { PhoneOff, Send, Volume2, VolumeX } from 'lucide-react';
+import { Mic, PhoneOff, Send, Volume2, VolumeX } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Avatar2D, type Emotion, type TouchPart } from './Avatar2D';
+import { canListen, type Listening, listen } from './companion-listen';
 import type { Companion } from './companion-types';
 
 function clock(seconds: number) {
@@ -22,6 +23,7 @@ export function CompanionCall({
   muted,
   onMute,
   onSay,
+  onInterrupt,
   onHangUp,
 }: {
   companion: Companion;
@@ -36,9 +38,40 @@ export function CompanionCall({
   muted: boolean;
   onMute: () => void;
   onSay: (payload: { text?: string; touch?: TouchPart }) => void;
+  /** You started talking: she stops speaking. */
+  onInterrupt: () => void;
   onHangUp: () => void;
 }) {
   const [text, setText] = useState('');
+  const [hint, setHint] = useState('');
+  const [hearing, setHearing] = useState(false);
+  const listening = useRef<Promise<Listening> | null>(null);
+  // Hold to talk; letting go sends what was heard.
+  const startTalking = () => {
+    if (waiting || listening.current) return;
+    onInterrupt();
+    setHint('');
+    setHearing(true);
+    listening.current = listen();
+    listening.current.catch((reason) => {
+      listening.current = null;
+      setHearing(false);
+      setHint(reason instanceof Error ? reason.message : String(reason));
+    });
+  };
+  const stopTalking = async () => {
+    const started = listening.current;
+    if (!started) return;
+    listening.current = null;
+    setHearing(false);
+    try {
+      const words = (await (await started).stop()).trim();
+      if (words) onSay({ text: words });
+      else setHint('沒有聽到，再按住說一次');
+    } catch (reason) {
+      setHint(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
   const [gaze, setGaze] = useState({ x: 0, y: 0 });
   const [seconds, setSeconds] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
@@ -94,7 +127,7 @@ export function CompanionCall({
         />
       </div>
       <p className="companion-line" aria-live="polite">
-        {waiting && !streamed ? '……' : line}
+        {hearing ? '聆聽中…' : hint || (waiting && !streamed ? '……' : line)}
       </p>
       <form className="companion-input" onSubmit={submit}>
         <input
@@ -123,6 +156,21 @@ export function CompanionCall({
         >
           {muted ? <VolumeX size={24} /> : <Volume2 size={24} />}
         </button>
+        {canListen() && (
+          <button
+            type="button"
+            className="companion-round-button companion-talk"
+            aria-label={hearing ? '放開送出' : '按住說話'}
+            aria-pressed={hearing}
+            disabled={waiting}
+            onPointerDown={startTalking}
+            onPointerUp={() => void stopTalking()}
+            onPointerCancel={() => void stopTalking()}
+            onContextMenu={(event) => event.preventDefault()}
+          >
+            <Mic size={24} />
+          </button>
+        )}
         <button
           type="button"
           className="companion-round-button companion-hang-up"

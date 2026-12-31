@@ -95,6 +95,14 @@ try {
           this.text = text;
         }
       };
+      // A microphone that always hears the same words when let go.
+      window.SpeechRecognition = class {
+        start() {}
+        stop() {
+          this.onresult?.({ results: [[{ transcript: '我今天好累' }]] });
+          setTimeout(() => this.onend?.(), 20);
+        }
+      };
       Object.defineProperty(window, 'speechSynthesis', {
         value: {
           getVoices: () => [],
@@ -205,6 +213,27 @@ try {
       (await page.evaluate(() => window.said)).filter((s) => s !== '<cancel>'),
       ['嘿嘿，好舒服。', '我們去看櫻花吧！']
     );
+    // Hold to talk: she stops speaking, letting go sends what was heard.
+    await page.evaluate(() => window.said.splice(0));
+    const talk = call.getByRole('button', { name: '按住說話' });
+    await talk.dispatchEvent('pointerdown');
+    await call.locator('.companion-line').getByText('聆聽中…').waitFor();
+    assert.ok(
+      (await page.evaluate(() => window.said)).includes('<cancel>'),
+      'talking interrupts her'
+    );
+    await call
+      .getByRole('button', { name: '放開送出' })
+      .dispatchEvent('pointerup');
+    await until(
+      () => Promise.resolve(prompts.at(-1) ?? ''),
+      (prompt) => prompt.includes('我今天好累'),
+      { label: `${name}: the spoken words are sent` }
+    );
+    await call
+      .locator('.companion-line')
+      .getByText('聆聽中…')
+      .waitFor({ state: 'detached' });
     await call.getByRole('button', { name: '關閉聲音' }).click();
     // The reply's [場景：櫻花] is drawn behind her, never shown as text.
     await call.locator('.companion-stage[data-scene="櫻花"]').waitFor();

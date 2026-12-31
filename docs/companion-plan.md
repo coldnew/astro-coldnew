@@ -47,7 +47,7 @@
 - [x] COMP04 聲音：用系統語音（`speechSynthesis`，zh-TW）念台詞，嘴巴跟著動；可靜音（記在本機）。
 - [x] COMP05 串流回覆：私人模型以串流回覆，伺服器用 NDJSON（`{delta}`…`{done}`）轉給頁面，傳訊息和通話的台詞都逐字出現（標籤即使寫到一半也不顯示）。App 裡 WebKit 會把 `app://` 回應整段收完才交給頁面，所以 `LocalWeb.swift` 另外逐行轉送（`X-Stream-Relay` → `app-stream` 事件）。舊伺服器回整段 JSON 時照樣能用。
 - [x] COMP31 邊收邊念：通話時每收完一句（。！？…）就先念，語音排隊（`speak(…, {queue: true})` 不會 cancel 前一句），掛斷或靜音一次停掉全部。
-- [ ] COMP06 語音輸入：原生 `SFSpeechRecognizer` bridge，按住說話；說話時打斷角色（barge-in）。
+- [x] COMP06 語音輸入：通話畫面的麥克風按鈕「按住說話」，放開就送出聽到的話；一按下她就停止說話（barge-in）。App 用原生 `SFSpeechRecognizer`（zh-TW，`Listener.swift`，bridge `listenStart`／`listenStop`），瀏覽器用 Web Speech API，兩者都沒有就不顯示按鈕。權限被拒、沒有麥克風、沒聽到都會在字幕處說明。
 - [x] COMP07 記憶管理：編輯伴侶畫面的「記得的事」可以忘記某一行或新增一行（`POST /api/companion/memory` 整份寫回 `memory.md`）。
 - [x] COMP08 主動搭話：打開陪伴時依時段（早安／午安／下午／晚上／深夜）與上次聊天問候（初次見面、隔幾天、好久不見、同一天隔三小時以上「又見面了」）；三小時內維持她上一句。本機產生、不呼叫 AI、不存進對話，離線也能用（`companion-greeting.ts`）。
 - [ ] COMP20 本機通知：用 App 的 bridge 排程提醒（例如晚上問今天過得如何），可在設定關閉。

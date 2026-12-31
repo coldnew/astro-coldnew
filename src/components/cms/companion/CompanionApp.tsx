@@ -456,6 +456,7 @@ export function CompanionApp() {
             if (!muted) stopSpeech.current();
           }}
           onSay={(payload) => void send(payload, 'call')}
+          onInterrupt={() => stopSpeech.current()}
           onHangUp={() => {
             setEmotion('neutral');
             go('thread');

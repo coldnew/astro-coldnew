@@ -64,6 +64,12 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         }
         replyHandler(true, nil)
       }
+    case "listenStart":
+      Task { @MainActor in
+        if let problem = await Listener.start() { replyHandler(nil, problem) } else { replyHandler(true, nil) }
+      }
+    case "listenStop":
+      Task { @MainActor in replyHandler(await Listener.stop(), nil) }
     case "forgetKey":
       AppKey.forget()
       replyHandler(true, nil)

@@ -22,6 +22,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>用 Face ID 登入筆記，不必每次輸入密碼。</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>在陪伴通話時按住說話。</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>把你在陪伴通話時說的話轉成文字。</string>
 	<key>UIApplicationShortcutItems</key>
 	<array>
 		<dict>
