@@ -83,12 +83,31 @@ export function CompanionEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [mouth, setMouth] = useState(0);
+  // 關於我 is shared by every companion; saved with her when it changed.
+  const [aboutMe, setAboutMe] = useState<string>();
+  const [savedAboutMe, setSavedAboutMe] = useState('');
+  const [told, setTold] = useState<{ instruction: string; context: string }>();
 
   useEffect(() => {
     fetchJson<{ models: string[] }>('/api/companion/models')
       .then(({ models }) => setModels(models))
       .catch(() => {});
+    fetchJson<{ text: string }>('/api/companion/me', { cache: 'no-store' })
+      .then(({ text }) => {
+        setAboutMe(text);
+        setSavedAboutMe(text);
+      })
+      .catch(() => {});
   }, []);
+  const showTold = (open: boolean) => {
+    if (!open || !companion) return;
+    fetchJson<{ instruction: string; context: string }>(
+      `/api/companion/prompt?id=${encodeURIComponent(companion.id)}`,
+      { cache: 'no-store' }
+    )
+      .then(setTold)
+      .catch((reason) => setError(errorText(reason)));
+  };
 
   const look = (patch: Partial<Appearance>) =>
     setDraft((current) => ({
@@ -99,6 +118,12 @@ export function CompanionEditor({
     setSaving(true);
     setError('');
     try {
+      if (aboutMe !== undefined && aboutMe.trim() !== savedAboutMe)
+        await fetchJson('/api/companion/me', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: aboutMe }),
+        });
       const { companion: saved } = await fetchJson<{ companion: Companion }>(
         '/api/companion/save',
         {
@@ -334,7 +359,28 @@ export function CompanionEditor({
               setDraft({ ...draft, persona: event.target.value })
             }
           />
+          <h2 className="companion-group-title">關於我（所有伴侶共用）</h2>
+          <textarea
+            className="companion-persona"
+            aria-label="關於我"
+            value={aboutMe ?? ''}
+            disabled={aboutMe === undefined}
+            maxLength={2000}
+            rows={4}
+            placeholder="你的名字、喜歡的東西、想讓每位伴侶都知道的事…"
+            onChange={(event) => setAboutMe(event.target.value)}
+          />
           {children}
+          {companion && (
+            <details
+              className="companion-told"
+              onToggle={(event) => showTold(event.currentTarget.open)}
+            >
+              <summary>她實際收到的內容</summary>
+              <p>儲存後的設定；另外還會帶上最近的對話。</p>
+              {told && <pre>{`${told.instruction}\n\n${told.context}`}</pre>}
+            </details>
+          )}
           {companion && (
             <div
               className="companion-delete"

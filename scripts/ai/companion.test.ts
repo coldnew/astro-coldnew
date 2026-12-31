@@ -129,6 +129,23 @@ test('companions: files per companion, one MDX per day, memory, touch, model and
     await readFile(path.join(root, 'wakaba', '2027-01-01.mdx'), 'utf8')
   ).toMatch(/<Message role="user" at="[^"]+" via="call">\s+打給你/);
 
+  // 關於我 reaches every companion; the preview shows what she is told.
+  await companions.setAboutMe('  我叫阿新，住台北。  ');
+  expect(await readFile(path.join(root, 'me.md'), 'utf8')).toBe(
+    '我叫阿新，住台北。\n'
+  );
+  await companions.say({ companionId: 'wakaba', text: '你好' });
+  expect(String(asked.at(-1)?.context)).toContain(
+    '<about_user>\n我叫阿新，住台北。\n</about_user>'
+  );
+  const told = await companions.preview('wakaba', 'call');
+  expect(told.instruction).toContain('現在是通話');
+  expect(told.context).toContain('養了一隻貓叫麻糬');
+  expect((await companions.list()).map((c) => c.id)).not.toContain('me.md');
+  await expect(companions.setAboutMe('字'.repeat(2001))).rejects.toThrow(
+    '太長了'
+  );
+
   fail = true;
   const failed = await companions.say({ companionId: 'wakaba', text: '在嗎' });
   expect(failed.chat.messages.at(-2)?.content).toBe('在嗎');

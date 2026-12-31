@@ -166,6 +166,14 @@ try {
       (text) => text.includes('喜歡拉麵') && !text.includes('麻糬'),
       { label: `${name}: memory edited` }
     );
+    // 關於我 is shared and saved with her; the preview shows what she gets.
+    await page.getByRole('textbox', { name: '關於我' }).fill('我叫阿新');
+    await page.getByRole('button', { name: '儲存' }).click();
+    await thread.getByRole('button', { name: '編輯伴侶' }).click();
+    await page.getByText('她實際收到的內容').click();
+    const told = page.locator('.companion-told pre');
+    await told.getByText(/<about_user>\s+我叫阿新/).waitFor();
+    assert.match(await told.innerText(), /喜歡拉麵/);
     await page.getByRole('button', { name: '取消' }).click();
 
     // A second companion from the chat list: own name, look and model.

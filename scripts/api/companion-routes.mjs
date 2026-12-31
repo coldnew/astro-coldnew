@@ -76,6 +76,35 @@ export function createCompanionRoutes({
       },
     },
     {
+      // 關於我, shared by every companion.
+      method: 'GET',
+      path: '/api/companion/me',
+      handler: async ({ res }) =>
+        sendJson(res, 200, { text: await companions.aboutMe() }),
+    },
+    {
+      method: 'POST',
+      path: '/api/companion/me',
+      handler: ({ req, res }) =>
+        post(req, res, async (payload) => ({
+          text: await companions.setAboutMe(payload.text),
+        })),
+    },
+    {
+      // What a companion would be told right now (without the talk itself).
+      method: 'GET',
+      path: '/api/companion/prompt',
+      handler: async ({ res, url }) =>
+        sendJson(
+          res,
+          200,
+          await companions.preview(
+            url.searchParams.get('id') ?? '',
+            url.searchParams.get('via')
+          )
+        ),
+    },
+    {
       // Models on the private server, for each companion to pick from.
       method: 'GET',
       path: '/api/companion/models',

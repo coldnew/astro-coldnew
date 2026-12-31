@@ -72,7 +72,7 @@ const RULES = [
   '每次回覆的最開頭，用一個標籤表示你的表情：',
   `[${EMOTIONS.join('] [')}]`,
   '使用者告訴你值得長期記住的事（喜好、重要的人、計畫），在回覆最後加上 [記住：一句話]。',
-  '<memory> 裡是你記得的事；自然地用，不要逐條複述。',
+  '<memory> 裡是你記得的事；<about_user> 是使用者自己寫的介紹。自然地用，不要逐條複述。',
   `聊到你們一起在某個地方或時刻時，可以在回覆最後加上 [場景：名稱]，名稱只能是：${SCENES.join('、')}。`,
 ].join('\n');
 
@@ -83,6 +83,7 @@ const MODES = {
 };
 
 const MEMORY_LINES = 60;
+const ABOUT_ME_LIMIT = 2000;
 const HISTORY = 20;
 const DAY_FILE = /^\d{4}-\d{2}-\d{2}\.mdx$/;
 const ID = /^[a-z0-9-]{1,40}$/;
@@ -370,6 +371,37 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
         };
   }
 
+  // 關於我: one note about the user, shared by every companion.
+  const meFile = () => path.join(root, 'me.md');
+  async function aboutMe() {
+    return (await readOr(meFile(), '')).trim();
+  }
+  /** @param {unknown} text */
+  async function setAboutMe(text) {
+    const kept = String(text ?? '').trim();
+    if (kept.length > ABOUT_ME_LIMIT)
+      throw new ContentError(`太長了（最多 ${ABOUT_ME_LIMIT} 字）`);
+    await mkdir(root, { recursive: true });
+    await serial('me', () => writeAtomic(meFile(), kept ? `${kept}\n` : ''));
+    return kept;
+  }
+  /**
+   * What the model is told besides the conversation itself.
+   * @param {{ id: string, persona: string }} companion @param {boolean} call @param {string} at
+   */
+  async function prompt(companion, call, at) {
+    const facts = await memory(companion.id);
+    const me = await aboutMe();
+    return {
+      instruction: `${companion.persona}\n\n${RULES}\n${call ? MODES.call : MODES.text}`,
+      context: `${me ? `<about_user>\n${me}\n</about_user>\n` : ''}<memory>\n${facts.slice(-MEMORY_LINES).join('\n') || '（還沒有）'}\n</memory>\n現在時間：${at}`,
+    };
+  }
+  /** What she would receive now, for the editor. @param {string} id @param {unknown} via */
+  async function preview(id, via) {
+    return prompt(await profile(id), via === 'call', now().toISOString());
+  }
+
   /**
    * One thing said (or a touch) and the companion's answer, added to today's
    * file. A failed answer stays as an error line; the words are kept.
@@ -408,7 +440,7 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
           { role: 'user', content: recent[i].content },
           { role: 'assistant', content: recent[i + 1].content }
         );
-    const facts = await memory(companion.id);
+    const told = await prompt(companion, call, at);
     /** @type {import('./chat-store.mjs').ChatMessage} */
     let answer;
     let emotion = 'neutral';
@@ -419,8 +451,8 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
         {
           use: 'finance',
           ...(companion.model ? { model: companion.model } : {}),
-          instruction: `${companion.persona}\n\n${RULES}\n${call ? MODES.call : MODES.text}\n\n${said}`,
-          context: `<memory>\n${facts.slice(-MEMORY_LINES).join('\n') || '（還沒有）'}\n</memory>\n現在時間：${at}`,
+          instruction: `${told.instruction}\n\n${said}`,
+          context: told.context,
           history: history.slice(-HISTORY),
         },
         signal
@@ -493,6 +525,9 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
     setMemory,
     remove,
     latest,
+    aboutMe,
+    setAboutMe,
+    preview,
     days,
     day,
     say,

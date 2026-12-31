@@ -181,6 +181,28 @@
   font-size: 17px;
   padding: 0 10px;
 }
+.companion-told {
+  margin: 24px 0 0;
+  color: var(--companion-muted);
+  font-size: 15px;
+}
+.companion-told summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--companion-tint);
+  cursor: pointer;
+}
+.companion-told pre {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--companion-card);
+  color: var(--companion-ink);
+  font: 13px/1.5 ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .companion-memories {
   margin: 24px 0 0;
   color: var(--companion-muted);
