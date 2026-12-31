@@ -37,6 +37,8 @@ test('the mirror answers the list, one page by id and by path', () => {
     parentId: 'p',
     tags: ['a'],
     revision: 'r-1',
+    // Quick search matches page text locally while offline.
+    markdown: 'body 1',
   });
   expect(
     offlineAnswer('/api/workspace/pages?id=2&markdown=0', pages).posts

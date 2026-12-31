@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { errorText } from './request-utils';
 
 type RecoveryItem = {
   id: string;
@@ -72,10 +73,7 @@ export function TrashRecoveryPanel({
         setLoadError('');
       }
     } catch (error) {
-      if (ticket === generation.current)
-        setLoadError(
-          error instanceof Error ? error.message : '無法讀取待處理操作。'
-        );
+      if (ticket === generation.current) setLoadError(errorText(error));
     } finally {
       if (ticket === generation.current) setLoading(false);
     }
@@ -116,9 +114,7 @@ export function TrashRecoveryPanel({
         );
       setMessage(payload.message);
     } catch (error) {
-      setError(
-        error instanceof Error ? error.message : '操作未完成，請重新檢查。'
-      );
+      setError(errorText(error));
     } finally {
       // Reloading facts does not execute another operation.
       await load();

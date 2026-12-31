@@ -93,7 +93,24 @@ try {
       .getByText(`離線待辦 ${name}`)
       .first()
       .waitFor({ timeout: 30000 });
-    assert.equal(await page.getByText('Load failed').count(), 0);
+    // Quick search matches page text on the device (no server search).
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.getByRole('combobox', { name: '搜尋筆記' }).fill('被連結');
+    await page
+      .getByRole('listbox', { name: '搜尋結果' })
+      .getByText(`目標 ${name}`)
+      .waitFor();
+    await page.keyboard.press('Escape');
+    // Server-only screens say it in words, not the browser's text.
+    await page.getByText('垃圾桶', { exact: true }).first().click();
+    await page
+      .getByText(/^連不到筆記服務/)
+      .first()
+      .waitFor();
+    assert.equal(
+      await page.getByText(/Load failed|Failed to fetch|NetworkError/).count(),
+      0
+    );
     assert.deepEqual(errors, [], `${name}: browser errors`);
     await browser.close();
     proxy.setOnline(true);

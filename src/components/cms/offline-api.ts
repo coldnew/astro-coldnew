@@ -96,6 +96,8 @@ export function offlineSummary(page: OfflinePage): PostSummary {
     revision: page.revision,
     modifiedAt: text(data.updatedAt) || page.savedAt,
     previewUrl: '',
+    // Offline there is no server search: quick search matches page text here.
+    markdown: page.markdown,
   };
 }
 

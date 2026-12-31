@@ -4,6 +4,7 @@ import { GitRemoteControls } from './GitRemoteControls';
 import { GitRemoteSetup } from './GitRemoteSetup';
 import { type GitRemoteSnapshot, GitRemoteStatus } from './GitRemoteStatus';
 import { GitRestoreControls } from './GitRestoreControls';
+import { errorText } from './request-utils';
 
 type FileStatus = {
   path: string;
@@ -113,7 +114,7 @@ export function GitPanel({
         if (!controller.signal.aborted) setStatus(value);
       })
       .catch((reason) => {
-        if (!controller.signal.aborted) setError(String(reason.message));
+        if (!controller.signal.aborted) setError(errorText(reason));
       });
     return () => controller.abort();
   }, [refresh]);
@@ -133,8 +134,7 @@ export function GitPanel({
           if (!controller.signal.aborted) setDetail(value);
         })
         .catch((reason) => {
-          if (!controller.signal.aborted)
-            setDetailError(String(reason.message));
+          if (!controller.signal.aborted) setDetailError(errorText(reason));
         });
     return () => controller.abort();
   }, [selected, pagePath, pageId, status]);
@@ -151,8 +151,7 @@ export function GitPanel({
           if (!controller.signal.aborted) setCommitDiff(value.diff);
         })
         .catch((reason) => {
-          if (!controller.signal.aborted)
-            setCommitError(String(reason.message));
+          if (!controller.signal.aborted) setCommitError(errorText(reason));
         });
     return () => controller.abort();
   }, [commit, detail]);

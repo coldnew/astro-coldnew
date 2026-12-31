@@ -47,9 +47,7 @@ export async function fetchJson<T>(
   } catch (error) {
     // HTTP errors are the server's answer; only an unreachable server falls back.
     if (error instanceof HttpError || init?.signal?.aborted) throw error;
-    const payload = (await readOffline(url).catch(() => {
-      throw error;
-    })) as T;
+    const payload = (await readOffline(url).catch(() => unreached(error))) as T;
     setServingOffline(true);
     return payload;
   } finally {
@@ -59,8 +57,15 @@ export async function fetchJson<T>(
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  return parse<T>(await fetch(url, init));
+  return parse<T>(await fetch(url, init).catch(unreached));
 }
+
+/** Panels show err.message: say it in words, still a TypeError for offline checks. */
+const unreached = (error: unknown): never => {
+  throw error instanceof TypeError && NETWORK_FAILURE.test(error.message)
+    ? new TypeError('連不到筆記服務，這項功能要連線後才能用')
+    : error;
+};
 
 /** The server asks this device to sign in: open the login page, then return here. */
 export function signIn() {

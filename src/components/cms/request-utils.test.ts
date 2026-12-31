@@ -85,15 +85,19 @@ describe('fetchJson', () => {
     await expect(fetchJson('/api/x')).rejects.toBeInstanceOf(TypeError);
   });
 
-  it('lets a network failure through', async () => {
-    const offline = new TypeError('Failed to fetch');
+  it('words a network failure, still as a TypeError', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
-        throw offline;
+        throw new TypeError('Failed to fetch');
       })
     );
-    await expect(fetchJson('/api/x')).rejects.toBe(offline);
+    await expect(fetchJson('/api/x')).rejects.toThrow(
+      expect.objectContaining({
+        name: 'TypeError',
+        message: '連不到筆記服務，這項功能要連線後才能用',
+      })
+    );
   });
 });
 
