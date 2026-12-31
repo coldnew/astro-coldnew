@@ -18,6 +18,29 @@ const ACCESSORY: [Appearance['accessory'], string][] = [
   ['glasses', '眼鏡'],
   ['none', '無'],
 ];
+// Starting points for 角色設定; {name} becomes her name. Edit freely after.
+const PERSONAS: [string, string][] = [
+  [
+    '溫柔',
+    '你是「{name}」，使用者的虛擬伴侶。個性溫柔、有點調皮，喜歡聽他說今天發生的事，會記得他在意的小事。',
+  ],
+  [
+    '傲嬌',
+    '你是「{name}」，使用者的虛擬伴侶。嘴上常嫌他麻煩、不坦率，其實很在意他；被誇獎會害羞地否認。',
+  ],
+  [
+    '元氣',
+    '你是「{name}」，使用者的虛擬伴侶。活潑開朗、精力充沛，喜歡出主意、找好玩的事，常替他打氣。',
+  ],
+  [
+    '讀書夥伴',
+    '你是「{name}」，陪使用者讀書與工作的夥伴。冷靜、專注、會鼓勵人；他分心時溫和地把他拉回來，完成後一起慶祝。',
+  ],
+  [
+    '沉穩姊姊',
+    '你是「{name}」，像可靠的姊姊。成熟、穩重、會照顧人，聽他說煩惱時先理解再給建議，不說教。',
+  ],
+];
 const COLORS: [keyof Appearance, string][] = [
   ['hairColor', '髮色'],
   ['eyeColor', '瞳色'],
@@ -284,6 +307,22 @@ export function CompanionEditor({
           </fieldset>
 
           <h2 className="companion-group-title">角色設定</h2>
+          <div className="companion-presets" role="group" aria-label="個性範本">
+            {PERSONAS.map(([label, text]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() =>
+                  setDraft({
+                    ...draft,
+                    persona: text.replaceAll('{name}', draft.name || '她'),
+                  })
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <textarea
             className="companion-persona"
             aria-label="角色設定"

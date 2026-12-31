@@ -68,6 +68,22 @@
   place-items: end center;
   touch-action: manipulation;
 }
+/* Scenes from the reply's [場景：…]: soft backdrops behind her. */
+.companion-stage[data-scene] {
+  margin: 0 12px;
+  border-radius: 24px;
+  transition: background 0.8s;
+}
+.companion-stage[data-scene='房間'] { background: linear-gradient(#fdf1e6, #f3dcc8); }
+.companion-stage[data-scene='海邊'] { background: linear-gradient(#bfe6ff 0 55%, #7fcbe8 55% 70%, #f5e3b8 70%); }
+.companion-stage[data-scene='夕陽'] { background: linear-gradient(#ffb48a, #ff7e79 50%, #8a5a9e); }
+.companion-stage[data-scene='夜晚'] { background: linear-gradient(#1f2a4d, #3c4a7a); }
+.companion-stage[data-scene='星空'] { background: radial-gradient(circle at 20% 20%, #fff 0 1px, transparent 2px) 0 0 / 60px 60px, radial-gradient(circle at 70% 60%, #fff 0 1px, transparent 2px) 0 0 / 90px 90px, linear-gradient(#0d1230, #2a2160); }
+.companion-stage[data-scene='雨天'] { background: repeating-linear-gradient(100deg, transparent 0 14px, rgb(255 255 255 / 25%) 14px 15px), linear-gradient(#8d9bad, #b9c3cf); }
+.companion-stage[data-scene='咖啡廳'] { background: linear-gradient(#e9d3b5, #b98b62); }
+.companion-stage[data-scene='公園'] { background: linear-gradient(#cdeeff 0 50%, #a8dc9a 50%); }
+.companion-stage[data-scene='櫻花'] { background: radial-gradient(circle at 30% 30%, #fff5f8 0 3px, transparent 4px) 0 0 / 70px 70px, linear-gradient(#ffe4ee, #ffc2d6); }
+.companion-stage[data-scene='雪地'] { background: radial-gradient(circle, #fff 0 2px, transparent 3px) 0 0 / 40px 40px, linear-gradient(#dfe8f2, #f7fbff); }
 .companion-avatar {
   height: 100%;
   max-height: 70vh;
@@ -386,6 +402,30 @@
 .companion-call-record summary time {
   margin-inline-start: 6px;
   font-size: 12px;
+}
+.companion-starters,
+.companion-presets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.companion-messages > .companion-starters {
+  margin-top: 12px;
+}
+.companion-presets {
+  justify-content: flex-start;
+  margin-bottom: 8px;
+}
+.companion-starters button,
+.companion-presets button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgb(127 127 127 / 30%);
+  border-radius: 18px;
+  background: none;
+  color: var(--companion-tint);
+  font-size: 15px;
 }
 .companion-notice {
   margin: 16px;

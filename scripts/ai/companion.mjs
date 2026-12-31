@@ -54,11 +54,26 @@ const DEFAULT_PERSONA = `你是「若葉」，使用者的虛擬伴侶，住在�
 不要說自己是 AI 或語言模型；不知道的事就老實說。
 `;
 
+/** Backgrounds the call screen can draw; the model picks one by name. */
+export const SCENES = [
+  '房間',
+  '海邊',
+  '夕陽',
+  '夜晚',
+  '星空',
+  '雨天',
+  '咖啡廳',
+  '公園',
+  '櫻花',
+  '雪地',
+];
+
 const RULES = [
   '每次回覆的最開頭，用一個標籤表示你的表情：',
   `[${EMOTIONS.join('] [')}]`,
   '使用者告訴你值得長期記住的事（喜好、重要的人、計畫），在回覆最後加上 [記住：一句話]。',
   '<memory> 裡是你記得的事；自然地用，不要逐條複述。',
+  `聊到你們一起在某個地方或時刻時，可以在回覆最後加上 [場景：名稱]，名稱只能是：${SCENES.join('、')}。`,
 ].join('\n');
 
 // The same companion, told how you are talking right now.
@@ -80,6 +95,8 @@ const ID = /^[a-z0-9-]{1,40}$/;
 export function parseReply(raw) {
   let text = raw.trim();
   let emotion = 'neutral';
+  /** @type {string | undefined} */
+  let scene;
   const lead = text.match(/^\[([a-z]+)\]\s*/i);
   if (lead) {
     const name = lead[1].toLowerCase();
@@ -93,10 +110,15 @@ export function parseReply(raw) {
       remember.push(String(fact).trim());
       return '';
     })
+    .replace(/\[(?:場景|场景)[：:]\s*([^\]]+)\]/g, (_, name) => {
+      const picked = String(name).trim();
+      if (SCENES.includes(picked)) scene = picked;
+      return '';
+    })
     // Stray emotion tags later in the text are not spoken.
     .replace(new RegExp(`\\[(${EMOTIONS.join('|')})\\]`, 'gi'), '')
     .trim();
-  return { text, emotion, remember };
+  return { text, emotion, remember, ...(scene ? { scene } : {}) };
 }
 
 /**
@@ -390,6 +412,8 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
     /** @type {import('./chat-store.mjs').ChatMessage} */
     let answer;
     let emotion = 'neutral';
+    /** @type {string | undefined} */
+    let scene;
     try {
       const { text: raw } = await generate(
         {
@@ -403,6 +427,7 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
       );
       const reply = parseReply(raw);
       emotion = reply.emotion;
+      scene = reply.scene;
       if (reply.remember.length)
         await serial(`${companion.id}/memory`, async () => {
           await mkdir(folder(companion.id), { recursive: true });
@@ -452,7 +477,12 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
       );
       return next;
     });
-    return { chat, emotion, memories: await memory(companion.id) };
+    return {
+      chat,
+      emotion,
+      ...(scene ? { scene } : {}),
+      memories: await memory(companion.id),
+    };
   }
 
   return {

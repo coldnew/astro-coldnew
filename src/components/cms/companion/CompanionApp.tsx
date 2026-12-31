@@ -18,6 +18,7 @@ import type {
 const MUTE_KEY = 'companion-muted';
 const CURRENT_KEY = 'companion-current';
 const SCREEN_KEY = 'companion-screen';
+const SCENE_KEY = 'companion-scenes';
 type Screen = 'list' | 'thread' | 'call';
 
 const offline = (reason: unknown) =>
@@ -51,6 +52,14 @@ export function CompanionApp() {
   const [emotion, setEmotion] = useState<Emotion>('neutral');
   const [mouth, setMouth] = useState(0);
   const [pending, setPending] = useState('');
+  // The last scene per companion, so a call opens where you left off.
+  const [scenes, setScenes] = useState<Record<string, string>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(SCENE_KEY) ?? '{}');
+    } catch {
+      return {};
+    }
+  });
   const [waiting, setWaiting] = useState(false);
   const [notice, setNotice] = useState('');
   const [editing, setEditing] = useState<'new' | 'current'>();
@@ -179,6 +188,7 @@ export function CompanionApp() {
       const data = await fetchJson<{
         chat: CompanionChat;
         emotion: Emotion;
+        scene?: string;
         memories: string[];
       }>('/api/companion/say', {
         method: 'POST',
@@ -200,6 +210,11 @@ export function CompanionApp() {
           : old
       );
       const reply = data.chat.messages.at(-1);
+      if (data.scene) {
+        const next = { ...scenes, [current.id]: data.scene };
+        setScenes(next);
+        localStorage.setItem(SCENE_KEY, JSON.stringify(next));
+      }
       setState(
         (old) =>
           old && {
@@ -288,6 +303,7 @@ export function CompanionApp() {
           emotion={emotion}
           mouth={mouth}
           line={callLine}
+          scene={scenes[current.id]}
           waiting={waiting}
           muted={muted}
           onMute={() => {

@@ -17,6 +17,14 @@ test('parseReply: the face, the words and what to remember, tags never spoken', 
   });
   expect(parseReply('[dancing] 嗯 [shy]').text).toBe('嗯');
   expect(parseReply('[dancing] 嗯').emotion).toBe('neutral');
+  // A known scene is picked up and never spoken; an unknown one is dropped.
+  expect(parseReply('[happy] 好漂亮！[場景：夕陽]')).toMatchObject({
+    text: '好漂亮！',
+    scene: '夕陽',
+  });
+  const unknown = parseReply('走吧 [場景：月球]');
+  expect(unknown.text).toBe('走吧');
+  expect(unknown.scene).toBeUndefined();
 });
 
 test('cleanLook keeps known choices and colors only', () => {

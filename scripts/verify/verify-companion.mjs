@@ -27,7 +27,7 @@ const provider = createHttpServer(async (req, res) => {
     );
   prompts.push(body);
   const content = body.includes('摸了摸你的頭')
-    ? '[happy] 嘿嘿，好舒服。'
+    ? '[happy] 嘿嘿，好舒服。[場景：櫻花]'
     : '[shy] 麻糬好可愛！[記住：養了一隻貓叫麻糬]';
   res.end(
     JSON.stringify({
@@ -123,6 +123,9 @@ try {
       .click({ position: { x: 60, y: 40 }, force: true });
     await call.locator('.companion-line').getByText('嘿嘿，好舒服。').waitFor();
     await call.getByRole('img', { name: '角色，表情：happy' }).waitFor();
+    // The reply's [場景：櫻花] is drawn behind her, never shown as text.
+    await call.locator('.companion-stage[data-scene="櫻花"]').waitFor();
+    assert.doesNotMatch(await call.innerText(), /場景/);
     assert.match(prompts.at(-1), /現在是通話/, 'told it is a call');
     assert.match(
       prompts.at(-1),
@@ -175,6 +178,14 @@ try {
     await list.getByRole('button', { name: '新伴侶' }).click();
     await page.getByRole('textbox', { name: '名字' }).fill(other);
     await page
+      .getByRole('group', { name: '個性範本' })
+      .getByRole('button', { name: '傲嬌' })
+      .click();
+    assert.match(
+      await page.getByRole('textbox', { name: '角色設定' }).inputValue(),
+      new RegExp(`「${other}」.*嘴上常嫌他麻煩`)
+    );
+    await page
       .getByRole('combobox', { name: '髮型' })
       .selectOption('twintails');
     const model = page.getByRole('combobox', { name: '模型' });
@@ -184,8 +195,12 @@ try {
     await model.selectOption('other-model');
     await page.getByRole('button', { name: '儲存' }).click();
     const otherThread = page.getByRole('region', { name: `和${other}的對話` });
-    await otherThread.getByRole('textbox', { name: '想說的話' }).fill('嗨');
-    await otherThread.getByRole('textbox', { name: '想說的話' }).press('Enter');
+    // Nothing said today yet: suggestions to start with.
+    await otherThread.getByRole('button', { name: '我們來玩二選一吧' }).click();
+    await otherThread
+      .locator('.companion-bubble[data-role="user"]')
+      .getByText('我們來玩二選一吧')
+      .waitFor();
     await otherThread.getByText('麻糬好可愛！').waitFor();
     assert.equal(JSON.parse(prompts.at(-1)).model, 'other-model');
 

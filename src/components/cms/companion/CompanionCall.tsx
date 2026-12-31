@@ -16,6 +16,7 @@ export function CompanionCall({
   emotion,
   mouth,
   line,
+  scene,
   waiting,
   muted,
   onMute,
@@ -26,6 +27,8 @@ export function CompanionCall({
   emotion: Emotion;
   mouth: number;
   line: string;
+  /** Where the talk is, drawn behind her (from the reply's [場景：…]). */
+  scene?: string;
   waiting: boolean;
   muted: boolean;
   onMute: () => void;
@@ -74,6 +77,7 @@ export function CompanionCall({
       </header>
       <div
         className="companion-stage"
+        data-scene={scene}
         ref={stage}
         onPointerMove={(event) => follow(event.clientX, event.clientY)}
         onPointerLeave={() => setGaze({ x: 0, y: 0 })}

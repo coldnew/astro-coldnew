@@ -8,6 +8,14 @@ import type {
   CompanionMessage,
 } from './companion-types';
 
+/** Ways to start when there is nothing today yet. */
+export const STARTERS = [
+  '問問我今天過得怎樣',
+  '我們來玩二選一吧',
+  '陪我專心一下',
+  '說說你最近的事',
+];
+
 type Item =
   | { kind: 'day'; day: string }
   | { kind: 'message'; message: CompanionMessage }
@@ -198,6 +206,21 @@ export function CompanionThread({
             </div>
           </li>
         )}
+        {!pending &&
+          !waiting &&
+          !chats.some((chat) => chat.id === today && chat.messages.length) && (
+            <li className="companion-starters">
+              {STARTERS.map((starter) => (
+                <button
+                  key={starter}
+                  type="button"
+                  onClick={() => onSend(starter)}
+                >
+                  {starter}
+                </button>
+              ))}
+            </li>
+          )}
         {pending && (
           <li>
             <div className="companion-bubble" data-role="user">
