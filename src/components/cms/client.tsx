@@ -79,6 +79,7 @@ window.addEventListener('unhandledrejection', (event) => {
 });
 const path = location.pathname.replace(/\/$/, '');
 const query = new URLSearchParams(location.search);
+const COMPANION = path === '/companion';
 // Old links: 理財 lived in /app?view=finance; /note is an alias of /notes.
 const target =
   ['/app', ''].includes(path) &&
@@ -94,13 +95,20 @@ else if (path === '/note')
     '',
     `/notes${location.search}${location.hash}`
   );
-else if (LAUNCHER && root) {
+else if (COMPANION && root) {
+  // 陪伴 is its own small app: no notes, no drafts.
+  void import('./companion/CompanionApp').then(({ CompanionApp }) => {
+    root.classList.remove('cms-boot');
+    root.removeAttribute('role');
+    createRoot(root).render(<CompanionApp />);
+  });
+} else if (LAUNCHER && root) {
   root.classList.remove('cms-boot');
   root.removeAttribute('role');
   document.title = 'App';
   createRoot(root).render(<AppLauncher />);
 }
-if (root && !LAUNCHER && !target) {
+if (root && !LAUNCHER && !COMPANION && !target) {
   root.setAttribute('role', 'status');
   setTimeout(() => {
     if (

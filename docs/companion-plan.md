@@ -1,0 +1,53 @@
+# 陪伴（Companion）規劃
+
+一個住在 App 裡、可以聊天的虛擬角色。點子參考 [Live2D-Virtual-Girlfriend](https://github.com/chinokikiss/Live2D-Virtual-Girlfriend)：即時對話、表情、觸摸互動、長期記憶、主動搭話。我們不沿用它的角色、Live2D 模型或程式碼，只取想法，做成我們工作區的第四個 App。
+
+## 原則
+
+- **iPhone App 優先。** 介面是 notes 的網頁 UI，跑在原生 App 裡（`app://notes/companion`）；需要硬體的部分（語音辨識、觸覺回饋）走原生 bridge。瀏覽器也能開，但不為桌面另做版面。
+- **檔案是資料。** `workspace/companion/`：
+  - `persona.md`：角色是誰（第一個標題是名字）。第一次使用時寫出預設，之後直接改檔案。
+  - `memory.md`：一行一件記住的事（`- YYYY-MM-DD 事情`），可以手改、刪掉。
+  - `chats/`：對話，與筆記的 AI 對話同格式（chat-store MDX）。
+  - 跟著工作區備份，永遠不發布。
+- **只用私人模型。** 跟日記的 AI 一樣走 `use: 'finance'`（本機或私人端點），對話不送雲端。
+- **AI 失敗不擋畫面。** 離線或模型掛了，角色照樣在、會眨眼，台詞說明原因。
+- **渲染器可替換。** 角色元件只吃 `emotion`、`mouth`、`look`、`onTouch`；SVG 版先做，之後 three.js（VRM）版吃同樣的 props。
+- **不用 Live2D Cubism。** Cubism Core 是專有授權、需另簽約才能散佈；要更生動時走 three.js + VRM（`@pixiv/three-vrm`，MIT）或自製骨架。
+
+## 協定
+
+`GET /api/companion` → `{ ready, name, chat?, memories }`
+
+`POST /api/companion/say` `{ chatId?, text? | touch?: 'head'|'face'|'body' }` → `{ chat, emotion }`
+
+模型回覆的格式（寫在系統提示裡）：
+
+```
+[shy] 麻糬好可愛！[記住：養了一隻貓叫麻糬]
+```
+
+- 開頭一個表情標籤：`neutral happy sad angry surprised shy thinking`；缺少或不認得就是 neutral。
+- `[記住：…]` 追加到 `memory.md`；最近 60 行放進每次的 `<memory>`。
+- 標籤不會出現在台詞或語音裡。
+
+## 任務
+
+- [x] COMP01 伺服器：`scripts/ai/companion.mjs`（persona、memory、chat、回覆解析）與 `/api/companion` 路由；`workspace/companion` 納入備份。
+- [x] COMP02 App 外殼：`/companion` 頁面、App 裡的本機路由、啟動器圖示「陪伴」、自己的 icon。
+- [x] COMP03 SVG 角色：眨眼、呼吸、視線跟手指、七種表情、嘴型；點頭髮／臉／身體是觸摸互動。
+- [x] COMP04 聲音：用系統語音（`speechSynthesis`，zh-TW）念台詞，嘴巴跟著動；可靜音（記在本機）。
+- [ ] COMP05 串流回覆：台詞逐字出現、邊收邊念（現在等整句）。
+- [ ] COMP06 語音輸入：原生 `SFSpeechRecognizer` bridge，按住說話；說話時打斷角色（barge-in）。
+- [ ] COMP07 記憶管理畫面：列出 `memory.md`、刪改；對話紀錄可往回捲。
+- [ ] COMP08 主動搭話：打開 App 時依時間與上次聊天問候；可選用本機通知（App 的 bridge）。
+- [ ] COMP09 和工作區連動：經同意後讀今天的日記摘要、待辦，聊天時自然提到（只讀，不寫）。
+- [ ] COMP10 three.js 角色：VRM 模型（使用者自備或 VRoid 自製）、同一組 props；表情用 blendshape，嘴型用 `aa/ih/ou`。
+- [ ] COMP11 原生語音：`AVSpeechSynthesizer` bridge 與可選的自訂 TTS 端點（例如本機 GPT-SoVITS），嘴型改用音量。
+- [ ] COMP13 鍵盤開著時角色被推出畫面（Carryseed 實測）：鍵盤出現時縮小舞台、保留臉與台詞。
+- [ ] COMP12 觸覺與動作：觸摸時 `UIImpactFeedbackGenerator`；待機小動作（歪頭、揮手）。
+
+## 驗證
+
+- `scripts/ai/companion.test.ts`：回覆解析、檔案、觸摸、失敗保留原話。
+- `scripts/verify/verify-companion.mjs`（Chromium iPhone 模擬、Firefox）：啟動器進入、未設定提示、對話與表情、觸摸、記憶寫檔、離線提示。

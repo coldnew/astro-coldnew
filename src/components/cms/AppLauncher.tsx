@@ -5,6 +5,7 @@ const APPS = [
   { href: '/notes', name: '筆記', icon: '/icon-192.png' },
   { href: '/finance', name: '帳本', icon: '/finance-icon-192.png' },
   { href: '/diary', name: '日記', icon: '/diary-icon-192.png' },
+  { href: '/companion', name: '陪伴', icon: '/companion-icon-192.png' },
 ];
 
 export function AppLauncher() {

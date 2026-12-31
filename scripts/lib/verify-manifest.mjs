@@ -130,6 +130,7 @@ export const verifyNotesSteps = Object.freeze([
   check('writing', 'verify-notes-diary'),
   check('writing', 'verify-notes-diary-offline-sync'),
   check('writing', 'verify-notes-offline-reads'),
+  check('mobile', 'verify-companion'),
 ]);
 
 /** Group names in first-appearance order. */

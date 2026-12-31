@@ -1,0 +1,114 @@
+/* 陪伴: one screen, the character in the middle, iOS-style bars. */
+.companion-app {
+  --companion-bg: #f4f1fb;
+  --companion-ink: #1c1c1e;
+  --companion-muted: #6e6e73;
+  --companion-tint: #7d6bd8;
+  --companion-card: #fff;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--companion-bg);
+  color: var(--companion-ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  box-sizing: border-box;
+}
+@media (prefers-color-scheme: dark) {
+  .companion-app {
+    --companion-bg: #17151f;
+    --companion-ink: #f2f2f7;
+    --companion-muted: #a1a1a6;
+    --companion-card: #26232f;
+  }
+}
+.companion-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+}
+.companion-bar h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.companion-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--companion-tint);
+  font-size: 17px;
+  text-decoration: none;
+}
+.companion-icon-button {
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: var(--companion-tint);
+}
+.companion-icon-button:disabled {
+  opacity: 0.4;
+}
+.companion-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: end center;
+  touch-action: manipulation;
+}
+.companion-avatar {
+  height: 100%;
+  max-height: 70vh;
+  max-width: 100%;
+}
+.companion-avatar [data-touch] {
+  cursor: pointer;
+}
+.companion-breath {
+  animation: companion-breath 4s ease-in-out infinite;
+  transform-origin: 200px 560px;
+}
+@keyframes companion-breath {
+  50% {
+    transform: translateY(-4px) scaleY(1.008);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .companion-breath {
+    animation: none;
+  }
+}
+.companion-line {
+  margin: 0 16px 8px;
+  padding: 12px 16px;
+  min-height: 1.5em;
+  border-radius: 18px;
+  background: var(--companion-card);
+  font-size: 17px;
+  line-height: 1.45;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+}
+.companion-input {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 8px 8px 16px;
+}
+.companion-input input {
+  flex: 1;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--companion-card);
+  color: inherit;
+  font-size: 17px;
+}

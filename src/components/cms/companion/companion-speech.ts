@@ -1,0 +1,49 @@
+/**
+ * Says a reply out loud with the device's own voice and moves the mouth
+ * while it speaks. No voice (or muted): the mouth still moves for about as
+ * long as the line takes to read.
+ */
+export function speak(
+  text: string,
+  { muted, onMouth }: { muted: boolean; onMouth: (open: number) => void }
+): () => void {
+  let done = false;
+  let frame = 0;
+  const started = performance.now();
+  const readTime = Math.min(12000, 400 + text.length * 140);
+  const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
+  const voiced = Boolean(synth) && !muted && text.trim().length > 0;
+  const stop = () => {
+    if (done) return;
+    done = true;
+    cancelAnimationFrame(frame);
+    onMouth(0);
+  };
+  const tick = (now: number) => {
+    if (done) return;
+    if (!voiced && now - started > readTime) return stop();
+    // Syllable-like flapping: two waves, never quite the same.
+    const t = (now - started) / 1000;
+    onMouth(Math.max(0, Math.sin(t * 13) * 0.6 + Math.sin(t * 7.3) * 0.4));
+    frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+  if (voiced && synth) {
+    const line = new SpeechSynthesisUtterance(text);
+    line.lang = 'zh-TW';
+    const voice =
+      synth.getVoices().find((v) => v.lang === 'zh-TW') ??
+      synth.getVoices().find((v) => v.lang.startsWith('zh'));
+    if (voice) line.voice = voice;
+    line.rate = 1.05;
+    line.pitch = 1.2;
+    line.onend = stop;
+    line.onerror = stop;
+    synth.cancel();
+    synth.speak(line);
+  }
+  return () => {
+    synth?.cancel();
+    stop();
+  };
+}

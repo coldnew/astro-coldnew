@@ -6,6 +6,7 @@
 
 ### 新功能
 
+- 新 App「陪伴」（`/companion`，啟動器第四個圖示）：和一個原創的 2D 角色聊天。她會眨眼、呼吸、視線跟著手指，回覆時換表情並用系統語音念出來（可靜音）；點她的頭髮、臉或肩膀會有反應。只用私人 AI；她記住的事寫在 `workspace/companion/memory.md`，角色設定在 `persona.md`，都可以直接改，並跟著工作區備份、不會發布。
 - iOS App 支援 iPad：以原生 iPad 全螢幕執行，可橫向、直向，也能用分割畫面與幕前調度；iPhone 仍維持直向。有 Touch ID 的裝置（例如 iPad Air）登入按鈕顯示「使用 Touch ID 登入」。
 - 部落格：每篇公開文章結尾加上「Buy me a coffee」支持連結（連到 buymeacoffee.com/coldnew）。用一般連結，不載入 Buy Me a Coffee 的外部 script；草稿預覽不顯示。在電腦與平板寬度另外顯示 QR code（SVG，任何大小都清晰、深色模式也能掃），方便用手機掃描；手機寬度只留按鈕。
 

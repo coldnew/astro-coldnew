@@ -140,6 +140,8 @@ export function createAssetRoutes({
           '/diary/',
           '/journal',
           '/journal/',
+          '/companion',
+          '/companion/',
         ].includes(pathname) ||
         (serveRoot && pathname === '/'),
       handler: async ({ res, url }) => {
@@ -165,9 +167,11 @@ export function appPageHtml(html, url) {
     ? ['finance', '帳本']
     : /^\/(diary|journal)\/?$/.test(url.pathname)
       ? ['diary', '日記']
-      : /^(\/app)?\/?$/.test(url.pathname) && !url.search
-        ? ['app', 'App']
-        : [];
+      : /^\/companion\/?$/.test(url.pathname)
+        ? ['companion', '陪伴']
+        : /^(\/app)?\/?$/.test(url.pathname) && !url.search
+          ? ['app', 'App']
+          : [];
   if (!id) return html;
   return (
     html

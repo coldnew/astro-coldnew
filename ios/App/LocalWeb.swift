@@ -10,7 +10,7 @@ final class LocalWeb: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
   static let origin = URL(string: "app://notes")!
   /// The paths the server answers with notes/index.html (asset-routes.mjs).
   static let pages: Set<String> = [
-    "/", "/app", "/notes", "/note", "/finance", "/diary", "/journal", "/cms",
+    "/", "/app", "/notes", "/note", "/finance", "/diary", "/journal", "/companion", "/cms",
   ]
   static var folder: URL { UIFiles.folder }
 
