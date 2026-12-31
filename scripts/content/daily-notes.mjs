@@ -413,7 +413,47 @@ export function createDailyNotes({ store, save }) {
     }
     return done;
   }
+  /**
+   * Yesterday and today in a few lines for 陪伴 (COMP09): the saved summary
+   * (or the start of the words) and the open to-dos. Read only.
+   * @param {unknown} workspaceId
+   * @param {string} today `YYYY-MM-DD`
+   */
+  async function digest(workspaceId, today) {
+    const date = new Date(`${today}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - 1);
+    const days = [date.toISOString().slice(0, 10), today];
+    /** @type {[string, string][]} */
+    const lines = [];
+    for (const page of await store.list()) {
+      const day = page.frontmatter?.daily;
+      if (
+        page.workspaceId !== workspaceId ||
+        page.frontmatter?.deletedAt ||
+        typeof day !== 'string' ||
+        !days.includes(day)
+      )
+        continue;
+      const summary =
+        typeof page.frontmatter.summary === 'string'
+          ? page.frontmatter.summary
+          : diaryWords(page.markdown).slice(0, 300);
+      const todos = [...page.markdown.matchAll(/^\s*[-*] \[ \] (.+)$/gm)]
+        .map((match) => match[1].trim())
+        .slice(0, 10);
+      if (!summary && !todos.length) continue;
+      lines.push([
+        day,
+        `${day === today ? '今天' : '昨天'}（${day}）：${summary || '（沒寫內容）'}${todos.length ? `\n  還沒做的事：${todos.join('；')}` : ''}`,
+      ]);
+    }
+    return lines
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, line]) => line)
+      .join('\n');
+  }
   return {
+    digest,
     written,
     summarizeDue,
     summarize,

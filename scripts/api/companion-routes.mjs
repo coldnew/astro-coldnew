@@ -16,6 +16,7 @@ const STREAMED = Symbol('streamed');
  *     listModels: (payload: Record<string, unknown>, signal?: AbortSignal) => Promise<{ models: { id: string }[] }>,
  *   },
  *   BLOG_DIR: string,
+ *   diary?: (today: string) => Promise<string>,
  *   getRequestBody: (req: import('node:http').IncomingMessage) => Promise<string>,
  *   sendJson: (res: import('node:http').ServerResponse, status: number, body: unknown) => void,
  * }} services
@@ -24,6 +25,7 @@ const STREAMED = Symbol('streamed');
 export function createCompanionRoutes({
   ai,
   BLOG_DIR,
+  diary,
   getRequestBody,
   sendJson,
 }) {
@@ -32,6 +34,7 @@ export function createCompanionRoutes({
     root: path.join(path.dirname(BLOG_DIR), 'companion'),
     generate: (request, signal, onDelta) =>
       ai.generate(request, signal, false, onDelta),
+    diary,
   });
   /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res @param {(payload: Record<string, any>, signal: AbortSignal) => Promise<unknown>} run */
   const post = async (req, res, run) => {
@@ -108,14 +111,22 @@ export function createCompanionRoutes({
       method: 'GET',
       path: '/api/companion/me',
       handler: async ({ res }) =>
-        sendJson(res, 200, { text: await companions.aboutMe() }),
+        sendJson(res, 200, {
+          text: await companions.aboutMe(),
+          readDiary: await companions.readsDiary(),
+        }),
     },
     {
       method: 'POST',
       path: '/api/companion/me',
       handler: ({ req, res }) =>
         post(req, res, async (payload) => ({
-          text: await companions.setAboutMe(payload.text),
+          ...(payload.text !== undefined
+            ? { text: await companions.setAboutMe(payload.text) }
+            : {}),
+          ...(typeof payload.readDiary === 'boolean'
+            ? { readDiary: await companions.setReadsDiary(payload.readDiary) }
+            : {}),
         })),
     },
     {

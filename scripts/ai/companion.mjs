@@ -174,7 +174,20 @@ function cleanVoice(value) {
  *   now?: () => Date,
  * }} options
  */
-export function createCompanions({ root, generate, now = () => new Date() }) {
+/**
+ * @param {{
+ *   root: string,
+ *   generate: (request: Record<string, unknown>, signal?: AbortSignal, onDelta?: (text: string) => void) => Promise<{ text: string }>,
+ *   now?: () => Date,
+ *   diary?: (today: string) => Promise<string>,
+ * }} options `diary`: yesterday and today from the diary, read only when the user allows it (COMP09)
+ */
+export function createCompanions({
+  root,
+  generate,
+  now = () => new Date(),
+  diary,
+}) {
   /** @param {unknown} id */
   const folder = (id) => {
     if (typeof id !== 'string' || !ID.test(id))
@@ -382,6 +395,23 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
   async function aboutMe() {
     return (await readOr(meFile(), '')).trim();
   }
+  // Whether companions may read the diary (off until the user turns it on).
+  const consentFile = () => path.join(root, 'consent.json');
+  async function readsDiary() {
+    try {
+      return JSON.parse(await readOr(consentFile(), '{}')).diary === true;
+    } catch {
+      return false;
+    }
+  }
+  /** @param {boolean} allowed */
+  async function setReadsDiary(allowed) {
+    await mkdir(root, { recursive: true });
+    await serial('consent', () =>
+      writeAtomic(consentFile(), `${JSON.stringify({ diary: allowed })}\n`)
+    );
+    return allowed;
+  }
   /** @param {unknown} text */
   async function setAboutMe(text) {
     const kept = String(text ?? '').trim();
@@ -404,9 +434,14 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
       diaryToday(new Date(at)),
     ]);
     const bond = companionBond(talked.size);
+    // The diary never blocks her reply: unreadable means left out.
+    const diaryDays =
+      diary && (await readsDiary())
+        ? await diary(diaryToday(new Date(at))).catch(() => '')
+        : '';
     return {
       instruction: `${companion.persona}\n\n${RULES}\n${call ? MODES.call : MODES.text}\n關係（聊過 ${bond.days} 天，${bond.name}）：${bond.tone}`,
-      context: `${me ? `<about_user>\n${me}\n</about_user>\n` : ''}<memory>\n${facts.slice(-MEMORY_LINES).join('\n') || '（還沒有）'}\n</memory>\n現在時間：${at}`,
+      context: `${me ? `<about_user>\n${me}\n</about_user>\n` : ''}${diaryDays ? `<user_diary>\n他同意讓你看的日記整理（只在自然的時候提起，不要逐條念出來）：\n${diaryDays}\n</user_diary>\n` : ''}<memory>\n${facts.slice(-MEMORY_LINES).join('\n') || '（還沒有）'}\n</memory>\n現在時間：${at}`,
     };
   }
   /** What she would receive now, for the editor. @param {string} id @param {unknown} via */
@@ -541,6 +576,8 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
     latest,
     aboutMe,
     setAboutMe,
+    readsDiary,
+    setReadsDiary,
     preview,
     days,
     day,

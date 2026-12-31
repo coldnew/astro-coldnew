@@ -1273,6 +1273,19 @@ export function createWorkspaceApi({
   const companionRoutes = createCompanionRoutes({
     ai,
     BLOG_DIR,
+    // Every diary workspace's yesterday and today, for companions allowed to read it.
+    diary: async (today) =>
+      (
+        await Promise.all(
+          (
+            await workspaces.list()
+          )
+            .filter((workspace) => workspace.features?.includes('diary'))
+            .map((workspace) => daily.digest(workspace.id, today))
+        )
+      )
+        .filter(Boolean)
+        .join('\n'),
     getRequestBody,
     sendJson,
   });

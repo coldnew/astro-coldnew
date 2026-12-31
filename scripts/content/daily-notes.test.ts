@@ -283,3 +283,38 @@ test('the nightly summary runs on written diary days without a fresh summary, on
   ).toEqual([]);
   expect(errors).toHaveLength(1);
 });
+
+test('digest: yesterday and today for 陪伴, summary or words and open to-dos', async () => {
+  const { store, daily } = await setup();
+  const day = (
+    name: string,
+    frontmatter: Record<string, unknown>,
+    markdown: string
+  ) =>
+    store.save({
+      path: `${name}.mdx`,
+      frontmatter: {
+        title: name,
+        workspaceId: 'personal',
+        daily: name,
+        ...frontmatter,
+      },
+      markdown,
+    });
+  await day('2026-12-29', { summary: '太早了' }, '不該出現\n');
+  await day(
+    '2026-12-30',
+    { summary: '去爬山，很累但開心。' },
+    '爬山\n- [x] 買水\n- [ ] 洗登山鞋\n'
+  );
+  await day('2026-12-31', {}, '在家寫程式。\n');
+  await store.save({
+    path: 'other.mdx',
+    frontmatter: { title: 'x', workspaceId: 'work', daily: '2026-12-31' },
+    markdown: '別的工作區\n',
+  });
+  expect(await daily.digest('personal', '2026-12-31')).toBe(
+    '昨天（2026-12-30）：去爬山，很累但開心。\n  還沒做的事：洗登山鞋\n今天（2026-12-31）：在家寫程式。'
+  );
+  expect(await daily.digest('personal', '2026-01-05')).toBe('');
+});

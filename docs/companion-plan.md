@@ -51,7 +51,7 @@
 - [x] COMP07 記憶管理：編輯伴侶畫面的「記得的事」可以忘記某一行或新增一行（`POST /api/companion/memory` 整份寫回 `memory.md`）。
 - [x] COMP08 主動搭話：打開陪伴時依時段（早安／午安／下午／晚上／深夜）與上次聊天問候（初次見面、隔幾天、好久不見、同一天隔三小時以上「又見面了」）；三小時內維持她上一句。本機產生、不呼叫 AI、不存進對話，離線也能用（`companion-greeting.ts`）。
 - [x] COMP20 本機通知：App 裡編輯伴侶的「每天找你聊天」，選一位伴侶與時間（預設 21:00），每天由她傳一則本機通知（bridge `checkIn`，`ios/App/Reminders.swift` 的 `CheckIn`，不需要推播伺服器）；點通知打開她的對話，她先開口關心你今天過得如何（`checkin` 觸發，這一句不顯示在對話裡）。同一台裝置一次一位伴侶；關掉就移除通知。App 開著時也會顯示橫幅。
-- [ ] COMP09 和工作區連動：經同意後讀今天的日記摘要、待辦，聊天時自然提到（只讀，不寫）。
+- [x] COMP09 和工作區連動：編輯伴侶裡「讓伴侶看昨天和今天的日記」，預設關閉、所有伴侶共用（`companion/consent.json`）。打開後，她收到每個日記工作區昨天與今天的整理（沒有整理就用開頭 300 字）和還沒勾的待辦（`daily.digest`），放在 `<user_diary>`，要她自然提起、不要逐條念。只讀；日記讀不到時照常回覆。
 - [ ] COMP10 three.js 角色：VRM 模型（使用者自備或 VRoid 自製）、同一組 props；表情用 blendshape，嘴型用 `aa/ih/ou`。
 - [ ] COMP11 原生語音：`AVSpeechSynthesizer` bridge 與可選的自訂 TTS 端點（例如本機 GPT-SoVITS），嘴型改用音量。
 - [x] COMP13 鍵盤開著時角色被推出畫面（Carryseed 實測）：App 釘在 `visualViewport` 的範圍，鍵盤出現時舞台縮小、臉與台詞都在。

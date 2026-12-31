@@ -86,19 +86,35 @@ export function CompanionEditor({
   // 關於我 is shared by every companion; saved with her when it changed.
   const [aboutMe, setAboutMe] = useState<string>();
   const [savedAboutMe, setSavedAboutMe] = useState('');
+  // Reading the diary is shared too, and saved as soon as it is switched.
+  const [readDiary, setReadDiary] = useState<boolean>();
   const [told, setTold] = useState<{ instruction: string; context: string }>();
 
   useEffect(() => {
     fetchJson<{ models: string[] }>('/api/companion/models')
       .then(({ models }) => setModels(models))
       .catch(() => {});
-    fetchJson<{ text: string }>('/api/companion/me', { cache: 'no-store' })
-      .then(({ text }) => {
+    fetchJson<{ text: string; readDiary: boolean }>('/api/companion/me', {
+      cache: 'no-store',
+    })
+      .then(({ text, readDiary }) => {
         setAboutMe(text);
         setSavedAboutMe(text);
+        setReadDiary(readDiary);
       })
       .catch(() => {});
   }, []);
+  const allowDiary = (allowed: boolean) => {
+    setReadDiary(allowed);
+    fetchJson('/api/companion/me', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ readDiary: allowed }),
+    }).catch((reason) => {
+      setReadDiary(!allowed);
+      setError(errorText(reason));
+    });
+  };
   const showTold = (open: boolean) => {
     if (!open || !companion) return;
     fetchJson<{ instruction: string; context: string }>(
@@ -370,6 +386,20 @@ export function CompanionEditor({
             placeholder="你的名字、喜歡的東西、想讓每位伴侶都知道的事…"
             onChange={(event) => setAboutMe(event.target.value)}
           />
+          <label className="companion-checkin">
+            <span>
+              讓伴侶看昨天和今天的日記
+              <small className="companion-hint-inline">
+                只讀日記整理與還沒做的待辦，不會寫進日記
+              </small>
+            </span>
+            <input
+              type="checkbox"
+              checked={readDiary ?? false}
+              disabled={readDiary === undefined}
+              onChange={(event) => allowDiary(event.target.checked)}
+            />
+          </label>
           {children}
           {companion && (
             <details

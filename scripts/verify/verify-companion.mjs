@@ -298,6 +298,24 @@ try {
     const told = page.locator('.companion-told pre');
     await told.getByText(/<about_user>\s+我叫阿新/).waitFor();
     assert.match(await told.innerText(), /喜歡拉麵/);
+    // Reading the diary (COMP09) is off until allowed, and saved at once.
+    const diarySwitch = page.getByRole('checkbox', {
+      name: /讓伴侶看昨天和今天的日記/,
+    });
+    assert.equal(await diarySwitch.isChecked(), false);
+    await diarySwitch.check();
+    const consent = path.join(fixture.root, 'companion', 'consent.json');
+    await until(
+      () => readFile(consent, 'utf8').catch(() => ''),
+      (text) => text.includes('"diary":true'),
+      { label: `${name}: diary allowed` }
+    );
+    await diarySwitch.uncheck();
+    await until(
+      () => readFile(consent, 'utf8'),
+      (text) => text.includes('"diary":false'),
+      { label: `${name}: diary not allowed` }
+    );
     await page.getByRole('button', { name: '取消' }).click();
 
     // Her daily notification (COMP20), in the App: set in the editor; a tap

@@ -47,6 +47,7 @@ test('companions: files per companion, one MDX per day, memory, touch, model and
       if (fail) throw new Error('模型離線');
       return { text: '[shy] 嘿嘿，謝謝你。[記住：養了一隻貓叫麻糬]' };
     },
+    diary: async () => '今天：寫程式',
   });
   const [wakaba] = await companions.list();
   expect(wakaba).toMatchObject({ id: 'wakaba', name: '若葉' });
@@ -145,6 +146,15 @@ test('companions: files per companion, one MDX per day, memory, touch, model and
   await expect(companions.setAboutMe('字'.repeat(2001))).rejects.toThrow(
     '太長了'
   );
+
+  // The diary is read only after the user allows it.
+  expect(await companions.readsDiary()).toBe(false);
+  expect(told.context).not.toContain('<user_diary>');
+  await companions.setReadsDiary(true);
+  expect((await companions.preview('wakaba', 'text')).context).toContain(
+    '<user_diary>\n他同意讓你看的日記整理（只在自然的時候提起，不要逐條念出來）：\n今天：寫程式\n</user_diary>'
+  );
+  await companions.setReadsDiary(false);
 
   fail = true;
   const failed = await companions.say({ companionId: 'wakaba', text: '在嗎' });
