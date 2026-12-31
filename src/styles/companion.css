@@ -101,8 +101,30 @@
     transform: translateY(-4px) scaleY(1.008);
   }
 }
+.companion-idle {
+  transform-origin: 200px 600px;
+}
+.companion-idle[data-tilt='left'] {
+  animation: companion-tilt-left 1.6s ease-in-out;
+}
+.companion-idle[data-tilt='right'] {
+  animation: companion-tilt-right 1.6s ease-in-out;
+}
+@keyframes companion-tilt-left {
+  40%,
+  60% {
+    transform: rotate(-2.5deg);
+  }
+}
+@keyframes companion-tilt-right {
+  40%,
+  60% {
+    transform: rotate(2.5deg);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .companion-breath {
+  .companion-breath,
+  .companion-idle[data-tilt] {
     animation: none;
   }
 }

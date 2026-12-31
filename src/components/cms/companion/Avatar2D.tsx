@@ -90,6 +90,26 @@ export function Avatar2D({
     next();
     return () => window.clearTimeout(timer);
   }, [still]);
+  // Now and then a small head tilt, left or right, so she is never frozen.
+  const [tiltSide, setTiltSide] = useState<'left' | 'right'>();
+  useEffect(() => {
+    if (still) return;
+    let timer = 0;
+    const next = () => {
+      timer = window.setTimeout(
+        () => {
+          setTiltSide(Math.random() < 0.5 ? 'left' : 'right');
+          timer = window.setTimeout(() => {
+            setTiltSide(undefined);
+            next();
+          }, 1600);
+        },
+        6000 + Math.random() * 6000
+      );
+    };
+    next();
+    return () => window.clearTimeout(timer);
+  }, [still]);
 
   const { hair, hairColor, eyeColor, skin, outfitColor, accessory } =
     appearance;
@@ -169,114 +189,116 @@ export function Avatar2D({
       aria-hidden={still || undefined}
       aria-label={still ? undefined : `角色，表情：${emotion}`}
     >
-      <g className={still ? undefined : 'companion-breath'}>
-        <path d={BACK_HAIR[hair]} fill={hairColor} />
-        <path
-          d="M60 560c6-88 60-130 140-130s134 42 140 130z"
-          fill={outfitColor}
-          onClick={touch('body')}
-          data-touch="body"
-        />
-        <path d="M150 440l50 46 50-46z" fill="#fff" />
-        <rect x="182" y="370" width="36" height="70" rx="14" fill={skin} />
-        <ellipse
-          cx="200"
-          cy="270"
-          rx="112"
-          ry="124"
-          fill={skin}
-          onClick={touch('face')}
-          data-touch="face"
-        />
-        <ellipse
-          cx="146"
-          cy="312"
-          rx="20"
-          ry="10"
-          fill="#f6a6b2"
-          opacity={blush}
-        />
-        <ellipse
-          cx="254"
-          cy="312"
-          rx="20"
-          ry="10"
-          fill="#f6a6b2"
-          opacity={blush}
-        />
-        {eye(156, 1)}
-        {eye(244, -1)}
-        {brow('M132 214 q24 -10 46 0', '178px 214px', 1)}
-        {brow('M222 214 q24 -10 46 0', '222px 214px', -1)}
-        {open > 0.05 ? (
+      <g className="companion-idle" data-tilt={tiltSide}>
+        <g className={still ? undefined : 'companion-breath'}>
+          <path d={BACK_HAIR[hair]} fill={hairColor} />
+          <path
+            d="M60 560c6-88 60-130 140-130s134 42 140 130z"
+            fill={outfitColor}
+            onClick={touch('body')}
+            data-touch="body"
+          />
+          <path d="M150 440l50 46 50-46z" fill="#fff" />
+          <rect x="182" y="370" width="36" height="70" rx="14" fill={skin} />
           <ellipse
             cx="200"
-            cy={334}
-            rx={10 + open * 5}
-            ry={3 + open * 13}
-            fill="#c0566a"
+            cy="270"
+            rx="112"
+            ry="124"
+            fill={skin}
+            onClick={touch('face')}
+            data-touch="face"
           />
-        ) : (
+          <ellipse
+            cx="146"
+            cy="312"
+            rx="20"
+            ry="10"
+            fill="#f6a6b2"
+            opacity={blush}
+          />
+          <ellipse
+            cx="254"
+            cy="312"
+            rx="20"
+            ry="10"
+            fill="#f6a6b2"
+            opacity={blush}
+          />
+          {eye(156, 1)}
+          {eye(244, -1)}
+          {brow('M132 214 q24 -10 46 0', '178px 214px', 1)}
+          {brow('M222 214 q24 -10 46 0', '222px 214px', -1)}
+          {open > 0.05 ? (
+            <ellipse
+              cx="200"
+              cy={334}
+              rx={10 + open * 5}
+              ry={3 + open * 13}
+              fill="#c0566a"
+            />
+          ) : (
+            <path
+              d={`M186 332 q14 ${curve} 28 0`}
+              stroke="#c0566a"
+              strokeWidth="5"
+              fill="none"
+              strokeLinecap="round"
+            />
+          )}
+          {accessory === 'glasses' && (
+            <g stroke={line} strokeWidth="4" fill="none">
+              <circle cx="156" cy="262" r="32" />
+              <circle cx="244" cy="262" r="32" />
+              <path d="M188 258 q12 -6 24 0" />
+            </g>
+          )}
+          {/* Bangs: touching the hair is a pat on the head */}
           <path
-            d={`M186 332 q14 ${curve} 28 0`}
-            stroke="#c0566a"
-            strokeWidth="5"
-            fill="none"
-            strokeLinecap="round"
+            d={
+              hair === 'short' || hair === 'bob'
+                ? 'M86 250c6-110 56-172 114-172s108 62 114 172c-30-30-54-60-66-90-30 40-100 76-162 90z'
+                : 'M84 260c10-120 60-180 116-180s106 60 116 180c-40-26-70-70-84-110-26 54-90 96-148 110z'
+            }
+            fill={hairColor}
+            onClick={touch('head')}
+            data-touch="head"
           />
-        )}
-        {accessory === 'glasses' && (
-          <g stroke={line} strokeWidth="4" fill="none">
-            <circle cx="156" cy="262" r="32" />
-            <circle cx="244" cy="262" r="32" />
-            <path d="M188 258 q12 -6 24 0" />
-          </g>
-        )}
-        {/* Bangs: touching the hair is a pat on the head */}
-        <path
-          d={
-            hair === 'short' || hair === 'bob'
-              ? 'M86 250c6-110 56-172 114-172s108 62 114 172c-30-30-54-60-66-90-30 40-100 76-162 90z'
-              : 'M84 260c10-120 60-180 116-180s106 60 116 180c-40-26-70-70-84-110-26 54-90 96-148 110z'
-          }
-          fill={hairColor}
-          onClick={touch('head')}
-          data-touch="head"
-        />
-        <path
-          d="M200 82c-4-30 14-46 30-40-18 6-22 22-20 40z"
-          fill={hairColor}
-        />
-        {accessory === 'heart' && (
           <path
-            d="M292 120c0-12 16-18 22-6 6-12 22-6 22 6 0 14-22 26-22 26s-22-12-22-26z"
-            fill="#ff8fab"
+            d="M200 82c-4-30 14-46 30-40-18 6-22 22-20 40z"
+            fill={hairColor}
           />
-        )}
-        {accessory === 'ribbon' && (
-          <path
-            d="M200 84l-40-24v48zM200 84l40-24v48z"
-            fill="#ff6f91"
-            stroke="#d94f74"
-            strokeWidth="3"
-          />
-        )}
-        {accessory === 'flower' && (
-          <g transform="translate(300 150)">
-            {[0, 72, 144, 216, 288].map((angle) => (
-              <ellipse
-                key={angle}
-                cx="0"
-                cy="-12"
-                rx="8"
-                ry="12"
-                fill="#ffd1dc"
-                transform={`rotate(${angle})`}
-              />
-            ))}
-            <circle r="7" fill="#ffc94d" />
-          </g>
-        )}
+          {accessory === 'heart' && (
+            <path
+              d="M292 120c0-12 16-18 22-6 6-12 22-6 22 6 0 14-22 26-22 26s-22-12-22-26z"
+              fill="#ff8fab"
+            />
+          )}
+          {accessory === 'ribbon' && (
+            <path
+              d="M200 84l-40-24v48zM200 84l40-24v48z"
+              fill="#ff6f91"
+              stroke="#d94f74"
+              strokeWidth="3"
+            />
+          )}
+          {accessory === 'flower' && (
+            <g transform="translate(300 150)">
+              {[0, 72, 144, 216, 288].map((angle) => (
+                <ellipse
+                  key={angle}
+                  cx="0"
+                  cy="-12"
+                  rx="8"
+                  ry="12"
+                  fill="#ffd1dc"
+                  transform={`rotate(${angle})`}
+                />
+              ))}
+              <circle r="7" fill="#ffc94d" />
+            </g>
+          )}
+        </g>
       </g>
     </svg>
   );
