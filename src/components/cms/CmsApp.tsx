@@ -6109,12 +6109,19 @@ export function CmsApp() {
     ? (selectedPost?.frontmatter?.daily as string)
     : undefined;
   useDaySwipe(readingDay, diaryDays, openDaily);
+  // A day started offline has no path yet but is open (activeRef), like the
+  // panes' own test; leaving only on a path kept such a day on screen.
+  const leaveDay = () => {
+    // confirmed: a diary day is not lost by leaving, its draft stays on the device.
+    if (view !== 'diary' || selectedPath || activeRef.current)
+      switchWorkspace(workspaceId, { confirmed: true });
+  };
   // A tag tapped in the diary opens 搜尋 for it.
   const searchDiaryTag = useRef<(tag: string) => void>(() => {});
   searchDiaryTag.current = (tag) => {
     setDiarySearchQuery(`#${tag}`);
     setDiaryPane('search');
-    if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
+    leaveDay();
   };
   useEffect(() => {
     const listener = (event: Event) =>
@@ -6149,17 +6156,17 @@ export function CmsApp() {
     },
     onCalendar: () => {
       setDiaryPane('calendar');
-      if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
+      leaveDay();
     },
     onAi: () => {
       setDiaryHint(undefined);
       setDiaryPane('ai');
-      if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
+      leaveDay();
     },
     onSearch: () => {
       setDiarySearchQuery('');
       setDiaryPane('search');
-      if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
+      leaveDay();
     },
   };
   // The latest render's actions, so a tap that waited sees the saved page.
@@ -6174,7 +6181,9 @@ export function CmsApp() {
     else setStatus('儲存或上傳完成後再切換');
   };
   const diaryNav = {
-    tab: (view === 'diary' && !selectedPath ? diaryPane : 'today') as DiaryTab,
+    tab: (view === 'diary' && !selectedPath && !activeRef.current
+      ? diaryPane
+      : 'today') as DiaryTab,
     onToday: () => whenIdle('onToday'),
     onHome: () => whenIdle('onHome'),
     onCalendar: () => whenIdle('onCalendar'),

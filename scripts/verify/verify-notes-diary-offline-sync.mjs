@@ -57,6 +57,15 @@ try {
     .click();
   await page.keyboard.type('offline-day-after-reload');
   await page.waitForTimeout(3000);
+  // The day has no path until it is sent; 日曆 still leaves it.
+  await page.evaluate(() => document.activeElement?.blur()); // the tab bar hides while typing
+  await tabs.getByRole('button', { name: '日曆' }).click();
+  await page
+    .getByRole('button', {
+      name: `${month.getMonth() + 1} 月 8 日`,
+      exact: true,
+    })
+    .waitFor();
 
   proxy.setOnline(true);
   await page.reload();

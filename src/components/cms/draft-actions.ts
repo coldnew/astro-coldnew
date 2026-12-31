@@ -30,6 +30,7 @@ import {
   isNoteRecoveryCopy,
 } from './note-recovery';
 import type { NotesEntry } from './notes-history';
+import { isServingOffline } from './offline-api';
 import { pendingOfflineAttachments } from './offline-attachments';
 import { isOfflineEditDraft } from './offline-edit-draft';
 import { isPendingNoteSave, retainDraftBeforeSave } from './pending-note-save';
@@ -472,11 +473,14 @@ export function createDraftActions({
       const valid =
         isPendingNoteSave(draft.pendingSave) &&
         draft.pendingSave.page === draft.page;
-      setSaveError(
-        valid
-          ? '有一筆儲存尚未確認；請先重試核對原請求，後續修改仍保留。'
-          : '待確認儲存紀錄格式不相容，草稿仍保留；請先複製目前內容備份。'
-      );
+      // Offline it is simply waiting (the banner counts it); the send on
+      // reconnect reports a real failure.
+      if (!(valid && (isServingOffline() || !navigator.onLine)))
+        setSaveError(
+          valid
+            ? '有一筆儲存尚未確認；請先重試核對原請求，後續修改仍保留。'
+            : '待確認儲存紀錄格式不相容，草稿仍保留；請先複製目前內容備份。'
+        );
     }
     // Keep the draft's base so a changed server version surfaces as a conflict.
     if (draft.baseRevision) revisionRef.current = draft.baseRevision;
