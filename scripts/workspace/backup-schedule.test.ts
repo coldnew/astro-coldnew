@@ -123,3 +123,14 @@ test('a missing destination fails without creating it', async () => {
   await expect(readdir(destination)).rejects.toThrow();
   expect((await backups.status()).last?.ok).toBe(false);
 });
+
+test('a missing backup folder is not due and is reported absent', async () => {
+  const { workspace, publications, destination } = await setup();
+  await rm(destination, { recursive: true });
+  const backups = createBackupService({ workspace, publications });
+  expect(await backups.due()).toBe(false);
+  expect(await backups.status()).toMatchObject({
+    destinationFound: false,
+    backups: [],
+  });
+});

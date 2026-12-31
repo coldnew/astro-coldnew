@@ -1,13 +1,48 @@
 // @ts-check
-import { readdir, readFile, rm } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 import { ContentError } from '../content/content-errors.mjs';
 import { atomicJson } from '../publish/publication-store.mjs';
 import {
   createWorkspaceBackup,
   verifyWorkspaceBackup,
 } from './workspace-backup.mjs';
+
+const execFileAsync = promisify(execFile);
+const SELF = fileURLToPath(import.meta.url);
+/** Synology File Provider can block `readdir` forever; keep that off the server pool. */
+const BACKUP_FS_TIMEOUT_MS = 8_000;
+/** Copy + verify of the workspace; a hung NAS is killed instead of left running. */
+const BACKUP_JOB_TIMEOUT_MS = 30 * 60_000;
+const JOB_FLAG = '--scheduled-job';
+const LIST_SCRIPT = `
+const fs = require('fs');
+const path = require('path');
+const dest = process.argv[1];
+const NAME = /^notes-\\d{4}-\\d\\d-\\d\\d-\\d{6}$/;
+let names;
+try { names = fs.readdirSync(dest); }
+catch { process.stdout.write(JSON.stringify({ found: false, entries: [] })); process.exit(0); }
+const entries = [];
+for (const name of names) {
+  if (!NAME.test(name)) continue;
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(dest, name, 'backup.json'), 'utf8'));
+    entries.push({
+      name,
+      createdAt: manifest.createdAt,
+      files: manifest.files.length,
+      bytes: manifest.files.reduce((sum, file) => sum + file.size, 0),
+    });
+  } catch {}
+}
+entries.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+process.stdout.write(JSON.stringify({ found: true, entries }));
+`;
 
 /** @typedef {'off' | '6h' | 'daily' | 'weekly'} BackupFrequency */
 /** @typedef {{ frequency: BackupFrequency, keep: number, destination: string }} BackupSettings */
@@ -26,7 +61,6 @@ export const DEFAULT_BACKUP_DESTINATION = path.join(
   '私人',
   'notes-backups'
 );
-const NAME = /^notes-\d{4}-\d\d-\d\d-\d{6}$/;
 /** @type {BackupSettings} */
 const DEFAULTS = {
   frequency: 'daily',
@@ -63,35 +97,142 @@ export function normalizeBackupSettings(value) {
 }
 
 /**
+ * Read the backup folder in a child process. A hung NAS then cannot occupy
+ * the notes server's libuv workers, which would stall login and every page.
+ * @param {string} destination
+ * @param {number} [timeoutMs]
+ * @returns {Promise<{ found: boolean, entries: BackupEntry[] }>}
+ */
+export async function probeBackupDestination(
+  destination,
+  timeoutMs = BACKUP_FS_TIMEOUT_MS
+) {
+  try {
+    const { stdout } = await execFileAsync(
+      process.execPath,
+      ['-e', LIST_SCRIPT, destination],
+      {
+        timeout: timeoutMs,
+        maxBuffer: 2_000_000,
+        killSignal: 'SIGKILL',
+      }
+    );
+    const parsed = JSON.parse(String(stdout) || 'null');
+    if (!parsed || parsed.found !== true) return { found: false, entries: [] };
+    return {
+      found: true,
+      entries: Array.isArray(parsed.entries) ? parsed.entries : [],
+    };
+  } catch {
+    return { found: false, entries: [] };
+  }
+}
+
+/**
  * Complete backups in `destination`, newest first. Only folders this tool
  * names and that hold a parseable backup.json count.
  * @param {string} destination
  * @returns {Promise<BackupEntry[]>}
  */
 export async function listBackups(destination) {
-  const names = await readdir(destination).catch(() => []);
-  /** @type {BackupEntry[]} */
-  const entries = [];
-  for (const name of names.filter((item) => NAME.test(item))) {
-    try {
-      const manifest = JSON.parse(
-        await readFile(path.join(destination, name, 'backup.json'), 'utf8')
-      );
-      entries.push({
-        name,
-        createdAt: manifest.createdAt,
-        files: manifest.files.length,
-        bytes: manifest.files.reduce(
-          (/** @type {number} */ sum, /** @type {{ size: number }} */ file) =>
-            sum + file.size,
-          0
-        ),
+  return (await probeBackupDestination(destination)).entries;
+}
+
+/**
+ * Copy, verify and prune in this process. The notes server never calls this:
+ * a hung Synology folder would pin its libuv workers.
+ * @param {{
+ *   workspace: string,
+ *   publications: string,
+ *   destination: string,
+ *   keep: number,
+ *   name: string,
+ * }} options
+ */
+async function runScheduledBackup({
+  workspace,
+  publications,
+  destination,
+  keep,
+  name,
+}) {
+  const directory = path.join(destination, name);
+  try {
+    const result = await createWorkspaceBackup({
+      workspace,
+      publications,
+      destination: directory,
+      serving: true,
+    });
+    await verifyWorkspaceBackup(directory);
+    const old = (await listBackups(destination)).slice(keep);
+    for (const entry of old)
+      await rm(path.join(destination, entry.name), {
+        recursive: true,
+        force: true,
       });
-    } catch {
-      // No backup.json: not a finished backup.
-    }
+    return {
+      ...result,
+      name,
+      removed: old.length,
+    };
+  } catch (cause) {
+    // An unfinished copy from this attempt is not a backup.
+    await rm(directory, { recursive: true, force: true }).catch(() => {});
+    throw cause;
   }
-  return entries.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/**
+ * Run one backup in a child process so a hung NAS cannot stall login.
+ * @param {{
+ *   workspace: string,
+ *   publications: string,
+ *   destination: string,
+ *   keep: number,
+ *   name: string,
+ *   timeoutMs: number,
+ * }} options
+ */
+async function runBackupJob(options) {
+  try {
+    const { stdout } = await execFileAsync(
+      process.execPath,
+      [
+        SELF,
+        JOB_FLAG,
+        options.workspace,
+        options.publications,
+        options.destination,
+        String(options.keep),
+        options.name,
+      ],
+      {
+        timeout: options.timeoutMs,
+        maxBuffer: 2_000_000,
+        killSignal: 'SIGKILL',
+      }
+    );
+    return JSON.parse(String(stdout));
+  } catch (cause) {
+    const err =
+      /** @type {{ killed?: boolean, signal?: string, stdout?: string }} */ (
+        cause
+      );
+    if (err.killed || err.signal === 'SIGKILL')
+      throw new ContentError('備份位置沒有回應', 504);
+    const parsed = (() => {
+      try {
+        return JSON.parse(String(err.stdout || ''));
+      } catch {
+        return null;
+      }
+    })();
+    throw new Error(
+      parsed?.message ||
+        (cause instanceof Error ? cause.message : String(cause))
+    );
+  }
 }
 
 /**
@@ -102,6 +243,8 @@ export async function listBackups(destination) {
  *   publications: string,
  *   onError?: (message: string) => void,
  *   now?: () => Date,
+ *   fsTimeoutMs?: number,
+ *   jobTimeoutMs?: number,
  * }} options
  */
 export function createBackupService({
@@ -109,6 +252,8 @@ export function createBackupService({
   publications,
   onError,
   now = () => new Date(),
+  fsTimeoutMs = BACKUP_FS_TIMEOUT_MS,
+  jobTimeoutMs = BACKUP_JOB_TIMEOUT_MS,
 }) {
   const settingsFile = path.join(workspace, 'backup-settings.json');
   /** @type {Promise<unknown> | undefined} */
@@ -117,6 +262,9 @@ export function createBackupService({
   let last;
   /** @type {NodeJS.Timeout | undefined} */
   let timer;
+  let checking = false;
+  const probe = (/** @type {string} */ destination) =>
+    probeBackupDestination(destination, fsTimeoutMs);
 
   const settings = async () =>
     normalizeBackupSettings(
@@ -127,39 +275,28 @@ export function createBackupService({
     const { destination, keep } = await settings();
     // The folder must already exist (Synology Drive): never create a stray
     // folder where a sync folder was expected.
-    if (!(await readdir(destination).catch(() => null)))
+    if (!(await probe(destination)).found)
       throw new ContentError(`找不到備份資料夾：${destination}`, 409);
     let lastError;
     for (let attempt = 0; attempt < 3; attempt++) {
-      const directory = path.join(destination, backupName(now()));
+      const name = backupName(now());
+      const directory = path.join(destination, name);
       // Never reuse (or later remove) a folder that is already there.
-      if (await readdir(directory).catch(() => null)) {
+      if ((await probe(directory)).found) {
         await new Promise((resolve) => setTimeout(resolve, 1000));
         continue;
       }
       try {
-        const result = await createWorkspaceBackup({
+        return await runBackupJob({
           workspace,
           publications,
-          destination: directory,
-          serving: true,
+          destination,
+          keep,
+          name,
+          timeoutMs: jobTimeoutMs,
         });
-        await verifyWorkspaceBackup(directory);
-        const old = (await listBackups(destination)).slice(keep);
-        for (const entry of old)
-          await rm(path.join(destination, entry.name), {
-            recursive: true,
-            force: true,
-          });
-        return {
-          ...result,
-          name: path.basename(directory),
-          removed: old.length,
-        };
       } catch (cause) {
         lastError = cause;
-        // An unfinished copy from this attempt is not a backup.
-        await rm(directory, { recursive: true, force: true });
         // A note was saved mid-copy: try again in a moment.
         if (!String(/** @type {Error} */ (cause)?.message).includes('變更'))
           break;
@@ -193,15 +330,13 @@ export function createBackupService({
 
   const status = async () => {
     const current = await settings();
-    const destinationFound = Boolean(
-      await readdir(current.destination).catch(() => null)
-    );
+    const listed = await probe(current.destination);
     return {
       settings: current,
       frequencies: Object.keys(BACKUP_FREQUENCIES),
       keepOptions: BACKUP_KEEP,
-      destinationFound,
-      backups: await listBackups(current.destination),
+      destinationFound: listed.found,
+      backups: listed.entries,
       running: Boolean(running),
       last,
     };
@@ -212,7 +347,10 @@ export function createBackupService({
     const current = await settings();
     const period = BACKUP_FREQUENCIES[current.frequency];
     if (!period || running) return false;
-    const [newest] = await listBackups(current.destination);
+    const listed = await probe(current.destination);
+    // A missing or hung folder is not "no backups yet": skip this round.
+    if (!listed.found) return false;
+    const [newest] = listed.entries;
     return !newest || now().getTime() - Date.parse(newest.createdAt) >= period;
   };
 
@@ -232,12 +370,43 @@ export function createBackupService({
     /** Checks every 10 minutes; the first check waits 10 minutes too. */
     start: () => {
       timer = setInterval(() => {
+        if (checking) return;
+        checking = true;
         void due()
           .then((yes) => (yes ? runNow() : undefined))
-          .catch(() => {});
+          .catch(() => {})
+          .finally(() => {
+            checking = false;
+          });
       }, 10 * 60_000);
       timer.unref();
     },
     stop: () => clearInterval(timer),
   };
+}
+
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href &&
+  process.argv[2] === JOB_FLAG
+) {
+  const [, , , workspace, publications, destination, keep, name] = process.argv;
+  runScheduledBackup({
+    workspace,
+    publications,
+    destination,
+    keep: Number(keep),
+    name,
+  })
+    .then((result) => {
+      process.stdout.write(JSON.stringify(result));
+    })
+    .catch((cause) => {
+      process.stdout.write(
+        JSON.stringify({
+          message: cause instanceof Error ? cause.message : String(cause),
+        })
+      );
+      process.exitCode = 1;
+    });
 }
