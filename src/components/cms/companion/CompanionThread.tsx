@@ -1,0 +1,248 @@
+import { ChevronLeft, Phone, Send, Settings2 } from 'lucide-react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import type { Emotion } from './Avatar2D';
+import { CompanionFace, shortTime } from './CompanionList';
+import type {
+  Companion,
+  CompanionChat,
+  CompanionMessage,
+} from './companion-types';
+
+type Item =
+  | { kind: 'day'; day: string }
+  | { kind: 'message'; message: CompanionMessage }
+  | { kind: 'call'; messages: CompanionMessage[] };
+
+/** Days with separators; the turns of one call fold into one item. */
+export function threadItems(chats: CompanionChat[]) {
+  const items: Item[] = [];
+  for (const chat of chats) {
+    if (!chat.messages.length) continue;
+    items.push({ kind: 'day', day: chat.id });
+    for (const message of chat.messages) {
+      const last = items.at(-1);
+      if (message.via !== 'call') items.push({ kind: 'message', message });
+      else if (last?.kind === 'call') last.messages.push(message);
+      else items.push({ kind: 'call', messages: [message] });
+    }
+  }
+  return items;
+}
+
+/** How long a call lasted, from its first to its last turn. */
+export function callLength(messages: CompanionMessage[]) {
+  const minutes = Math.round(
+    (Date.parse(messages.at(-1)?.at ?? '') -
+      Date.parse(messages[0]?.at ?? '')) /
+      60_000
+  );
+  return minutes >= 1 ? `${minutes} 分鐘` : '不到 1 分鐘';
+}
+
+function dayLabel(day: string, today: string) {
+  if (day === today) return '今天';
+  const [year, month, date] = day.split('-').map(Number);
+  return `${year === Number(today.slice(0, 4)) ? '' : `${year}年`}${month}月${date}日`;
+}
+
+function Bubble({
+  message,
+  today,
+}: {
+  message: CompanionMessage;
+  today: string;
+}) {
+  return (
+    <div className="companion-bubble" data-role={message.role}>
+      <p>
+        {message.error ? `（沒有回覆：${message.error}）` : message.content}
+      </p>
+      <time dateTime={message.at}>{shortTime(message.at, today)}</time>
+    </div>
+  );
+}
+
+/**
+ * Messenger mode: a quiet text thread, no voice and only a small face, for
+ * when there is no time (or network) for a call.
+ */
+export function CompanionThread({
+  companion,
+  emotion,
+  today,
+  chats,
+  hasEarlier,
+  greeting,
+  pending,
+  waiting,
+  notice,
+  onEarlier,
+  onSend,
+  onCall,
+  onEdit,
+  onBack,
+}: {
+  companion: Companion;
+  emotion: Emotion;
+  today: string;
+  chats: CompanionChat[];
+  hasEarlier: boolean;
+  greeting: string;
+  pending: string;
+  waiting: boolean;
+  notice: string;
+  onEarlier: () => void;
+  onSend: (text: string) => void;
+  onCall: () => void;
+  onEdit: () => void;
+  onBack: () => void;
+}) {
+  const [text, setText] = useState('');
+  const end = useRef<HTMLLIElement>(null);
+  const items = threadItems(chats);
+  const newest = chats.at(-1)?.messages.length ?? 0;
+  // Follow new messages; loading an earlier day keeps the place.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the triggers are what was added at the end.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [newest, pending, waiting, greeting, companion.id]);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const said = text.trim();
+    if (!said || waiting) return;
+    setText('');
+    onSend(said);
+  };
+  return (
+    <section
+      className="companion-thread"
+      aria-label={`和${companion.name}的對話`}
+    >
+      <header className="companion-bar">
+        <button
+          type="button"
+          className="companion-back companion-thread-back"
+          onClick={onBack}
+        >
+          <ChevronLeft size={22} aria-hidden="true" />
+          伴侶
+        </button>
+        <div className="companion-thread-title">
+          <CompanionFace companion={companion} emotion={emotion} />
+          <h1>{companion.name}</h1>
+        </div>
+        <div className="companion-bar-actions">
+          <button
+            type="button"
+            className="companion-icon-button"
+            aria-label={`打給${companion.name}`}
+            onClick={onCall}
+          >
+            <Phone size={20} />
+          </button>
+          <button
+            type="button"
+            className="companion-icon-button"
+            aria-label="編輯伴侶"
+            onClick={onEdit}
+          >
+            <Settings2 size={20} />
+          </button>
+        </div>
+      </header>
+      <ol className="companion-messages" aria-live="polite">
+        {hasEarlier && (
+          <li className="companion-earlier">
+            <button
+              type="button"
+              className="companion-text-button"
+              onClick={onEarlier}
+            >
+              較早的對話
+            </button>
+          </li>
+        )}
+        {items.map((item, index) =>
+          item.kind === 'day' ? (
+            <li key={`day-${item.day}`} className="companion-day">
+              {dayLabel(item.day, today)}
+            </li>
+          ) : item.kind === 'message' ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: messages only append.
+            <li key={`${index}-${item.message.at}`}>
+              <Bubble message={item.message} today={today} />
+            </li>
+          ) : (
+            // biome-ignore lint/suspicious/noArrayIndexKey: messages only append.
+            <li key={`${index}-call`}>
+              <details className="companion-call-record">
+                <summary>
+                  <Phone size={15} aria-hidden="true" />
+                  通話 · {callLength(item.messages)}
+                  <time dateTime={item.messages[0]?.at}>
+                    {shortTime(item.messages[0]?.at ?? '', today)}
+                  </time>
+                </summary>
+                {item.messages.map((message, at) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: messages only append.
+                  <Bubble key={at} message={message} today={today} />
+                ))}
+              </details>
+            </li>
+          )
+        )}
+        {greeting && !pending && (
+          <li>
+            <div className="companion-bubble" data-role="assistant">
+              <p>{greeting}</p>
+            </div>
+          </li>
+        )}
+        {pending && (
+          <li>
+            <div className="companion-bubble" data-role="user">
+              <p>{pending}</p>
+            </div>
+          </li>
+        )}
+        {waiting && (
+          <li>
+            <div
+              className="companion-bubble companion-typing"
+              data-role="assistant"
+              role="status"
+              aria-label={`${companion.name}正在輸入`}
+            >
+              <span />
+              <span />
+              <span />
+            </div>
+          </li>
+        )}
+        {notice && (
+          <li className="companion-notice" role="alert">
+            {notice}
+          </li>
+        )}
+        <li ref={end} aria-hidden="true" />
+      </ol>
+      <form className="companion-input" onSubmit={submit}>
+        <input
+          aria-label="想說的話"
+          placeholder="傳訊息…"
+          value={text}
+          enterKeyHint="send"
+          onChange={(event) => setText(event.target.value)}
+        />
+        <button
+          type="submit"
+          className="companion-icon-button"
+          aria-label="送出"
+          disabled={waiting || !text.trim()}
+        >
+          <Send size={20} />
+        </button>
+      </form>
+    </section>
+  );
+}

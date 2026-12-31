@@ -1,8 +1,10 @@
-// 陪伴 (COMP01–04, COMP14–16): the launcher opens it; without a private
-// model it says so; with one, a reply has a face and words, a touch is a
-// reaction, facts land in workspace/companion/<id>/memory.md and the day in
-// <id>/YYYY-MM-DD.mdx; a new companion gets its own look and model; the
-// day's log shows the talk; offline it says so calmly.
+// 陪伴 as a messenger (COMP01–04, 07, 14–16, 19, 21–23): the launcher opens
+// the thread; without a private model it says so; a text message gets a
+// bubble (told it is texting, never spoken); a call shows her face, a touch
+// is a reaction and its turns are saved with via="call" and fold into one
+// call item back in the thread; facts land in <id>/memory.md and can be
+// edited; the chat list switches companions; a new one gets her own model;
+// deleting moves her to .trash; offline it says so calmly.
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
@@ -72,9 +74,10 @@ try {
     await page.goto(`${fixture.origin}/app`);
     await page.getByRole('link', { name: '陪伴' }).click();
     await page.waitForURL(/\/companion$/);
-    await page.getByRole('heading', { name: '若葉' }).waitFor();
+    const thread = page.getByRole('region', { name: '和若葉的對話' });
+    await thread.getByRole('heading', { name: '若葉' }).waitFor();
     assert.equal(await page.title(), '陪伴');
-    await page.getByText(/私人 AI 還沒設定/).waitFor();
+    await thread.getByText(/私人 AI 還沒設定/).waitFor();
 
     await settings({
       financeEndpoint: `http://127.0.0.1:${provider.address().port}/v1`,
@@ -82,72 +85,22 @@ try {
     });
     await page.reload();
     // First visit: a first-meeting greeting by time of day.
-    await page
-      .locator('.companion-line')
-      .getByText(/我是若葉。/)
-      .waitFor();
-    const input = page.getByRole('textbox', { name: '想說的話' });
+    await thread.getByText(/初次見面，我是若葉。/).waitFor();
+
+    // Messenger: a text message and her reply as bubbles.
+    const input = thread.getByRole('textbox', { name: '想說的話' });
     await input.fill('我家的貓叫麻糬');
     await input.press('Enter');
-    await page.locator('.companion-line').getByText('麻糬好可愛！').waitFor();
-    await page.getByRole('img', { name: '角色，表情：shy' }).waitFor();
+    await thread
+      .locator('.companion-bubble')
+      .getByText('麻糬好可愛！')
+      .waitFor();
+    assert.match(prompts.at(-1), /現在是傳訊息/, 'told it is texting');
     assert.doesNotMatch(
-      await page.locator('.companion-line').innerText(),
+      await thread.locator('.companion-messages').innerText(),
       /\[|記住/,
       `${name}: tags are not shown`
     );
-    await until(
-      () =>
-        readFile(
-          path.join(fixture.root, 'companion', 'wakaba', 'memory.md'),
-          'utf8'
-        ).catch(() => ''),
-      (text) => text.includes('養了一隻貓叫麻糬'),
-      { label: `${name}: memory saved as a file` }
-    );
-
-    // Tapping the hair is a pat on the head.
-    await page
-      .locator('[data-touch="head"]')
-      // The breathing never stops moving it: no stability wait.
-      .click({ position: { x: 60, y: 40 }, force: true });
-    await page.locator('.companion-line').getByText('嘿嘿，好舒服。').waitFor();
-    await page.getByRole('img', { name: '角色，表情：happy' }).waitFor();
-    assert.match(
-      prompts.at(-1),
-      /養了一隻貓叫麻糬/,
-      'memory reaches the model'
-    );
-
-    // Offline: the character stays, the line says what happened.
-    await context.setOffline(true);
-    await input.fill('在嗎');
-    await input.press('Enter');
-    await page.getByText(/連不到伺服器/).waitFor();
-    await context.setOffline(false);
-
-    const { chat } = await (
-      await fetch(`${fixture.origin}/api/companion/day?id=wakaba`)
-    ).json();
-    assert.ok(
-      chat.messages.some((m) => m.content === '我家的貓叫麻糬'),
-      `${name}: the chat is kept`
-    );
-    const file = await readFile(
-      path.join(fixture.root, 'companion', 'wakaba', `${chat.id}.mdx`),
-      'utf8'
-    );
-    assert.match(file, /<Message role="user"[^>]*>\s+我家的貓叫麻糬/);
-
-    // The day's log on the phone is a full screen with the talk in it.
-    await page.getByRole('button', { name: '對話紀錄' }).click();
-    const log = page.getByRole('complementary', { name: '對話紀錄' });
-    await log.getByText('嘿嘿，好舒服。').waitFor();
-    // Memories can be forgotten and added; memory.md follows.
-    await log.getByText(/記得的事/).click();
-    await log.getByRole('textbox', { name: '新增記得的事' }).fill('喜歡拉麵');
-    await log.getByRole('button', { name: '加入' }).click();
-    await log.getByRole('button', { name: /^忘記：.*麻糬/ }).click();
     const memoryFile = path.join(
       fixture.root,
       'companion',
@@ -155,17 +108,71 @@ try {
       'memory.md'
     );
     await until(
+      () => readFile(memoryFile, 'utf8').catch(() => ''),
+      (text) => text.includes('養了一隻貓叫麻糬'),
+      { label: `${name}: memory saved as a file` }
+    );
+
+    // A call: her face, a pat is a reaction, the turns are marked as a call.
+    await thread.getByRole('button', { name: '打給若葉' }).click();
+    const call = page.getByRole('region', { name: '和若葉通話中' });
+    await call.getByRole('timer').waitFor();
+    await call
+      .locator('[data-touch="head"]')
+      // The breathing never stops moving it: no stability wait.
+      .click({ position: { x: 60, y: 40 }, force: true });
+    await call.locator('.companion-line').getByText('嘿嘿，好舒服。').waitFor();
+    await call.getByRole('img', { name: '角色，表情：happy' }).waitFor();
+    assert.match(prompts.at(-1), /現在是通話/, 'told it is a call');
+    assert.match(
+      prompts.at(-1),
+      /養了一隻貓叫麻糬/,
+      'memory reaches the model'
+    );
+    await call.getByRole('button', { name: '掛斷' }).click();
+    // Back in the thread the call is one item that opens to its turns.
+    const record = thread.locator('.companion-call-record');
+    await record.getByText(/通話 · /).click();
+    await record.getByText('嘿嘿，好舒服。').waitFor();
+
+    // Offline: the thread says what happened.
+    await context.setOffline(true);
+    await input.fill('在嗎');
+    await input.press('Enter');
+    await thread.getByText(/連不到伺服器/).waitFor();
+    await context.setOffline(false);
+
+    const { chat } = await (
+      await fetch(`${fixture.origin}/api/companion/day?id=wakaba`)
+    ).json();
+    const file = await readFile(
+      path.join(fixture.root, 'companion', 'wakaba', `${chat.id}.mdx`),
+      'utf8'
+    );
+    assert.match(file, /<Message role="user"[^>]*>\s+我家的貓叫麻糬/);
+    assert.match(file, /<Message role="assistant"[^>]*via="call"[^>]*>\s+嘿嘿/);
+
+    // What she remembers is in the editor: add one, forget one.
+    await thread.getByRole('button', { name: '編輯伴侶' }).click();
+    await page.getByText(/記得的事/).click();
+    await page.getByRole('textbox', { name: '新增記得的事' }).fill('喜歡拉麵');
+    await page.getByRole('button', { name: '加入' }).click();
+    await page.getByRole('button', { name: /^忘記：.*麻糬/ }).click();
+    await until(
       () => readFile(memoryFile, 'utf8'),
       (text) => text.includes('喜歡拉麵') && !text.includes('麻糬'),
       { label: `${name}: memory edited` }
     );
-    await log.getByText('記得的事（1）').waitFor();
-    await log.getByRole('button', { name: '完成' }).click();
+    await page.getByRole('button', { name: '取消' }).click();
 
-    // A second companion: own name, look and model on the private server.
+    // A second companion from the chat list: own name, look and model.
     const other = `澪${name}`;
-    await page.getByRole('button', { name: '若葉' }).click();
-    await page.getByRole('button', { name: '新伴侶' }).click();
+    await thread.getByRole('button', { name: '伴侶', exact: true }).click();
+    const list = page.getByRole('region', { name: '伴侶', exact: true });
+    // The list shows her newest message: the reply from the call.
+    await list.getByText('嘿嘿，好舒服。').waitFor();
+    await list.getByLabel('通話').waitFor();
+    await list.getByRole('button', { name: '新伴侶' }).click();
     await page.getByRole('textbox', { name: '名字' }).fill(other);
     await page
       .getByRole('combobox', { name: '髮型' })
@@ -176,29 +183,18 @@ try {
     });
     await model.selectOption('other-model');
     await page.getByRole('button', { name: '儲存' }).click();
-    await page.getByRole('heading', { name: other }).waitFor();
-    await input.fill('嗨');
-    await input.press('Enter');
-    await page.locator('.companion-line').getByText('麻糬好可愛！').waitFor();
+    const otherThread = page.getByRole('region', { name: `和${other}的對話` });
+    await otherThread.getByRole('textbox', { name: '想說的話' }).fill('嗨');
+    await otherThread.getByRole('textbox', { name: '想說的話' }).press('Enter');
+    await otherThread.getByText('麻糬好可愛！').waitFor();
     assert.equal(JSON.parse(prompts.at(-1)).model, 'other-model');
-    // Switching back keeps each companion's own day.
-    await page.getByRole('button', { name: other }).click();
-    await page
-      .getByRole('dialog', { name: '選擇伴侶' })
-      .getByRole('button', { name: '若葉' })
-      .click();
-    await page.getByRole('heading', { name: '若葉' }).waitFor();
 
     // Deleting a companion moves her folder to companion/.trash.
-    await page.getByRole('button', { name: '若葉' }).click();
-    await page
-      .getByRole('dialog', { name: '選擇伴侶' })
-      .getByRole('button', { name: other })
-      .click();
-    await page.getByRole('button', { name: '編輯伴侶' }).click();
+    await otherThread.getByRole('button', { name: '編輯伴侶' }).click();
     await page.getByRole('button', { name: '刪除伴侶' }).click();
     await page.getByRole('button', { name: '確定刪除' }).click();
-    await page.getByRole('heading', { name: '若葉' }).waitFor();
+    await list.getByRole('button', { name: /若葉/ }).click();
+    await thread.getByRole('heading', { name: '若葉' }).waitFor();
     const { companions } = await (
       await fetch(`${fixture.origin}/api/companion`)
     ).json();

@@ -14,9 +14,12 @@ export type CompanionMessage = {
   at: string;
   content: string;
   error?: string;
+  /** Said during a call rather than typed in the thread. */
+  via?: 'call';
 };
+export type CompanionChat = { id: string; messages: CompanionMessage[] };
 export type CompanionDay = {
-  chat: { id: string; messages: CompanionMessage[] };
+  chat: CompanionChat;
   days: string[];
   memories: string[];
 };
@@ -24,5 +27,6 @@ export type CompanionState = {
   ready: boolean;
   defaultModel: string;
   today: string;
-  companions: Companion[];
+  /** Each with her newest message, for the chat list. */
+  companions: (Companion & { last?: CompanionMessage | null })[];
 };

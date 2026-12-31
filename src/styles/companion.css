@@ -1,4 +1,4 @@
-/* 陪伴: one screen, the character in the middle, iOS-style bars. */
+/* 陪伴: a messenger (list and threads) and a call with her face. */
 .companion-app {
   --companion-bg: #f4f1fb;
   --companion-ink: #1c1c1e;
@@ -151,44 +151,9 @@
 .companion-text-button:disabled {
   opacity: 0.4;
 }
-.companion-main {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-.companion-talk {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
 .companion-input input:focus {
   outline: 2px solid var(--companion-tint);
 }
-
-/* 對話紀錄: a side column on wide screens, a full screen on the phone. */
-.companion-log {
-  display: none;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--companion-bg);
-}
-.companion-log[data-open] {
-  display: flex;
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left);
-}
-.companion-log-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px 0 16px;
-  min-height: 52px;
-}
-.companion-log-head select,
 .companion-group select,
 .companion-group input:not([type]),
 .companion-group input[type='text'] {
@@ -200,105 +165,276 @@
   font-size: 17px;
   padding: 0 10px;
 }
-.companion-log-head select {
-  flex: 1;
+.companion-memories {
+  margin: 24px 0 0;
+  color: var(--companion-muted);
+  font-size: 15px;
 }
-.companion-transcript {
+
+/* Messenger: the list and a thread; side by side on wide screens. */
+.companion-messenger {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.companion-list,
+.companion-thread {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.companion-app[data-screen='list'] .companion-thread,
+.companion-app:not([data-screen='list']) .companion-list {
+  display: none;
+}
+@media (min-width: 900px) {
+  .companion-app[data-screen] .companion-list,
+  .companion-app[data-screen] .companion-thread {
+    display: flex;
+  }
+  .companion-list {
+    flex: 0 0 320px;
+    border-inline-end: 1px solid rgb(127 127 127 / 20%);
+  }
+  .companion-thread-back {
+    visibility: hidden;
+  }
+}
+.companion-list ul {
   flex: 1;
   overflow-y: auto;
   list-style: none;
   margin: 0;
-  padding: 0 16px 16px;
-}
-.companion-transcript li {
-  margin: 10px 0;
-}
-.companion-transcript p {
-  display: inline-block;
-  margin: 2px 0 0;
-  padding: 8px 12px;
-  border-radius: 16px;
-  background: var(--companion-card);
-  font-size: 16px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-}
-.companion-transcript [data-role='user'] {
-  text-align: end;
-}
-.companion-transcript [data-role='user'] p {
-  background: var(--companion-tint);
-  color: #fff;
-  text-align: start;
-}
-.companion-who {
-  display: block;
-  color: var(--companion-muted);
-  font-size: 12px;
-}
-.companion-log-empty {
-  margin: 24px 16px;
-  color: var(--companion-muted);
-}
-.companion-memories {
-  margin: 0 16px 16px;
-  color: var(--companion-muted);
-  font-size: 15px;
-}
-@media (min-width: 900px) {
-  .companion-log,
-  .companion-log[data-open] {
-    display: flex;
-    position: static;
-    width: 360px;
-    padding: 0;
-    border-inline-start: 1px solid rgb(127 127 127 / 20%);
-  }
-  .companion-log-toggle,
-  .companion-log-done {
-    display: none;
-  }
-}
-
-/* Picking a companion: a sheet from the bottom. */
-.companion-picker {
-  margin: auto auto 0;
-  width: min(100%, 480px);
-  max-width: none;
-  padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
-  border: 0;
-  border-radius: 14px 14px 0 0;
-  background: var(--companion-card, #fff);
-  color: inherit;
-}
-.companion-picker::backdrop {
-  background: rgb(0 0 0 / 35%);
-}
-.companion-picker ul {
-  list-style: none;
-  margin: 0;
   padding: 0;
 }
-.companion-picker button {
+.companion-list li button {
   display: flex;
   gap: 12px;
   align-items: center;
   width: 100%;
-  min-height: 50px;
-  padding: 0 20px;
+  min-height: 72px;
+  padding: 8px 16px;
   border: 0;
   background: none;
-  color: var(--companion-tint);
-  font-size: 17px;
+  color: inherit;
   text-align: start;
 }
-.companion-picker button[aria-current] {
+.companion-list li button[aria-current] {
+  background: rgb(127 127 127 / 12%);
+}
+.companion-list .companion-face {
+  width: 52px;
+  height: 52px;
+}
+.companion-list-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgb(127 127 127 / 18%);
+}
+.companion-list-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 17px;
   font-weight: 600;
 }
-.companion-swatch {
-  width: 22px;
-  height: 22px;
-  border-radius: 11px;
+.companion-list-name time,
+.companion-list-preview {
+  color: var(--companion-muted);
+  font-size: 15px;
+  font-weight: 400;
+}
+.companion-list-preview {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.companion-face {
+  flex: none;
+  display: block;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--companion-card);
+}
+/* The head, from a 400×560 drawing. */
+.companion-face .companion-avatar {
+  display: block;
+  width: 140%;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: -42% 0 0 -20%;
+}
+.companion-thread-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.companion-thread-back {
+  justify-self: start;
+  border: 0;
+  background: none;
+}
+.companion-messages {
+  flex: 1;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 8px 12px;
+}
+.companion-messages > li {
+  margin: 6px 0;
+}
+/* A short conversation sits at the bottom, by the input. */
+.companion-messages {
+  display: flex;
+  flex-direction: column;
+}
+.companion-messages > li:first-child {
+  margin-top: auto;
+}
+.companion-day,
+.companion-earlier {
+  text-align: center;
+  color: var(--companion-muted);
+  font-size: 13px;
+}
+.companion-day {
+  margin: 16px 0 8px;
+}
+.companion-bubble {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 2px 0;
+}
+.companion-bubble[data-role='user'] {
+  flex-direction: row-reverse;
+}
+.companion-bubble p {
+  max-width: 75%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: var(--companion-card);
+  font-size: 17px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.companion-bubble[data-role='user'] p {
+  background: var(--companion-tint);
+  color: #fff;
+}
+.companion-bubble time {
+  flex: none;
+  color: var(--companion-muted);
+  font-size: 11px;
+}
+.companion-typing {
+  width: fit-content;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--companion-card);
+}
+.companion-typing span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--companion-muted);
+  animation: companion-dot 1.2s infinite;
+}
+.companion-typing span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.companion-typing span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes companion-dot {
+  40% {
+    opacity: 0.3;
+  }
+}
+.companion-call-record {
+  margin: 6px auto;
+  width: fit-content;
+  max-width: 90%;
+}
+.companion-call-record summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: var(--companion-card);
+  color: var(--companion-muted);
+  font-size: 15px;
+  cursor: pointer;
+  list-style: none;
+}
+.companion-call-record summary time {
+  margin-inline-start: 6px;
+  font-size: 12px;
+}
+.companion-notice {
+  margin: 16px;
+  color: var(--companion-muted);
+  text-align: center;
+}
+
+/* A call: her face full screen, controls at the bottom. */
+.companion-call {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.companion-call-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 8px;
+}
+.companion-call-head h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.companion-call-clock {
+  color: var(--companion-muted);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.companion-call-controls {
+  display: flex;
+  justify-content: center;
+  gap: 48px;
+  padding: 4px 0 12px;
+}
+.companion-round-button {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--companion-card);
+  color: var(--companion-ink);
+}
+.companion-hang-up {
+  background: #ff3b30;
+  color: #fff;
 }
 
 /* The editor: preview beside the form on the web, above it on the phone. */

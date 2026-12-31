@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { errorText, fetchJson } from '../request-utils';
 import { type Appearance, Avatar2D, DEFAULT_APPEARANCE } from './Avatar2D';
 import { speak } from './companion-speech';
@@ -35,7 +35,10 @@ export function CompanionEditor({
   onSaved,
   onCancel,
   onDeleted,
+  children,
 }: {
+  /** Extra sections for an existing companion (what she remembers). */
+  children?: ReactNode;
   companion?: Companion;
   defaultModel: string;
   onSaved: (companion: Companion) => void;
@@ -292,6 +295,7 @@ export function CompanionEditor({
               setDraft({ ...draft, persona: event.target.value })
             }
           />
+          {children}
           {companion && (
             <div
               className="companion-delete"

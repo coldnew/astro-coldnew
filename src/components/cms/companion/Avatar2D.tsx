@@ -38,6 +38,8 @@ export type AvatarProps = {
   gaze: { x: number; y: number };
   appearance?: Appearance;
   onTouch?: (part: TouchPart) => void;
+  /** A small, decorative face (lists, headers): no blinking or breathing. */
+  still?: boolean;
 };
 
 // Brow tilt (deg, inner end) and lift per emotion.
@@ -69,9 +71,11 @@ export function Avatar2D({
   gaze,
   appearance = DEFAULT_APPEARANCE,
   onTouch,
+  still = false,
 }: AvatarProps) {
   const [blink, setBlink] = useState(false);
   useEffect(() => {
+    if (still) return;
     let timer = 0;
     const next = () => {
       timer = window.setTimeout(
@@ -85,7 +89,7 @@ export function Avatar2D({
     };
     next();
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [still]);
 
   const { hair, hairColor, eyeColor, skin, outfitColor, accessory } =
     appearance;
@@ -161,10 +165,11 @@ export function Avatar2D({
     <svg
       className="companion-avatar"
       viewBox="0 0 400 560"
-      role="img"
-      aria-label={`角色，表情：${emotion}`}
+      role={still ? 'presentation' : 'img'}
+      aria-hidden={still || undefined}
+      aria-label={still ? undefined : `角色，表情：${emotion}`}
     >
-      <g className="companion-breath">
+      <g className={still ? undefined : 'companion-breath'}>
         <path d={BACK_HAIR[hair]} fill={hairColor} />
         <path
           d="M60 560c6-88 60-130 140-130s134 42 140 130z"
