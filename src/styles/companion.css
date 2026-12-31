@@ -318,6 +318,18 @@
   gap: 8px;
   align-items: center;
 }
+.companion-thread-title > div {
+  display: grid;
+  line-height: 1.25;
+}
+.companion-bond {
+  margin: 0;
+  color: var(--companion-muted);
+  font-size: 12px;
+}
+.companion-bond span {
+  color: var(--companion-tint);
+}
 .companion-thread-back {
   justify-self: start;
   border: 0;

@@ -10,6 +10,7 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 import matter from 'gray-matter';
+import { companionBond } from '../../src/lib/companion-bond.mjs';
 import { diaryToday } from '../../src/lib/date-mention.ts';
 import { ContentError } from '../content/content-errors.mjs';
 import { stringifyNote } from '../content/note-paths.mjs';
@@ -397,8 +398,14 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
   async function prompt(companion, call, at) {
     const facts = await memory(companion.id);
     const me = await aboutMe();
+    // Today counts once something is said (the turn being answered).
+    const talked = new Set([
+      ...(await days(companion.id)),
+      diaryToday(new Date(at)),
+    ]);
+    const bond = companionBond(talked.size);
     return {
-      instruction: `${companion.persona}\n\n${RULES}\n${call ? MODES.call : MODES.text}`,
+      instruction: `${companion.persona}\n\n${RULES}\n${call ? MODES.call : MODES.text}\n關係（聊過 ${bond.days} 天，${bond.name}）：${bond.tone}`,
       context: `${me ? `<about_user>\n${me}\n</about_user>\n` : ''}<memory>\n${facts.slice(-MEMORY_LINES).join('\n') || '（還沒有）'}\n</memory>\n現在時間：${at}`,
     };
   }

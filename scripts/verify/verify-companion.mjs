@@ -190,6 +190,9 @@ try {
       .locator('.companion-bubble[data-role="user"] p')
       .allInnerTexts();
     assert.deepEqual(said.slice(-2), ['慢慢想', '第二句']);
+    // Closeness comes from the days talked: the first day is 初識.
+    await thread.getByText('初識 · 聊過 1 天').waitFor();
+    assert.match(prompts.at(-1), /關係（聊過 1 天，初識）：你們才剛認識/);
 
     // A call: her face, a pat is a reaction, the turns are marked as a call.
     await thread.getByRole('button', { name: '打給若葉' }).click();

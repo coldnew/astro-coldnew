@@ -1,5 +1,6 @@
 import '../../../styles/companion.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { companionBond } from '../../../lib/companion-bond.mjs';
 import { errorText, fetchJson } from '../request-utils';
 import type { Emotion, TouchPart } from './Avatar2D';
 import { CompanionCall } from './CompanionCall';
@@ -508,6 +509,14 @@ export function CompanionApp() {
             emotion={emotion}
             today={today}
             chats={thread?.id === current.id ? thread.chats : []}
+            bond={
+              thread?.id === current.id
+                ? companionBond(
+                    new Set([...thread.days, ...(todays.length ? [today] : [])])
+                      .size
+                  )
+                : undefined
+            }
             hasEarlier={Boolean(earlier)}
             greeting={notReady || greeting}
             pending={pending}

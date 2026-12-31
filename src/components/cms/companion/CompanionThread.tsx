@@ -85,6 +85,7 @@ export function CompanionThread({
   emotion,
   today,
   chats,
+  bond,
   hasEarlier,
   greeting,
   pending,
@@ -104,6 +105,8 @@ export function CompanionThread({
   emotion: Emotion;
   today: string;
   chats: CompanionChat[];
+  /** How close you are, from the days talked (COMP18). */
+  bond?: { name: string; days: number; next?: number };
   hasEarlier: boolean;
   greeting: string;
   pending: string;
@@ -154,7 +157,22 @@ export function CompanionThread({
         </button>
         <div className="companion-thread-title">
           <CompanionFace companion={companion} emotion={emotion} />
-          <h1>{companion.name}</h1>
+          <div>
+            <h1>{companion.name}</h1>
+            {bond && (
+              <p
+                className="companion-bond"
+                title={
+                  bond.next
+                    ? `再聊 ${bond.next} 天會更親近`
+                    : '你們已經很親密了'
+                }
+              >
+                <span aria-hidden="true">{'\u2665\uFE0E'}</span> {bond.name} ·
+                聊過 {bond.days} 天
+              </p>
+            )}
+          </div>
         </div>
         <div className="companion-bar-actions">
           <button
