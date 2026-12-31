@@ -13,6 +13,7 @@ import {
   type FormEvent,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -20,6 +21,7 @@ import { errorText, fetchJson } from '../request-utils';
 import { Avatar2D, type Emotion, type TouchPart } from './Avatar2D';
 import { CompanionEditor } from './CompanionEditor';
 import { CompanionMemories } from './CompanionMemories';
+import { companionGreeting } from './companion-greeting';
 import { speak } from './companion-speech';
 import type {
   Companion,
@@ -81,16 +83,16 @@ export function CompanionApp() {
     const view = window.visualViewport;
     if (!view) return;
     const root = document.documentElement.style;
-    const fit = () => {
+    const fitView = () => {
       root.setProperty('--companion-height', `${view.height}px`);
       root.setProperty('--companion-top', `${view.offsetTop}px`);
     };
-    fit();
-    view.addEventListener('resize', fit);
-    view.addEventListener('scroll', fit);
+    fitView();
+    view.addEventListener('resize', fitView);
+    view.addEventListener('scroll', fitView);
     return () => {
-      view.removeEventListener('resize', fit);
-      view.removeEventListener('scroll', fit);
+      view.removeEventListener('resize', fitView);
+      view.removeEventListener('scroll', fitView);
     };
   }, []);
 
@@ -119,15 +121,32 @@ export function CompanionApp() {
 
   const todays = shownDay === today ? (day?.chat.messages ?? []) : [];
   const last = todays.at(-1);
+  // Worked out when the day loads, not on every render.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: day is the trigger.
+  const greeting = useMemo(
+    () =>
+      // Wait for the day, or a first-meeting hello would flash.
+      current && today && day
+        ? companionGreeting({
+            name: current.name,
+            now: new Date(),
+            today,
+            days: day.days,
+            lastAt: todays.at(-1)?.at,
+          })
+        : '',
+    [current?.name, today, day]
+  );
   const line =
     notice ||
-    (last?.role === 'assistant'
-      ? last.error
-        ? `（${last.error}）`
-        : last.content
-      : state && !state.ready
-        ? '私人 AI 還沒設定：到筆記的設定 › AI 設定私人模型。'
-        : `嗨，我是${current?.name ?? '……'}。`);
+    (state && !state.ready
+      ? '私人 AI 還沒設定：到筆記的設定 › AI 設定私人模型。'
+      : greeting ||
+        (last?.role === 'assistant'
+          ? last.error
+            ? `（${last.error}）`
+            : last.content
+          : `嗨，我是${current?.name ?? '……'}。`));
 
   const send = async (payload: { text?: string; touch?: TouchPart }) => {
     if (waiting || !current) return;

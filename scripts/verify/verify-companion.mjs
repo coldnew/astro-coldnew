@@ -81,7 +81,11 @@ try {
       financeModel: 'fake-companion',
     });
     await page.reload();
-    await page.getByText('嗨，我是若葉。').waitFor();
+    // First visit: a first-meeting greeting by time of day.
+    await page
+      .locator('.companion-line')
+      .getByText(/我是若葉。/)
+      .waitFor();
     const input = page.getByRole('textbox', { name: '想說的話' });
     await input.fill('我家的貓叫麻糬');
     await input.press('Enter');

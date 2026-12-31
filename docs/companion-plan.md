@@ -48,7 +48,8 @@
 - [ ] COMP05 串流回覆：台詞逐字出現、邊收邊念（現在等整句）。
 - [ ] COMP06 語音輸入：原生 `SFSpeechRecognizer` bridge，按住說話；說話時打斷角色（barge-in）。
 - [x] COMP07 記憶管理：對話紀錄的「記得的事」可以忘記某一行或新增一行（`POST /api/companion/memory` 整份寫回 `memory.md`）。
-- [ ] COMP08 主動搭話：打開 App 時依時間與上次聊天問候；可選用本機通知（App 的 bridge）。
+- [x] COMP08 主動搭話：打開陪伴時依時段（早安／午安／下午／晚上／深夜）與上次聊天問候（初次見面、隔幾天、好久不見、同一天隔三小時以上「又見面了」）；三小時內維持她上一句。本機產生、不呼叫 AI、不存進對話，離線也能用（`companion-greeting.ts`）。
+- [ ] COMP20 本機通知：用 App 的 bridge 排程提醒（例如晚上問今天過得如何），可在設定關閉。
 - [ ] COMP09 和工作區連動：經同意後讀今天的日記摘要、待辦，聊天時自然提到（只讀，不寫）。
 - [ ] COMP10 three.js 角色：VRM 模型（使用者自備或 VRoid 自製）、同一組 props；表情用 blendshape，嘴型用 `aa/ih/ou`。
 - [ ] COMP11 原生語音：`AVSpeechSynthesizer` bridge 與可選的自訂 TTS 端點（例如本機 GPT-SoVITS），嘴型改用音量。
