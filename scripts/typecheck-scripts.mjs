@@ -157,6 +157,8 @@ export const COVERED = [
   'scripts/workspace/backup-schedule.mjs',
   'scripts/workspace/diary-night.mjs',
   'scripts/ai/diary-chat.mjs',
+  'scripts/ai/companion.mjs',
+  'scripts/api/companion-routes.mjs',
   'scripts/workspace/workspace-blueprints.mjs',
   'scripts/workspace/workspace-content-store.mjs',
   'scripts/workspace/workspace-git-commits.mjs',

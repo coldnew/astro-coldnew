@@ -29,6 +29,7 @@ import { createAssetRoutes } from '../api/asset-routes.mjs';
 import { createBackupRoutes } from '../api/backup-routes.mjs';
 import { createCardRoutes } from '../api/card-routes.mjs';
 import { createChatRoutes } from '../api/chat-routes.mjs';
+import { createCompanionRoutes } from '../api/companion-routes.mjs';
 import { createDailyRoutes } from '../api/daily-routes.mjs';
 import { createDatabaseRoutes } from '../api/database-routes.mjs';
 import { errorResponse } from '../api/error-response.mjs';
@@ -1269,6 +1270,12 @@ export function createWorkspaceApi({
     sendJson,
     BLOG_DIR,
   });
+  const companionRoutes = createCompanionRoutes({
+    ai,
+    BLOG_DIR,
+    getRequestBody,
+    sendJson,
+  });
   const financeRoutes = createFinanceRoutes({
     finance,
     withSource,
@@ -1537,6 +1544,7 @@ export function createWorkspaceApi({
       if (await dispatchRoutes(cardRoutes, { req, res, url })) return;
       if (await dispatchRoutes(leetcodeRoutes, { req, res, url })) return;
       if (await dispatchRoutes(dailyRoutes, { req, res, url })) return;
+      if (await dispatchRoutes(companionRoutes, { req, res, url })) return;
       if (await dispatchRoutes(indexRoutes, { req, res, url })) return;
       if (await dispatchRoutes(chatRoutes, { req, res, url })) return;
 

@@ -38,6 +38,7 @@ const WORKSPACE_DIRECTORIES = new Set([
   'chats',
   'history',
   'finance',
+  'companion',
   'operations',
   'backups',
   // The publication directory now defaults to workspace/publications/blog.
