@@ -51,7 +51,13 @@ export function createCompanionRoutes({
           ready: Boolean(settings.financeEndpoint && settings.financeModel),
           defaultModel: settings.financeModel ?? '',
           today: companions.today(),
-          companions: await companions.list(),
+          // Each with her newest message, for the chat list.
+          companions: await Promise.all(
+            (await companions.list()).map(async (companion) => ({
+              ...companion,
+              last: (await companions.latest(companion.id)) ?? null,
+            }))
+          ),
         });
       },
     },

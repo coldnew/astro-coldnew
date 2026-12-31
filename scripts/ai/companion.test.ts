@@ -111,6 +111,16 @@ test('companions: files per companion, one MDX per day, memory, touch, model and
   expect(trash[0].startsWith(extra.id)).toBe(true);
   await expect(companions.remove('.trash')).rejects.toThrow('找不到');
 
+  // A call: both turns marked via="call", the reply told it is spoken.
+  await companions.say({ companionId: 'wakaba', text: '打給你', via: 'call' });
+  expect(String(asked.at(-1)?.instruction)).toContain('現在是通話');
+  expect(String(asked[0].instruction)).toContain('現在是傳訊息');
+  const called = await companions.latest('wakaba');
+  expect(called?.via).toBe('call');
+  expect(
+    await readFile(path.join(root, 'wakaba', '2027-01-01.mdx'), 'utf8')
+  ).toMatch(/<Message role="user" at="[^"]+" via="call">\s+打給你/);
+
   fail = true;
   const failed = await companions.say({ companionId: 'wakaba', text: '在嗎' });
   expect(failed.chat.messages.at(-2)?.content).toBe('在嗎');

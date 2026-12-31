@@ -61,6 +61,12 @@ const RULES = [
   '<memory> 裡是你記得的事；自然地用，不要逐條複述。',
 ].join('\n');
 
+// The same companion, told how you are talking right now.
+const MODES = {
+  text: '現在是傳訊息：回得簡短，像通訊軟體聊天，可以用表情符號，不要描寫動作。',
+  call: '現在是通話，你的話會被念出來：口語、自然，不要用表情符號、符號或條列。',
+};
+
 const MEMORY_LINES = 60;
 const HISTORY = 20;
 const DAY_FILE = /^\d{4}-\d{2}-\d{2}\.mdx$/;
@@ -308,6 +314,15 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
     });
   }
 
+  /**
+   * The newest message, for the chat list.
+   * @param {string} id
+   */
+  async function latest(id) {
+    const [newest] = await days(id);
+    return newest ? (await day(id, newest)).messages.at(-1) : undefined;
+  }
+
   /** Days with conversation, newest first. @param {string} id */
   async function days(id) {
     const names = await readdir(folder(id)).catch(() => []);
@@ -336,10 +351,11 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
   /**
    * One thing said (or a touch) and the companion's answer, added to today's
    * file. A failed answer stays as an error line; the words are kept.
-   * @param {{ companionId?: unknown, text?: unknown, touch?: unknown }} payload
+   * @param {{ companionId?: unknown, text?: unknown, touch?: unknown, via?: unknown }} payload
    * @param {AbortSignal} [signal]
    */
-  async function say({ companionId, text, touch }, signal) {
+  async function say({ companionId, text, touch, via }, signal) {
+    const call = via === 'call';
     const companion = await profile(String(companionId ?? ''));
     const said =
       typeof touch === 'string' && TOUCHES[touch]
@@ -379,7 +395,7 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
         {
           use: 'finance',
           ...(companion.model ? { model: companion.model } : {}),
-          instruction: `${companion.persona}\n\n${RULES}\n\n${said}`,
+          instruction: `${companion.persona}\n\n${RULES}\n${call ? MODES.call : MODES.text}\n\n${said}`,
           context: `<memory>\n${facts.slice(-MEMORY_LINES).join('\n') || '（還沒有）'}\n</memory>\n現在時間：${at}`,
           history: history.slice(-HISTORY),
         },
@@ -401,6 +417,7 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
         role: 'assistant',
         at: now().toISOString(),
         content: reply.text,
+        ...(call ? { via: /** @type {const} */ ('call') } : {}),
       };
     } catch (error) {
       answer = {
@@ -408,6 +425,7 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
         at: now().toISOString(),
         content: '',
         error: error instanceof Error ? error.message : String(error),
+        ...(call ? { via: /** @type {const} */ ('call') } : {}),
       };
     }
     const chat = await serial(companion.id, async () => {
@@ -419,7 +437,12 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
         updatedAt: now().toISOString(),
         messages: [
           ...current.messages,
-          { role: /** @type {const} */ ('user'), at, content: said },
+          {
+            role: /** @type {const} */ ('user'),
+            at,
+            content: said,
+            ...(call ? { via: /** @type {const} */ ('call') } : {}),
+          },
           answer,
         ],
       };
@@ -439,6 +462,7 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
     memory,
     setMemory,
     remove,
+    latest,
     days,
     day,
     say,

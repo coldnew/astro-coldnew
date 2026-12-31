@@ -27,6 +27,7 @@ import { stringifyNote } from '../content/note-paths.mjs';
  *   tools?: any[],
  *   warnings?: string[],
  *   error?: string,
+ *   via?: 'call',
  * }} ChatMessage
  * @typedef {{ id: string, title: string, createdAt: string, updatedAt: string, messages: ChatMessage[] }} Chat
  */
@@ -87,6 +88,8 @@ export function serializeChat(chat) {
         ? `warnings="${quote(JSON.stringify(message.warnings))}"`
         : '',
       message.error ? `error="${quote(message.error)}"` : '',
+      // 陪伴: said during a call rather than typed in the thread.
+      message.via === 'call' ? 'via="call"' : '',
     ]
       .filter(Boolean)
       .join(' ');
@@ -159,6 +162,7 @@ export function parseChat(raw) {
       ...(tools.length ? { tools } : {}),
       ...(warnings.length ? { warnings } : {}),
       ...(props.error ? { error: props.error } : {}),
+      ...(props.via === 'call' ? { via: /** @type {const} */ ('call') } : {}),
     });
   }
   return {
