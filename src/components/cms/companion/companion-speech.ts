@@ -5,7 +5,17 @@
  */
 export function speak(
   text: string,
-  { muted, onMouth }: { muted: boolean; onMouth: (open: number) => void }
+  {
+    muted,
+    onMouth,
+    pitch = 1.2,
+    rate = 1.05,
+  }: {
+    muted: boolean;
+    onMouth: (open: number) => void;
+    pitch?: number;
+    rate?: number;
+  }
 ): () => void {
   let done = false;
   let frame = 0;
@@ -35,8 +45,8 @@ export function speak(
       synth.getVoices().find((v) => v.lang === 'zh-TW') ??
       synth.getVoices().find((v) => v.lang.startsWith('zh'));
     if (voice) line.voice = voice;
-    line.rate = 1.05;
-    line.pitch = 1.2;
+    line.rate = rate;
+    line.pitch = pitch;
     line.onend = stop;
     line.onerror = stop;
     synth.cancel();

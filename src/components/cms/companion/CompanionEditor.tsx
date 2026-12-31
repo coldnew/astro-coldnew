@@ -1,0 +1,277 @@
+import { useEffect, useState } from 'react';
+import { errorText, fetchJson } from '../request-utils';
+import { type Appearance, Avatar2D, DEFAULT_APPEARANCE } from './Avatar2D';
+import { speak } from './companion-speech';
+import type { Companion } from './companion-types';
+
+const HAIR: [Appearance['hair'], string][] = [
+  ['long', '長髮'],
+  ['bob', '短鮑伯'],
+  ['twintails', '雙馬尾'],
+  ['ponytail', '馬尾'],
+  ['short', '短髮'],
+];
+const ACCESSORY: [Appearance['accessory'], string][] = [
+  ['heart', '愛心'],
+  ['ribbon', '蝴蝶結'],
+  ['flower', '花'],
+  ['glasses', '眼鏡'],
+  ['none', '無'],
+];
+const COLORS: [keyof Appearance, string][] = [
+  ['hairColor', '髮色'],
+  ['eyeColor', '瞳色'],
+  ['skin', '膚色'],
+  ['outfitColor', '衣服'],
+];
+
+/**
+ * Makes or changes a companion: name, persona, model, look and voice, with a
+ * live preview. Roomy on the web; the same form works on the phone.
+ */
+export function CompanionEditor({
+  companion,
+  defaultModel,
+  onSaved,
+  onCancel,
+}: {
+  companion?: Companion;
+  defaultModel: string;
+  onSaved: (companion: Companion) => void;
+  onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState<Omit<Companion, 'id'> & { id?: string }>(
+    () =>
+      companion ?? {
+        name: '',
+        model: '',
+        look: { ...DEFAULT_APPEARANCE },
+        voice: { pitch: 1.2, rate: 1.05 },
+        persona: '',
+      }
+  );
+  const [models, setModels] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [mouth, setMouth] = useState(0);
+
+  useEffect(() => {
+    fetchJson<{ models: string[] }>('/api/companion/models')
+      .then(({ models }) => setModels(models))
+      .catch(() => {});
+  }, []);
+
+  const look = (patch: Partial<Appearance>) =>
+    setDraft((current) => ({
+      ...current,
+      look: { ...current.look, ...patch },
+    }));
+  const save = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      const { companion: saved } = await fetchJson<{ companion: Companion }>(
+        '/api/companion/save',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(draft),
+        }
+      );
+      onSaved(saved);
+    } catch (reason) {
+      setError(errorText(reason));
+    } finally {
+      setSaving(false);
+    }
+  };
+  // The current model stays listed even when the server is unreachable.
+  const modelChoices = [
+    ...new Set([...(draft.model ? [draft.model] : []), ...models]),
+  ];
+
+  return (
+    <section className="companion-editor" aria-label="編輯伴侶">
+      <header className="companion-bar">
+        <button
+          type="button"
+          className="companion-text-button"
+          onClick={onCancel}
+        >
+          取消
+        </button>
+        <h1>{companion ? '編輯伴侶' : '新伴侶'}</h1>
+        <button
+          type="button"
+          className="companion-text-button companion-strong"
+          disabled={saving || !draft.name.trim()}
+          onClick={() => void save()}
+        >
+          {saving ? '儲存中…' : '儲存'}
+        </button>
+      </header>
+      <div className="companion-editor-body">
+        <div className="companion-editor-preview">
+          <Avatar2D
+            emotion="happy"
+            mouth={mouth}
+            gaze={{ x: 0, y: 0 }}
+            appearance={draft.look}
+          />
+        </div>
+        <div className="companion-editor-form">
+          {error && (
+            <p className="companion-error" role="alert">
+              {error}
+            </p>
+          )}
+          <fieldset className="companion-group">
+            <label>
+              <span>名字</span>
+              <input
+                value={draft.name}
+                maxLength={40}
+                placeholder="例如：若葉"
+                onChange={(event) =>
+                  setDraft({ ...draft, name: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              <span>模型</span>
+              <select
+                value={draft.model}
+                onChange={(event) =>
+                  setDraft({ ...draft, model: event.target.value })
+                }
+              >
+                <option value="">
+                  私人 AI 預設{defaultModel ? `（${defaultModel}）` : ''}
+                </option>
+                {modelChoices.map((model) => (
+                  <option key={model} value={model}>
+                    {model}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </fieldset>
+          <p className="companion-hint">
+            只用私人 AI 的伺服器；這裡只換同一台上的模型。
+          </p>
+
+          <h2 className="companion-group-title">外觀</h2>
+          <fieldset className="companion-group">
+            <label>
+              <span>髮型</span>
+              <select
+                value={draft.look.hair}
+                onChange={(event) =>
+                  look({ hair: event.target.value as Appearance['hair'] })
+                }
+              >
+                {HAIR.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>配件</span>
+              <select
+                value={draft.look.accessory}
+                onChange={(event) =>
+                  look({
+                    accessory: event.target.value as Appearance['accessory'],
+                  })
+                }
+              >
+                {ACCESSORY.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {COLORS.map(([key, label]) => (
+              <label key={key}>
+                <span>{label}</span>
+                <input
+                  type="color"
+                  value={draft.look[key]}
+                  onChange={(event) => look({ [key]: event.target.value })}
+                />
+              </label>
+            ))}
+          </fieldset>
+
+          <h2 className="companion-group-title">聲音</h2>
+          <fieldset className="companion-group">
+            <label>
+              <span>音高 {draft.voice.pitch.toFixed(2)}</span>
+              <input
+                type="range"
+                min="0.5"
+                max="2"
+                step="0.05"
+                value={draft.voice.pitch}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    voice: {
+                      ...draft.voice,
+                      pitch: Number(event.target.value),
+                    },
+                  })
+                }
+              />
+            </label>
+            <label>
+              <span>語速 {draft.voice.rate.toFixed(2)}</span>
+              <input
+                type="range"
+                min="0.5"
+                max="2"
+                step="0.05"
+                value={draft.voice.rate}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    voice: { ...draft.voice, rate: Number(event.target.value) },
+                  })
+                }
+              />
+            </label>
+            <button
+              type="button"
+              className="companion-row-button"
+              onClick={() =>
+                speak(`嗨，我是${draft.name || '你的伴侶'}。今天過得好嗎？`, {
+                  muted: false,
+                  onMouth: setMouth,
+                  ...draft.voice,
+                })
+              }
+            >
+              試聽
+            </button>
+          </fieldset>
+
+          <h2 className="companion-group-title">角色設定</h2>
+          <textarea
+            className="companion-persona"
+            aria-label="角色設定"
+            value={draft.persona}
+            maxLength={4000}
+            rows={8}
+            placeholder="個性、說話方式、你們的關係…（留空用預設）"
+            onChange={(event) =>
+              setDraft({ ...draft, persona: event.target.value })
+            }
+          />
+        </div>
+      </div>
+    </section>
+  );
+}

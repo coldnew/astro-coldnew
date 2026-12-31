@@ -9,9 +9,25 @@ export type Emotion =
   | 'shy'
   | 'thinking';
 export type TouchPart = 'head' | 'face' | 'body';
+export type Appearance = {
+  hair: 'long' | 'bob' | 'twintails' | 'ponytail' | 'short';
+  hairColor: string;
+  eyeColor: string;
+  skin: string;
+  outfitColor: string;
+  accessory: 'heart' | 'ribbon' | 'glasses' | 'flower' | 'none';
+};
+export const DEFAULT_APPEARANCE: Appearance = {
+  hair: 'long',
+  hairColor: '#4a3a6e',
+  eyeColor: '#5b4a8a',
+  skin: '#ffe9de',
+  outfitColor: '#8f7fe0',
+  accessory: 'heart',
+};
 
 /**
- * What any renderer of the character takes. The SVG one is first; a three.js
+ * What any renderer of a companion takes. The SVG one is first; a three.js
  * (VRM) one can take the same props later.
  */
 export type AvatarProps = {
@@ -19,7 +35,8 @@ export type AvatarProps = {
   /** How open the mouth is, 0–1 (speech drives it). */
   mouth: number;
   /** Where to look, -1–1 on each axis. */
-  look: { x: number; y: number };
+  gaze: { x: number; y: number };
+  appearance?: Appearance;
   onTouch?: (part: TouchPart) => void;
 };
 
@@ -34,8 +51,25 @@ const BROWS: Record<Emotion, [number, number]> = {
   thinking: [6, -2],
 };
 
-/** An original 2D character drawn in SVG: blinks, breathes, follows a look. */
-export function Avatar2D({ emotion, mouth, look, onTouch }: AvatarProps) {
+// Hair behind the head, per style.
+const BACK_HAIR: Record<Appearance['hair'], string> = {
+  long: 'M78 300c0-150 56-236 122-236s122 86 122 236v200H78z',
+  bob: 'M80 290c0-140 56-226 120-226s120 86 120 226c0 60-10 96-24 110H104c-14-14-24-50-24-110z',
+  twintails:
+    'M88 280c0-140 52-216 112-216s112 76 112 216v60H88zM70 220c-40 40-50 160-20 260 10 30 30 40 44 20 20-60 16-180-24-280zM330 220c40 40 50 160 20 260-10 30-30 40-44 20-20-60-16-180 24-280z',
+  ponytail:
+    'M88 280c0-140 52-216 112-216s112 76 112 216v60H88zM300 150c70 30 90 150 60 280-8 30-30 34-40 10 10-90 0-190-40-250z',
+  short: 'M86 270c0-130 54-206 114-206s114 76 114 206v40H86z',
+};
+
+/** An original 2D character drawn in SVG: blinks, breathes, follows a gaze. */
+export function Avatar2D({
+  emotion,
+  mouth,
+  gaze,
+  appearance = DEFAULT_APPEARANCE,
+  onTouch,
+}: AvatarProps) {
   const [blink, setBlink] = useState(false);
   useEffect(() => {
     let timer = 0;
@@ -53,14 +87,16 @@ export function Avatar2D({ emotion, mouth, look, onTouch }: AvatarProps) {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const gaze =
+  const { hair, hairColor, eyeColor, skin, outfitColor, accessory } =
+    appearance;
+  const look =
     emotion === 'thinking'
       ? { x: -0.6, y: -0.7 }
       : emotion === 'shy'
         ? { x: 0.3, y: 0.6 }
-        : look;
-  const ix = gaze.x * 7;
-  const iy = gaze.y * 5;
+        : gaze;
+  const ix = look.x * 7;
+  const iy = look.y * 5;
   const [tilt, lift] = BROWS[emotion];
   const closedEyes = emotion === 'happy' && mouth < 0.1;
   const eyeScale = blink ? 0.08 : emotion === 'surprised' ? 1.15 : 1;
@@ -74,12 +110,13 @@ export function Avatar2D({ emotion, mouth, look, onTouch }: AvatarProps) {
         ? 0
         : 7;
   const touch = (part: TouchPart) => () => onTouch?.(part);
+  const line = '#3a2d5a';
 
   const eye = (cx: number, side: 1 | -1) =>
     closedEyes ? (
       <path
         d={`M${cx - 20} 262 q20 -18 40 0`}
-        stroke="#3a2d5a"
+        stroke={line}
         strokeWidth="6"
         fill="none"
         strokeLinecap="round"
@@ -93,18 +130,32 @@ export function Avatar2D({ emotion, mouth, look, onTouch }: AvatarProps) {
         }}
       >
         <ellipse cx={cx} cy={262} rx={21} ry={27} fill="#fff" />
-        <ellipse cx={cx + ix} cy={264 + iy} rx={15} ry={20} fill="#5b4a8a" />
+        <ellipse cx={cx + ix} cy={264 + iy} rx={15} ry={20} fill={eyeColor} />
         <ellipse cx={cx + ix} cy={266 + iy} rx={8} ry={11} fill="#2c2147" />
         <circle cx={cx + ix + 5 * side} cy={255 + iy} r={5} fill="#fff" />
         <path
           d={`M${cx - 23} 240 q23 -12 46 0`}
-          stroke="#3a2d5a"
+          stroke={line}
           strokeWidth="5"
           fill="none"
           strokeLinecap="round"
         />
       </g>
     );
+  const brow = (d: string, origin: string, sign: 1 | -1) => (
+    <path
+      d={d}
+      stroke={line}
+      strokeWidth="5"
+      fill="none"
+      strokeLinecap="round"
+      style={{
+        transform: `translateY(${lift}px) rotate(${sign * tilt}deg)`,
+        transformOrigin: origin,
+        transition: 'transform 200ms',
+      }}
+    />
+  );
 
   return (
     <svg
@@ -114,26 +165,21 @@ export function Avatar2D({ emotion, mouth, look, onTouch }: AvatarProps) {
       aria-label={`角色，表情：${emotion}`}
     >
       <g className="companion-breath">
-        {/* Back hair and body */}
-        <path
-          d="M78 300c0-150 56-236 122-236s122 86 122 236v200H78z"
-          fill="#4a3a6e"
-        />
+        <path d={BACK_HAIR[hair]} fill={hairColor} />
         <path
           d="M60 560c6-88 60-130 140-130s134 42 140 130z"
-          fill="#8f7fe0"
+          fill={outfitColor}
           onClick={touch('body')}
           data-touch="body"
         />
         <path d="M150 440l50 46 50-46z" fill="#fff" />
-        <rect x="182" y="370" width="36" height="70" rx="14" fill="#f8dccf" />
-        {/* Face */}
+        <rect x="182" y="370" width="36" height="70" rx="14" fill={skin} />
         <ellipse
           cx="200"
           cy="270"
           rx="112"
           ry="124"
-          fill="#ffe9de"
+          fill={skin}
           onClick={touch('face')}
           data-touch="face"
         />
@@ -155,32 +201,8 @@ export function Avatar2D({ emotion, mouth, look, onTouch }: AvatarProps) {
         />
         {eye(156, 1)}
         {eye(244, -1)}
-        {/* Brows: the inner ends tilt with the mood */}
-        <path
-          d="M132 214 q24 -10 46 0"
-          stroke="#3a2d5a"
-          strokeWidth="5"
-          fill="none"
-          strokeLinecap="round"
-          style={{
-            transform: `translateY(${lift}px) rotate(${tilt}deg)`,
-            transformOrigin: '178px 214px',
-            transition: 'transform 200ms',
-          }}
-        />
-        <path
-          d="M222 214 q24 -10 46 0"
-          stroke="#3a2d5a"
-          strokeWidth="5"
-          fill="none"
-          strokeLinecap="round"
-          style={{
-            transform: `translateY(${lift}px) rotate(${-tilt}deg)`,
-            transformOrigin: '222px 214px',
-            transition: 'transform 200ms',
-          }}
-        />
-        {/* Mouth */}
+        {brow('M132 214 q24 -10 46 0', '178px 214px', 1)}
+        {brow('M222 214 q24 -10 46 0', '222px 214px', -1)}
         {open > 0.05 ? (
           <ellipse
             cx="200"
@@ -198,18 +220,58 @@ export function Avatar2D({ emotion, mouth, look, onTouch }: AvatarProps) {
             strokeLinecap="round"
           />
         )}
+        {accessory === 'glasses' && (
+          <g stroke={line} strokeWidth="4" fill="none">
+            <circle cx="156" cy="262" r="32" />
+            <circle cx="244" cy="262" r="32" />
+            <path d="M188 258 q12 -6 24 0" />
+          </g>
+        )}
         {/* Bangs: touching the hair is a pat on the head */}
         <path
-          d="M84 260c10-120 60-180 116-180s106 60 116 180c-40-26-70-70-84-110-26 54-90 96-148 110z"
-          fill="#4a3a6e"
+          d={
+            hair === 'short' || hair === 'bob'
+              ? 'M86 250c6-110 56-172 114-172s108 62 114 172c-30-30-54-60-66-90-30 40-100 76-162 90z'
+              : 'M84 260c10-120 60-180 116-180s106 60 116 180c-40-26-70-70-84-110-26 54-90 96-148 110z'
+          }
+          fill={hairColor}
           onClick={touch('head')}
           data-touch="head"
         />
-        <path d="M200 82c-4-30 14-46 30-40-18 6-22 22-20 40z" fill="#4a3a6e" />
         <path
-          d="M292 120c0-12 16-18 22-6 6-12 22-6 22 6 0 14-22 26-22 26s-22-12-22-26z"
-          fill="#ff8fab"
+          d="M200 82c-4-30 14-46 30-40-18 6-22 22-20 40z"
+          fill={hairColor}
         />
+        {accessory === 'heart' && (
+          <path
+            d="M292 120c0-12 16-18 22-6 6-12 22-6 22 6 0 14-22 26-22 26s-22-12-22-26z"
+            fill="#ff8fab"
+          />
+        )}
+        {accessory === 'ribbon' && (
+          <path
+            d="M200 84l-40-24v48zM200 84l40-24v48z"
+            fill="#ff6f91"
+            stroke="#d94f74"
+            strokeWidth="3"
+          />
+        )}
+        {accessory === 'flower' && (
+          <g transform="translate(300 150)">
+            {[0, 72, 144, 216, 288].map((angle) => (
+              <ellipse
+                key={angle}
+                cx="0"
+                cy="-12"
+                rx="8"
+                ry="12"
+                fill="#ffd1dc"
+                transform={`rotate(${angle})`}
+              />
+            ))}
+            <circle r="7" fill="#ffc94d" />
+          </g>
+        )}
       </g>
     </svg>
   );

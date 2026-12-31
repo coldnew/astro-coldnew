@@ -7,7 +7,10 @@
   --companion-card: #fff;
   display: flex;
   flex-direction: column;
-  height: 100dvh;
+  position: fixed;
+  inset-inline: 0;
+  top: var(--companion-top, 0px);
+  height: var(--companion-height, 100dvh);
   background: var(--companion-bg);
   color: var(--companion-ink);
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', sans-serif;
@@ -26,6 +29,7 @@
 .companion-bar {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
+  flex: none;
   align-items: center;
   min-height: 44px;
   padding: 0 8px;
@@ -111,4 +115,294 @@
   background: var(--companion-card);
   color: inherit;
   font-size: 17px;
+}
+
+.companion-bar-actions {
+  justify-self: end;
+  display: flex;
+}
+.companion-title-button {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.companion-text-button {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--companion-tint);
+  font-size: 17px;
+}
+.companion-bar > .companion-text-button:first-child {
+  justify-self: start;
+}
+.companion-bar > .companion-text-button:last-child {
+  justify-self: end;
+}
+.companion-strong {
+  font-weight: 600;
+}
+.companion-text-button:disabled {
+  opacity: 0.4;
+}
+.companion-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.companion-talk {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.companion-input input:focus {
+  outline: 2px solid var(--companion-tint);
+}
+
+/* 對話紀錄: a side column on wide screens, a full screen on the phone. */
+.companion-log {
+  display: none;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--companion-bg);
+}
+.companion-log[data-open] {
+  display: flex;
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.companion-log-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 16px;
+  min-height: 52px;
+}
+.companion-log-head select,
+.companion-group select,
+.companion-group input:not([type]),
+.companion-group input[type='text'] {
+  min-height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--companion-card);
+  color: inherit;
+  font-size: 17px;
+  padding: 0 10px;
+}
+.companion-log-head select {
+  flex: 1;
+}
+.companion-transcript {
+  flex: 1;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0 16px 16px;
+}
+.companion-transcript li {
+  margin: 10px 0;
+}
+.companion-transcript p {
+  display: inline-block;
+  margin: 2px 0 0;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: var(--companion-card);
+  font-size: 16px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.companion-transcript [data-role='user'] {
+  text-align: end;
+}
+.companion-transcript [data-role='user'] p {
+  background: var(--companion-tint);
+  color: #fff;
+  text-align: start;
+}
+.companion-who {
+  display: block;
+  color: var(--companion-muted);
+  font-size: 12px;
+}
+.companion-log-empty {
+  margin: 24px 16px;
+  color: var(--companion-muted);
+}
+.companion-memories {
+  margin: 0 16px 16px;
+  color: var(--companion-muted);
+  font-size: 15px;
+}
+@media (min-width: 900px) {
+  .companion-log,
+  .companion-log[data-open] {
+    display: flex;
+    position: static;
+    width: 360px;
+    padding: 0;
+    border-inline-start: 1px solid rgb(127 127 127 / 20%);
+  }
+  .companion-log-toggle,
+  .companion-log-done {
+    display: none;
+  }
+}
+
+/* Picking a companion: a sheet from the bottom. */
+.companion-picker {
+  margin: auto auto 0;
+  width: min(100%, 480px);
+  max-width: none;
+  padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--companion-card, #fff);
+  color: inherit;
+}
+.companion-picker::backdrop {
+  background: rgb(0 0 0 / 35%);
+}
+.companion-picker ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.companion-picker button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 20px;
+  border: 0;
+  background: none;
+  color: var(--companion-tint);
+  font-size: 17px;
+  text-align: start;
+}
+.companion-picker button[aria-current] {
+  font-weight: 600;
+}
+.companion-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+}
+
+/* The editor: preview beside the form on the web, above it on the phone. */
+.companion-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.companion-editor-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.companion-editor-preview {
+  display: grid;
+  place-items: center;
+  height: 220px;
+  flex: none;
+}
+.companion-editor-preview .companion-avatar {
+  height: 100%;
+}
+.companion-editor-form {
+  padding: 0 16px 32px;
+}
+.companion-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--companion-card);
+  overflow: hidden;
+}
+.companion-group label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid rgb(127 127 127 / 15%);
+}
+.companion-group label > :last-child {
+  max-width: 60%;
+}
+.companion-group input[type='color'] {
+  width: 44px;
+  height: 30px;
+  border: 0;
+  background: none;
+}
+.companion-group-title {
+  margin: 24px 16px 6px;
+  color: var(--companion-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.companion-hint {
+  margin: 6px 16px 0;
+  color: var(--companion-muted);
+  font-size: 13px;
+}
+.companion-row-button {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--companion-tint);
+  font-size: 17px;
+}
+.companion-persona {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--companion-card);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.companion-error {
+  margin: 12px 0;
+  color: #d70015;
+}
+@media (min-width: 900px) {
+  .companion-editor-body {
+    flex-direction: row;
+  }
+  .companion-editor-preview {
+    flex: 1;
+    height: auto;
+    position: sticky;
+    top: 0;
+  }
+  .companion-editor-preview .companion-avatar {
+    max-height: 80vh;
+  }
+  .companion-editor-form {
+    width: 440px;
+    padding-top: 16px;
+  }
 }
