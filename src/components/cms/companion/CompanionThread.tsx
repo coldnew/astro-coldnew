@@ -83,6 +83,7 @@ export function CompanionThread({
   greeting,
   pending,
   waiting,
+  queued = [],
   notice,
   onEarlier,
   onSend,
@@ -98,6 +99,8 @@ export function CompanionThread({
   greeting: string;
   pending: string;
   waiting: boolean;
+  /** Sent after her reply; typing never waits for her. */
+  queued?: string[];
   notice: string;
   onEarlier: () => void;
   onSend: (text: string) => void;
@@ -117,7 +120,7 @@ export function CompanionThread({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const said = text.trim();
-    if (!said || waiting) return;
+    if (!said) return;
     setText('');
     onSend(said);
   };
@@ -242,6 +245,15 @@ export function CompanionThread({
             </div>
           </li>
         )}
+        {queued.map((said, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a queue only shifts and appends.
+          <li key={index}>
+            <div className="companion-bubble companion-queued" data-role="user">
+              <p>{said}</p>
+              <span className="companion-queued-note">待送出</span>
+            </div>
+          </li>
+        ))}
         {notice && (
           <li className="companion-notice" role="alert">
             {notice}
@@ -261,7 +273,7 @@ export function CompanionThread({
           type="submit"
           className="companion-icon-button"
           aria-label="送出"
-          disabled={waiting || !text.trim()}
+          disabled={!text.trim()}
         >
           <Send size={20} />
         </button>

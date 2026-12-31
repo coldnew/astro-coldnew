@@ -26,6 +26,8 @@ const provider = createHttpServer(async (req, res) => {
       })
     );
   prompts.push(body);
+  // A slow reply, to type more while she answers.
+  if (body.includes('慢慢想')) await new Promise((r) => setTimeout(r, 2500));
   const content = body.includes('摸了摸你的頭')
     ? '[happy] 嘿嘿，好舒服。[場景：櫻花]'
     : '[shy] 麻糬好可愛！[記住：養了一隻貓叫麻糬]';
@@ -113,6 +115,24 @@ try {
       { label: `${name}: memory saved as a file` }
     );
 
+    // Typing while she replies: queued, then sent after her answer, in order.
+    await input.fill('慢慢想');
+    await input.press('Enter');
+    await input.fill('第二句');
+    await input.press('Enter');
+    await thread.getByText('待送出').waitFor();
+    await until(
+      () => prompts.at(-1) ?? '',
+      (body) => body.includes('第二句'),
+      { label: `${name}: queued text sent after the reply` }
+    );
+    await thread.getByText('待送出').waitFor({ state: 'detached' });
+    await thread.locator('.companion-typing').waitFor({ state: 'detached' });
+    const said = await thread
+      .locator('.companion-bubble[data-role="user"] p')
+      .allInnerTexts();
+    assert.deepEqual(said.slice(-2), ['慢慢想', '第二句']);
+
     // A call: her face, a pat is a reaction, the turns are marked as a call.
     await thread.getByRole('button', { name: '打給若葉' }).click();
     const call = page.getByRole('region', { name: '和若葉通話中' });
@@ -160,7 +180,16 @@ try {
     await page.getByText(/記得的事/).click();
     await page.getByRole('textbox', { name: '新增記得的事' }).fill('喜歡拉麵');
     await page.getByRole('button', { name: '加入' }).click();
-    await page.getByRole('button', { name: /^忘記：.*麻糬/ }).click();
+    // Each reply remembered the cat again: forget every line of it.
+    const forget = page.getByRole('button', { name: /^忘記：.*麻糬/ });
+    for (let left = await forget.count(); left > 0; left -= 1) {
+      await forget.first().click();
+      await until(
+        () => forget.count(),
+        (count) => count === left - 1,
+        { label: `${name}: one memory forgotten` }
+      );
+    }
     await until(
       () => readFile(memoryFile, 'utf8'),
       (text) => text.includes('喜歡拉麵') && !text.includes('麻糬'),

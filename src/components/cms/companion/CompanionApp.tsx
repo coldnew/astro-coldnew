@@ -61,6 +61,8 @@ export function CompanionApp() {
     }
   });
   const [waiting, setWaiting] = useState(false);
+  // Texts typed while she is replying, sent one by one afterwards.
+  const [queued, setQueued] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
   const [editing, setEditing] = useState<'new' | 'current'>();
   const [muted, setMuted] = useState(
@@ -108,6 +110,7 @@ export function CompanionApp() {
   const currentKey = current?.id;
   useEffect(() => {
     if (!currentKey || !today) return;
+    setQueued([]);
     setEmotion('neutral');
     setThread(undefined);
     fetchJson<CompanionDay>(
@@ -239,11 +242,20 @@ export function CompanionApp() {
     } catch (reason) {
       setEmotion('sad');
       setNotice(offline(reason));
+      setQueued([]);
     } finally {
       setPending('');
       setWaiting(false);
     }
   };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when a reply ends or a text is queued.
+  useEffect(() => {
+    if (waiting || !queued.length) return;
+    const [next, ...rest] = queued;
+    setQueued(rest);
+    void send({ text: next }, 'text');
+  }, [waiting, queued]);
 
   const open = (id: string) => {
     localStorage.setItem(CURRENT_KEY, id);
@@ -342,7 +354,12 @@ export function CompanionApp() {
             waiting={waiting}
             notice={notice}
             onEarlier={() => void loadEarlier()}
-            onSend={(text) => void send({ text }, 'text')}
+            queued={queued}
+            onSend={(text) =>
+              waiting
+                ? setQueued((old) => [...old, text])
+                : void send({ text }, 'text')
+            }
             onCall={() => go('call')}
             onEdit={() => setEditing('current')}
             onBack={() => go('list')}

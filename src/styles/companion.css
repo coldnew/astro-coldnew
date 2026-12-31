@@ -379,6 +379,14 @@
   color: var(--companion-muted);
   font-size: 11px;
 }
+.companion-queued p {
+  opacity: 0.6;
+}
+.companion-queued-note {
+  flex: none;
+  color: var(--companion-muted);
+  font-size: 11px;
+}
 .companion-typing {
   width: fit-content;
   gap: 4px;
