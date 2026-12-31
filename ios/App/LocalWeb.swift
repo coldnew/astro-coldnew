@@ -20,6 +20,9 @@ final class LocalWeb: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
   private var forwarded: [Int: WKURLSchemeTask] = [:]
   private var tasks: [ObjectIdentifier: URLSessionTask] = [:]
   private var keeping: [Int: (path: String, data: Data)] = [:]
+  // WebKit hands an app:// response to fetch() only when it is complete, so a
+  // streamed reply is also passed to the page line by line as `app-stream`.
+  private var relays: [Int: (id: String, view: WKWebView, data: Data)] = [:]
 
   func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
     guard let url = task.request.url else { return }
@@ -30,7 +33,7 @@ final class LocalWeb: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
       // Shown at once, refreshed for next time; a queued photo is not on the server yet.
       if !photo.hasPrefix("_offline/") { refresh(photo, url: url) }
     } else {
-      forward(task, url: url)
+      forward(task, url: url, view: webView)
     }
   }
 
@@ -74,7 +77,7 @@ final class LocalWeb: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
     task.didFinish()
   }
 
-  private func forward(_ task: WKURLSchemeTask, url: URL) {
+  private func forward(_ task: WKURLSchemeTask, url: URL, view: WKWebView) {
     var request = task.request
     request.url = Self.server(url)
     // As app://notes the page is another site, and URLSession leaves out the SameSite session cookie.
@@ -88,6 +91,9 @@ final class LocalWeb: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
     let running = session.dataTask(with: request)
     forwarded[running.taskIdentifier] = task
     if let photo = Self.photoPath(task.request) { keeping[running.taskIdentifier] = (photo, Data()) }
+    if let id = task.request.value(forHTTPHeaderField: "X-Stream-Relay") {
+      relays[running.taskIdentifier] = (id, view, Data())
+    }
     tasks[ObjectIdentifier(task)] = running
     running.resume()
   }
@@ -113,11 +119,31 @@ final class LocalWeb: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
   func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
     forwarded[dataTask.taskIdentifier]?.didReceive(data)
     keeping[dataTask.taskIdentifier]?.data.append(data)
+    relay(dataTask.taskIdentifier, data)
+  }
+
+  /// Complete lines only, so no character is cut in half.
+  private func relay(_ task: Int, _ data: Data) {
+    guard var relay = relays[task] else { return }
+    relay.data.append(data)
+    guard let end = relay.data.lastIndex(of: 0x0A) else {
+      relays[task] = relay
+      return
+    }
+    let lines = String(decoding: relay.data[...end], as: UTF8.self)
+    relay.data = Data(relay.data[relay.data.index(after: end)...])
+    relays[task] = relay
+    guard
+      let json = try? JSONSerialization.data(withJSONObject: ["id": relay.id, "text": lines]),
+      let detail = String(data: json, encoding: .utf8)
+    else { return }
+    relay.view.evaluateJavaScript("dispatchEvent(new CustomEvent('app-stream',{detail:\(detail)}))")
   }
 
   func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?)
   {
     let kept = keeping.removeValue(forKey: task.taskIdentifier)
+    relays[task.taskIdentifier] = nil
     guard let page = forwarded.removeValue(forKey: task.taskIdentifier) else { return }
     tasks[ObjectIdentifier(page)] = nil
     if let error { return page.didFailWithError(error) }

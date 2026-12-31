@@ -84,6 +84,7 @@ export function CompanionThread({
   pending,
   waiting,
   queued = [],
+  streamed = '',
   focusLeft,
   onStopFocus,
   notice,
@@ -103,6 +104,8 @@ export function CompanionThread({
   waiting: boolean;
   /** Sent after her reply; typing never waits for her. */
   queued?: string[];
+  /** Her reply so far, while it comes in. */
+  streamed?: string;
   /** Milliseconds left on 陪我專心一下, when it runs for her. */
   focusLeft?: number;
   onStopFocus?: () => void;
@@ -121,7 +124,7 @@ export function CompanionThread({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the triggers are what was added at the end.
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
-  }, [newest, pending, waiting, greeting, companion.id]);
+  }, [newest, pending, waiting, streamed, greeting, companion.id]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const said = text.trim();
@@ -236,7 +239,17 @@ export function CompanionThread({
             </div>
           </li>
         )}
-        {waiting && (
+        {waiting && streamed && (
+          <li>
+            <div
+              className="companion-bubble companion-streaming"
+              data-role="assistant"
+            >
+              <p>{streamed}</p>
+            </div>
+          </li>
+        )}
+        {waiting && !streamed && (
           <li>
             <div
               className="companion-bubble companion-typing"

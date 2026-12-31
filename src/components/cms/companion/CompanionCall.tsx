@@ -16,6 +16,7 @@ export function CompanionCall({
   emotion,
   mouth,
   line,
+  streamed,
   scene,
   waiting,
   muted,
@@ -27,6 +28,8 @@ export function CompanionCall({
   emotion: Emotion;
   mouth: number;
   line: string;
+  /** Her reply is coming in; show it instead of the dots. */
+  streamed?: boolean;
   /** Where the talk is, drawn behind her (from the reply's [場景：…]). */
   scene?: string;
   waiting: boolean;
@@ -91,7 +94,7 @@ export function CompanionCall({
         />
       </div>
       <p className="companion-line" aria-live="polite">
-        {waiting ? '……' : line}
+        {waiting && !streamed ? '……' : line}
       </p>
       <form className="companion-input" onSubmit={submit}>
         <input

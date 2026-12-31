@@ -166,7 +166,7 @@ function cleanVoice(value) {
  * the workspace, never published. Only the private model answers.
  * @param {{
  *   root: string,
- *   generate: (request: Record<string, unknown>, signal?: AbortSignal) => Promise<{ text: string }>,
+ *   generate: (request: Record<string, unknown>, signal?: AbortSignal, onDelta?: (text: string) => void) => Promise<{ text: string }>,
  *   now?: () => Date,
  * }} options
  */
@@ -409,8 +409,9 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
    * file. A failed answer stays as an error line; the words are kept.
    * @param {{ companionId?: unknown, text?: unknown, touch?: unknown, via?: unknown }} payload
    * @param {AbortSignal} [signal]
+   * @param {(text: string) => void} [onDelta] her reply as it comes, tags included
    */
-  async function say({ companionId, text, touch, via }, signal) {
+  async function say({ companionId, text, touch, via }, signal, onDelta) {
     const call = via === 'call';
     const companion = await profile(String(companionId ?? ''));
     const said =
@@ -457,7 +458,8 @@ export function createCompanions({ root, generate, now = () => new Date() }) {
           context: told.context,
           history: history.slice(-HISTORY),
         },
-        signal
+        signal,
+        onDelta
       );
       const reply = parseReply(raw);
       emotion = reply.emotion;

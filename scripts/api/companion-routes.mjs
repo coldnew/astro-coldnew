@@ -3,13 +3,16 @@ import path from 'node:path';
 import { createCompanions } from '../ai/companion.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
+/** Marks a reply already written as a stream. */
+const STREAMED = Symbol('streamed');
+
 /**
  * 陪伴's API: the companions, one day of conversation, saying something,
  * and editing a companion (look, voice, persona, model).
  * @param {{
  *   ai: {
  *     settings: () => Promise<any>,
- *     generate: (request: Record<string, unknown>, signal?: AbortSignal) => Promise<{ text: string }>,
+ *     generate: (request: Record<string, unknown>, signal?: AbortSignal, test?: boolean, onDelta?: (text: string) => void) => Promise<{ text: string }>,
  *     listModels: (payload: Record<string, unknown>, signal?: AbortSignal) => Promise<{ models: { id: string }[] }>,
  *   },
  *   BLOG_DIR: string,
@@ -27,7 +30,8 @@ export function createCompanionRoutes({
   const companions = createCompanions({
     // Beside pages/ and chats/: workspace/companion.
     root: path.join(path.dirname(BLOG_DIR), 'companion'),
-    generate: (request, signal) => ai.generate(request, signal),
+    generate: (request, signal, onDelta) =>
+      ai.generate(request, signal, false, onDelta),
   });
   /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res @param {(payload: Record<string, any>, signal: AbortSignal) => Promise<unknown>} run */
   const post = async (req, res, run) => {
@@ -36,10 +40,34 @@ export function createCompanionRoutes({
     const cancel = () => controller.abort();
     res.on('close', cancel);
     try {
-      sendJson(res, 200, await run(payload, controller.signal));
+      const result = await run(payload, controller.signal);
+      if (result !== STREAMED) sendJson(res, 200, result);
     } finally {
       res.off('close', cancel);
     }
+  };
+  /**
+   * Her reply as newline-separated JSON: `{delta}` pieces, then `{done}` with
+   * the same result as a plain say, or `{error}`.
+   * @param {import('node:http').ServerResponse} res @param {Record<string, any>} payload @param {AbortSignal} signal
+   */
+  const streamSay = async (res, payload, signal) => {
+    res.writeHead(200, {
+      'Content-Type': 'application/x-ndjson; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Accel-Buffering': 'no',
+    });
+    /** @param {unknown} value */
+    const line = (value) => res.write(`${JSON.stringify(value)}\n`);
+    try {
+      line({
+        done: await companions.say(payload, signal, (delta) => line({ delta })),
+      });
+    } catch (error) {
+      line({ error: error instanceof Error ? error.message : '回覆失敗' });
+    }
+    res.end();
+    return STREAMED;
   };
   return [
     {
@@ -125,7 +153,11 @@ export function createCompanionRoutes({
       method: 'POST',
       path: '/api/companion/say',
       handler: ({ req, res }) =>
-        post(req, res, (payload, signal) => companions.say(payload, signal)),
+        post(req, res, (payload, signal) =>
+          payload.stream
+            ? streamSay(res, payload, signal)
+            : companions.say(payload, signal)
+        ),
     },
     {
       // What a companion remembers, as edited by the user.

@@ -31,6 +31,18 @@ const provider = createHttpServer(async (req, res) => {
   const content = body.includes('摸了摸你的頭')
     ? '[happy] 嘿嘿，好舒服。[場景：櫻花]'
     : '[shy] 麻糬好可愛！[記住：養了一隻貓叫麻糬]';
+  // A streamed reply comes in two pieces, the second a little later.
+  if (JSON.parse(body).stream) {
+    res.setHeader('Content-Type', 'text/event-stream');
+    const half = content.indexOf('！') + 1 || content.length;
+    const piece = (text) =>
+      `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`;
+    res.write(piece(content.slice(0, half)));
+    if (body.includes('說慢一點'))
+      await new Promise((r) => setTimeout(r, 2500));
+    res.end(`${piece(content.slice(half))}data: [DONE]\n\n`);
+    return;
+  }
   res.end(
     JSON.stringify({
       choices: [{ message: { content }, finish_reason: 'stop' }],
@@ -115,6 +127,21 @@ try {
       { label: `${name}: memory saved as a file` }
     );
 
+    // Her words appear as they come, before the reply is complete.
+    await input.fill('說慢一點');
+    await input.press('Enter');
+    const coming = thread
+      .locator('.companion-bubble[data-role="assistant"]')
+      .last();
+    await coming.getByText('麻糬好可愛！', { exact: true }).waitFor();
+    assert.equal(
+      await thread.locator('.companion-typing').count(),
+      0,
+      `${name}: the streamed words replace the typing dots`
+    );
+    assert.doesNotMatch(await coming.innerText(), /\[|記住/);
+    await thread.locator('.companion-streaming').waitFor({ state: 'detached' });
+
     // Typing while she replies: queued, then sent after her answer, in order.
     await input.fill('慢慢想');
     await input.press('Enter');
@@ -128,6 +155,7 @@ try {
     );
     await thread.getByText('待送出').waitFor({ state: 'detached' });
     await thread.locator('.companion-typing').waitFor({ state: 'detached' });
+    await thread.locator('.companion-streaming').waitFor({ state: 'detached' });
     const said = await thread
       .locator('.companion-bubble[data-role="user"] p')
       .allInnerTexts();

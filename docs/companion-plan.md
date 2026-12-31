@@ -45,7 +45,8 @@
 - [x] COMP02 App 外殼：`/companion` 頁面、App 裡的本機路由、啟動器圖示「陪伴」、自己的 icon。
 - [x] COMP03 SVG 角色：眨眼、呼吸、視線跟手指、七種表情、嘴型；點頭髮／臉／身體是觸摸互動。
 - [x] COMP04 聲音：用系統語音（`speechSynthesis`，zh-TW）念台詞，嘴巴跟著動；可靜音（記在本機）。
-- [ ] COMP05 串流回覆：台詞逐字出現、邊收邊念（現在等整句）。
+- [x] COMP05 串流回覆：私人模型以串流回覆，伺服器用 NDJSON（`{delta}`…`{done}`）轉給頁面，傳訊息和通話的台詞都逐字出現（標籤即使寫到一半也不顯示）。App 裡 WebKit 會把 `app://` 回應整段收完才交給頁面，所以 `LocalWeb.swift` 另外逐行轉送（`X-Stream-Relay` → `app-stream` 事件）。舊伺服器回整段 JSON 時照樣能用。
+- [ ] COMP31 邊收邊念：通話時一句收完就先念（語音要能排隊，不要互相打斷）。
 - [ ] COMP06 語音輸入：原生 `SFSpeechRecognizer` bridge，按住說話；說話時打斷角色（barge-in）。
 - [x] COMP07 記憶管理：編輯伴侶畫面的「記得的事」可以忘記某一行或新增一行（`POST /api/companion/memory` 整份寫回 `memory.md`）。
 - [x] COMP08 主動搭話：打開陪伴時依時段（早安／午安／下午／晚上／深夜）與上次聊天問候（初次見面、隔幾天、好久不見、同一天隔三小時以上「又見面了」）；三小時內維持她上一句。本機產生、不呼叫 AI、不存進對話，離線也能用（`companion-greeting.ts`）。

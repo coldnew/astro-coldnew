@@ -473,9 +473,10 @@ export function createAiService(
    * @param {Record<string, any>} payload parsed request body
    * @param {AbortSignal} [signal]
    * @param {boolean} [test]
+   * @param {(text: string) => void} [onDelta] streams the reply as it comes
    * @returns {Promise<{ text: string }>}
    */
-  async function generate(payload, signal, test = false) {
+  async function generate(payload, signal, test = false, onDelta) {
     const base = await read();
     // A test with `use: 'finance'` checks the finance model instead.
     const finance = payload.use === 'finance';
@@ -597,9 +598,55 @@ export function createAiService(
         ],
       },
       signal,
-      record
+      record,
+      onDelta
     );
     return { text: replyText(data, record) };
+  }
+  /**
+   * Chat Completions `text/event-stream` read into the shape of a plain
+   * completion, reporting each text piece on the way.
+   * @param {Response} response @param {(text: string) => void} onDelta
+   */
+  async function readTextStream(response, onDelta) {
+    const reader = /** @type {ReadableStream<Uint8Array>} */ (
+      response.body
+    ).getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let content = '';
+    let finish = null;
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > 4 * 1024 * 1024) {
+        await reader.cancel();
+        throw aiError('AI 回覆過大', 502, 'invalid_response');
+      }
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      for (const line of lines) {
+        const data = line.trim().replace(/^data:\s*/, '');
+        if (!line.trim().startsWith('data:') || !data || data === '[DONE]')
+          continue;
+        let choice;
+        try {
+          choice = JSON.parse(data).choices?.[0];
+        } catch {
+          continue;
+        }
+        if (choice?.finish_reason) finish = choice.finish_reason;
+        const piece = choice?.delta?.content;
+        if (typeof piece === 'string' && piece) {
+          content += piece;
+          onDelta(piece);
+        }
+      }
+    }
+    return { choices: [{ message: { content }, finish_reason: finish }] };
   }
   /**
    * Checked text of a completion; records success like any provider answer.
@@ -650,9 +697,10 @@ export function createAiService(
    * @param {Record<string, unknown>} body
    * @param {AbortSignal | undefined} signal
    * @param {RecordCheck} record
+   * @param {(text: string) => void} [onDelta] asks for a stream and reports its pieces
    * @returns {Promise<any>} the parsed completion JSON
    */
-  async function callProvider(settings, body, signal, record) {
+  async function callProvider(settings, body, signal, record, onDelta) {
     const timeout = AbortSignal.timeout(settings.timeoutSeconds * 1000);
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
     try {
@@ -669,7 +717,7 @@ export function createAiService(
         body: JSON.stringify({
           model: settings.model,
           store: false,
-          stream: false,
+          stream: Boolean(onDelta),
           ...body,
         }),
       });
@@ -677,6 +725,14 @@ export function createAiService(
         await response.body?.cancel();
         throw upstreamError(response.status);
       }
+      // A gateway may still answer a stream request with plain JSON.
+      if (
+        onDelta &&
+        (response.headers.get('content-type') ?? '').includes(
+          'text/event-stream'
+        )
+      )
+        return await readTextStream(response, onDelta);
       // An ok fetch response always has a body stream.
       const reader = /** @type {ReadableStream<Uint8Array>} */ (
         response.body

@@ -749,3 +749,29 @@ test('finance AI uses only its own local model, never the main endpoint, key or 
     },
   ]);
 });
+
+test('generate streams the reply piece by piece when asked', async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const sse = [
+    'data: {"choices":[{"delta":{"content":"[happy] 嗨"}}]}',
+    'data: {"choices":[{"delta":{"content":"，你好"},"finish_reason":"stop"}]}',
+    'data: [DONE]',
+    '',
+  ].join('\n');
+  const { ai } = await fixture(async (_url, init) => {
+    bodies.push(JSON.parse(String(init?.body)));
+    return new Response(sse, {
+      headers: { 'Content-Type': 'text/event-stream' },
+    });
+  });
+  const pieces: string[] = [];
+  const { text } = await ai.generate(
+    { instruction: '聊天', context: '' },
+    undefined,
+    false,
+    (piece) => pieces.push(piece)
+  );
+  expect(pieces).toEqual(['[happy] 嗨', '，你好']);
+  expect(text).toBe('[happy] 嗨，你好');
+  expect(bodies[0].stream).toBe(true);
+});

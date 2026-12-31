@@ -23,6 +23,92 @@ const SCENE_KEY = 'companion-scenes';
 const FOCUS_KEY = 'companion-focus';
 const FOCUS_MINUTES = 25;
 type Focus = { id: string; end: number };
+type SayResult = {
+  chat: CompanionChat;
+  emotion: Emotion;
+  scene?: string;
+  memories: string[];
+};
+// Her words so far, without [表情] or [記住：…] tags, even half-written ones.
+const visible = (raw: string) =>
+  raw
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/\[[^\]]*$/, '')
+    .trim();
+
+/** /api/companion/say as a stream: pieces of her reply, then the result. */
+async function sayStreamed(
+  body: Record<string, unknown>,
+  onText: (raw: string) => void
+): Promise<SayResult> {
+  // In the App the same lines also come early through the native relay.
+  const relay = Math.random().toString(36).slice(2);
+  let consumed = 0;
+  let raw = '';
+  let result: SayResult | undefined;
+  let failure = '';
+  const feed = (full: string) => {
+    const end = full.lastIndexOf('\n') + 1;
+    if (end <= consumed) return;
+    for (const line of full.slice(consumed, end).split('\n')) {
+      if (!line.trim()) continue;
+      const event = JSON.parse(line) as {
+        delta?: string;
+        done?: SayResult;
+        error?: string;
+      };
+      if (event.error) failure = event.error;
+      if (event.done) result = event.done;
+      if (event.delta) {
+        raw += event.delta;
+        onText(raw);
+      }
+    }
+    consumed = end;
+  };
+  let relayed = '';
+  const onRelay = (event: Event) => {
+    const { id, text } = (event as CustomEvent<{ id: string; text: string }>)
+      .detail;
+    if (id !== relay) return;
+    relayed += text;
+    feed(relayed);
+  };
+  window.addEventListener('app-stream', onRelay);
+  try {
+    const response = await fetch('/api/companion/say', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Stream-Relay': relay },
+      body: JSON.stringify({ ...body, stream: true }),
+    });
+    if (!response.ok || !response.body)
+      throw new Error(
+        (
+          (await response.json().catch(() => null)) as {
+            error?: string;
+          } | null
+        )?.error ?? `伺服器回應 ${response.status}`
+      );
+    // A server without streaming answers with the whole result at once.
+    if (!response.headers.get('content-type')?.includes('ndjson'))
+      return (await response.json()) as SayResult;
+    const reader = response.body
+      .pipeThrough(new TextDecoderStream())
+      .getReader();
+    let read = '';
+    while (!result && !failure) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      read += value;
+      feed(read);
+    }
+    if (failure) throw new Error(failure);
+    if (result) return result;
+    throw new Error('回覆中斷了');
+  } finally {
+    window.removeEventListener('app-stream', onRelay);
+  }
+}
 const FOCUS_STARTER = STARTERS[2];
 type Screen = 'list' | 'thread' | 'call';
 
@@ -57,6 +143,8 @@ export function CompanionApp() {
   const [emotion, setEmotion] = useState<Emotion>('neutral');
   const [mouth, setMouth] = useState(0);
   const [pending, setPending] = useState('');
+  // Her reply while it is still coming in.
+  const [streamed, setStreamed] = useState('');
   // The last scene per companion, so a call opens where you left off.
   const [scenes, setScenes] = useState<Record<string, string>>(() => {
     try {
@@ -206,16 +294,10 @@ export function CompanionApp() {
     setPending(payload.text ?? '');
     setEmotion('thinking');
     try {
-      const data = await fetchJson<{
-        chat: CompanionChat;
-        emotion: Emotion;
-        scene?: string;
-        memories: string[];
-      }>('/api/companion/say', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ companionId: current.id, ...payload, via }),
-      });
+      const data = await sayStreamed(
+        { companionId: current.id, ...payload, via },
+        (raw) => setStreamed(visible(raw))
+      );
       const date = data.chat.id;
       setThread((old) =>
         old && old.id === current.id
@@ -268,6 +350,7 @@ export function CompanionApp() {
       setQueued([]);
     } finally {
       setPending('');
+      setStreamed('');
       setWaiting(false);
     }
   };
@@ -350,7 +433,8 @@ export function CompanionApp() {
           companion={current}
           emotion={emotion}
           mouth={mouth}
-          line={callLine}
+          line={streamed || callLine}
+          streamed={Boolean(streamed)}
           scene={scenes[current.id]}
           waiting={waiting}
           muted={muted}
@@ -391,6 +475,7 @@ export function CompanionApp() {
             notice={notice}
             onEarlier={() => void loadEarlier()}
             queued={queued}
+            streamed={streamed}
             focusLeft={
               focus?.id === current.id
                 ? Math.max(0, focus.end - clock)
