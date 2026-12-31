@@ -156,9 +156,13 @@ function cleanVoice(value) {
   /** @param {unknown} n @param {number} fallback */
   const within = (n, fallback) =>
     typeof n === 'number' && n >= 0.5 && n <= 2 ? n : fallback;
+  const name =
+    typeof given.name === 'string' ? given.name.trim().slice(0, 200) : '';
   return {
     pitch: within(given.pitch, DEFAULT_VOICE.pitch),
     rate: within(given.rate, DEFAULT_VOICE.rate),
+    // A device voice (App: AVSpeech identifier; browser: voiceURI).
+    ...(name ? { name } : {}),
   };
 }
 

@@ -53,6 +53,15 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     case "billReminders":
       guard let items = body["items"] as? [[String: Any]] else { return replyHandler(nil, "no items") }
       Task { @MainActor in replyHandler(await Reminders.replace(items), nil) }
+    case "voices":
+      Task { @MainActor in replyHandler(Voice.list(), nil) }
+    case "speak":
+      Task { @MainActor in Voice.shared.say(body) { replyHandler($0, nil) } }
+    case "speakStop":
+      Task { @MainActor in
+        Voice.shared.stop()
+        replyHandler(true, nil)
+      }
     case "haptic":
       Task { @MainActor in
         switch body["kind"] as? String {

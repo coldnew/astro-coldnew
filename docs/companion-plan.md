@@ -53,7 +53,8 @@
 - [x] COMP20 本機通知：App 裡編輯伴侶的「每天找你聊天」，選一位伴侶與時間（預設 21:00），每天由她傳一則本機通知（bridge `checkIn`，`ios/App/Reminders.swift` 的 `CheckIn`，不需要推播伺服器）；點通知打開她的對話，她先開口關心你今天過得如何（`checkin` 觸發，這一句不顯示在對話裡）。同一台裝置一次一位伴侶；關掉就移除通知。App 開著時也會顯示橫幅。
 - [x] COMP09 和工作區連動：編輯伴侶裡「讓伴侶看昨天和今天的日記」，預設關閉、所有伴侶共用（`companion/consent.json`）。打開後，她收到每個日記工作區昨天與今天的整理（沒有整理就用開頭 300 字）和還沒勾的待辦（`daily.digest`），放在 `<user_diary>`，要她自然提起、不要逐條念。只讀；日記讀不到時照常回覆。
 - [ ] COMP10 three.js 角色：VRM 模型（使用者自備或 VRoid 自製）、同一組 props；表情用 blendshape，嘴型用 `aa/ih/ou`。
-- [ ] COMP11 原生語音：`AVSpeechSynthesizer` bridge 與可選的自訂 TTS 端點（例如本機 GPT-SoVITS），嘴型改用音量。
+- [x] COMP11 原生語音：App 用 `AVSpeechSynthesizer`（`voices`、`speak`、`speakStop`），瀏覽器用 Web Speech。編輯器可試聽裝置上的中文語音，識別碼存進 `profile.md` 的 `voice.name`。換裝置找不到時用預設中文語音。通話逐句排隊，打斷、靜音或掛斷時停止，嘴型仍用合成節奏。
+- [ ] COMP11b 後續：允許選用私人自訂 TTS 端點（例如本機 GPT-SoVITS），依實際音量驅動嘴型。
 - [x] COMP13 鍵盤開著時角色被推出畫面（Carryseed 實測）：App 釘在 `visualViewport` 的範圍，鍵盤出現時舞台縮小、臉與台詞都在。
 - [x] COMP14 多位伴侶：每位一個資料夾；從聊天列表換人或「新伴侶」；記得上次選的。
 - [x] COMP15 編輯器：名字、模型（私人伺服器上的）、髮型、配件、四種顏色、音高與語速（可試聽）、角色設定，即時預覽。

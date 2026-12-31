@@ -1,7 +1,7 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { errorText, fetchJson } from '../request-utils';
 import { type Appearance, Avatar2D, DEFAULT_APPEARANCE } from './Avatar2D';
-import { speak } from './companion-speech';
+import { type DeviceVoice, deviceVoices, speak } from './companion-speech';
 import type { Companion } from './companion-types';
 
 const HAIR: [Appearance['hair'], string][] = [
@@ -88,9 +88,18 @@ export function CompanionEditor({
   const [savedAboutMe, setSavedAboutMe] = useState('');
   // Reading the diary is shared too, and saved as soon as it is switched.
   const [readDiary, setReadDiary] = useState<boolean>();
+  const stopPreview = useRef<() => void>(undefined);
+  const [voices, setVoices] = useState<DeviceVoice[]>([]);
   const [told, setTold] = useState<{ instruction: string; context: string }>();
 
   useEffect(() => {
+    const load = () =>
+      deviceVoices()
+        .then(setVoices)
+        .catch(() => {});
+    load();
+    // Browsers fill their voice list a moment after the page loads.
+    globalThis.speechSynthesis?.addEventListener('voiceschanged', load);
     fetchJson<{ models: string[] }>('/api/companion/models')
       .then(({ models }) => setModels(models))
       .catch(() => {});
@@ -103,6 +112,10 @@ export function CompanionEditor({
         setReadDiary(readDiary);
       })
       .catch(() => {});
+    return () => {
+      globalThis.speechSynthesis?.removeEventListener('voiceschanged', load);
+      stopPreview.current?.();
+    };
   }, []);
   const allowDiary = (allowed: boolean) => {
     setReadDiary(allowed);
@@ -297,6 +310,30 @@ export function CompanionEditor({
 
           <h2 className="companion-group-title">聲音</h2>
           <fieldset className="companion-group">
+            {voices.length > 0 && (
+              <label>
+                <span>聲音</span>
+                <select
+                  value={draft.voice.name ?? ''}
+                  onChange={(event) =>
+                    setDraft({
+                      ...draft,
+                      voice: {
+                        ...draft.voice,
+                        name: event.target.value || undefined,
+                      },
+                    })
+                  }
+                >
+                  <option value="">預設</option>
+                  {voices.map((voice) => (
+                    <option key={voice.id} value={voice.id}>
+                      {voice.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
               <span>音高 {draft.voice.pitch.toFixed(2)}</span>
               <input
@@ -335,13 +372,17 @@ export function CompanionEditor({
             <button
               type="button"
               className="companion-row-button"
-              onClick={() =>
-                speak(`嗨，我是${draft.name || '你的伴侶'}。今天過得好嗎？`, {
-                  muted: false,
-                  onMouth: setMouth,
-                  ...draft.voice,
-                })
-              }
+              onClick={() => {
+                stopPreview.current?.();
+                stopPreview.current = speak(
+                  `嗨，我是${draft.name || '你的伴侶'}。今天過得好嗎？`,
+                  {
+                    muted: false,
+                    onMouth: setMouth,
+                    ...draft.voice,
+                  }
+                );
+              }}
             >
               試聽
             </button>

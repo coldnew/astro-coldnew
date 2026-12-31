@@ -299,12 +299,14 @@ export function CompanionApp() {
     const voice = { muted, onMouth: setMouth, ...current.voice, queue: true };
     const stops: (() => void)[] = [];
     let spoken = 0;
+    let interrupted = false;
+    stopSpeech.current = () => {
+      interrupted = true;
+      for (const stop of stops.splice(0)) stop();
+    };
     const say = (text: string) => {
-      if (via !== 'call' || !text.trim()) return;
+      if (via !== 'call' || interrupted || !text.trim()) return;
       stops.push(speak(text, voice));
-      stopSpeech.current = () => {
-        for (const stop of stops) stop();
-      };
     };
     try {
       const data = await sayStreamed(

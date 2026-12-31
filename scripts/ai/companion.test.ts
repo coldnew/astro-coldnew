@@ -85,10 +85,18 @@ test('companions: files per companion, one MDX per day, memory, touch, model and
     name: '澪',
     model: 'qwen3:8b',
     look: { hair: 'twintails', hairColor: '#e46a8c' },
-    voice: { pitch: 1.4, rate: 2.5 },
+    voice: {
+      pitch: 1.4,
+      rate: 2.5,
+      name: ' com.apple.voice.premium.zh-TW.Meijia ',
+    },
     persona: '你是澪，個性活潑。',
   });
-  expect(mio.voice).toEqual({ pitch: 1.4, rate: 1.05 });
+  expect(mio.voice).toEqual({
+    pitch: 1.4,
+    rate: 1.05,
+    name: 'com.apple.voice.premium.zh-TW.Meijia',
+  });
   await companions.say({ companionId: mio.id, text: '嗨' });
   expect(asked[3]).toMatchObject({ model: 'qwen3:8b' });
   expect(String(asked[3].instruction)).toContain('你是澪');

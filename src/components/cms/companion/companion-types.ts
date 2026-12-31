@@ -6,7 +6,7 @@ export type Companion = {
   /** A model on the private server; empty uses the private AI's own. */
   model: string;
   look: Appearance;
-  voice: { pitch: number; rate: number };
+  voice: { pitch: number; rate: number; name?: string };
   persona: string;
 };
 export type CompanionMessage = {

@@ -1,4 +1,4 @@
-// 陪伴 as a messenger (COMP01–04, 07, 14–16, 19, 21–23): the launcher opens
+// 陪伴 as a messenger (COMP01–04, 07, 11, 14–16, 19, 21–23): the launcher opens
 // the thread; without a private model it says so; a text message gets a
 // bubble (told it is texting, never spoken); a call shows her face, a touch
 // is a reaction and its turns are saved with via="call" and fold into one
@@ -105,6 +105,8 @@ try {
       };
       Object.defineProperty(window, 'speechSynthesis', {
         value: {
+          addEventListener() {},
+          removeEventListener() {},
           getVoices: () => [],
           cancel: () => said.push('<cancel>'),
           speak: (line) => {
@@ -326,6 +328,8 @@ try {
       const native = {
         postMessage: async (message) => {
           asked.push(message);
+          if (message.type === 'voices')
+            return [{ id: 'tw', name: '測試（zh-TW，加強）' }];
           return message.type === 'checkIn' ? true : null;
         },
       };
@@ -333,6 +337,21 @@ try {
     });
     await app.goto(`${fixture.origin}/companion`);
     await app.getByRole('button', { name: '編輯伴侶' }).click();
+    const voice = app.getByRole('combobox', { name: '聲音' });
+    await voice.selectOption('tw');
+    await app.getByRole('button', { name: '試聽' }).click();
+    assert.equal(
+      await app.evaluate(
+        () => window.asked.find((m) => m.type === 'speak')?.voice
+      ),
+      'tw'
+    );
+    await app.getByRole('button', { name: '儲存' }).click();
+    await app.getByRole('button', { name: '編輯伴侶' }).click();
+    assert.equal(await voice.inputValue(), 'tw');
+    assert.ok(
+      await app.evaluate(() => window.asked.some((m) => m.type === 'speakStop'))
+    );
     await app.getByRole('checkbox', { name: /每天傳通知/ }).check();
     await app.getByRole('textbox', { name: '通知時間' }).waitFor();
     const scheduled = await app.evaluate(() =>
