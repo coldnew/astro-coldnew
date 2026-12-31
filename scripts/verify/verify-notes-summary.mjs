@@ -263,6 +263,8 @@ try {
   await page.getByRole('button', { name: '接受摘要', exact: true }).click();
   await until((p) => p.frontmatter.aiSummary === reply);
   assert.equal((await read()).frontmatter.aiSummarySource.kind, 'ai');
+  // The post has its own description, so the panel says it wins.
+  await page.getByRole('note').filter({ hasText: '不會用 AI 摘要' }).waitFor();
   assert.equal((await read()).markdown, source);
   assert(!JSON.stringify(requests).includes('PRIVATE_SECRET'));
   await publishPanel();
@@ -291,16 +293,17 @@ try {
       p.frontmatter.annotations.find((entry) => entry.id === 'legacy-note')
         .export === false
   );
+  // The post has its own description: it wins over the accepted AI summary.
   await page
     .getByRole('region', { name: '實際對外摘要', exact: true })
-    .getByText(reply, { exact: true })
+    .getByText('Manual description', { exact: true })
     .waitFor();
   assert(
     (
       await page
         .getByRole('region', { name: '實際對外摘要', exact: true })
         .innerText()
-    ).includes('來源：AI 摘要')
+    ).includes('來源：文章描述')
   );
   // The annotation saves above can leave 發布設定 closed (seen once in CI, Firefox).
   await publishPanel();

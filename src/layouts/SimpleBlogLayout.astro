@@ -3,7 +3,11 @@ import type { CollectionEntry } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
 import { BlogFrame } from '../components/BlogFrame';
 import Pagination from '../components/Pagination.astro';
-import { articleDates, articleSummary } from '../lib/article-content';
+import {
+  AI_SUMMARY,
+  articleDates,
+  articleSummaryDetails,
+} from '../lib/article-content';
 import { getBlogNavigation } from '../lib/blog-source';
 import { articleCategories, taxonomyPath } from '../lib/blog-taxonomy.mjs';
 import '../styles/global.css';
@@ -52,7 +56,7 @@ const navigation = await getBlogNavigation();
             <section class="posts-expand">
               {posts.map((post) => {
                 const dates = articleDates(post.data);
-                const summary = articleSummary(post.data, post.body);
+                const { text: summary, source } = articleSummaryDetails(post.data, post.body);
                 const isDraft = post.data.published === false;
                 const categories = articleCategories(post.data);
                 const cat = categories[0];
@@ -81,7 +85,12 @@ const navigation = await getBlogNavigation();
                     </header>
 
                     <div class="post-body">
-                      {summary && <p>{summary}</p>}
+                      {summary && (
+                        <p>
+                          {source === AI_SUMMARY && <span class="ai-summary-label">{AI_SUMMARY}</span>}
+                          {summary}
+                        </p>
+                      )}
                       <div class="post-more-link">
                         <a href={`/blog/${post.id}/`}>閱讀全文 »</a>
                       </div>

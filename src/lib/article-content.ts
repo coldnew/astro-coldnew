@@ -69,6 +69,9 @@ export function plainText(source: string): string {
     return body.replace(/\s+/g, ' ').trim();
   }
 }
+/** The label every published AI summary carries. */
+export const AI_SUMMARY = 'AI 摘要';
+
 export type ArticleData = {
   aiSummary?: string;
   excerpt?: string;
@@ -83,10 +86,12 @@ export function articleSummaryDetails(
   limit = 300
 ) {
   const description = data.description?.trim();
+  // The author's own summary wins; an accepted AI summary only fills in for
+  // one, ahead of the automatic cut. Published AI text is always labeled.
   const candidates = [
-    ['AI 摘要', data.aiSummary?.trim()],
     ['手動 excerpt', data.excerpt?.trim()],
     ['文章描述', description !== 'Generated from Org-mode' ? description : ''],
+    [AI_SUMMARY, data.aiSummary?.trim()],
   ] as const;
   const selected = candidates.find(([, value]) => Boolean(value));
   const boundary = selected ? undefined : excerptBeforeBoundary(body);
@@ -202,7 +207,7 @@ export function metaDescription(
   return clipSnippet(
     source === '正文' || source === '摘要分界'
       ? withBodyContext(raw, body)
-      : raw.replace(CJK_GAP, ''),
+      : `${source === AI_SUMMARY ? `${AI_SUMMARY}：` : ''}${raw.replace(CJK_GAP, '')}`,
     limit
   );
 }

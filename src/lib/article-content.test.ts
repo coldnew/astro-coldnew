@@ -57,7 +57,14 @@ test('comments inside code, inline expressions and unrelated MDX are not excerpt
 
 test('public summary previews expose the same source and text as the RSS resolver', () => {
   for (const [data, body, source] of [
-    [{ aiSummary: 'AI', excerpt: 'manual' }, 'body', 'AI 摘要'],
+    [{ aiSummary: 'AI', excerpt: 'manual' }, 'body', '手動 excerpt'],
+    [{ aiSummary: 'AI', description: 'mine' }, 'body', '文章描述'],
+    [{ aiSummary: 'AI' }, 'Before\n\n{/* more */}\n\nAfter', 'AI 摘要'],
+    [
+      { aiSummary: 'AI', description: 'Generated from Org-mode' },
+      'body',
+      'AI 摘要',
+    ],
     [{ aiSummary: ' ', excerpt: 'manual' }, 'body', '手動 excerpt'],
     [{ description: 'description' }, 'body', '文章描述'],
     [{}, 'Before\n\n{/* more */}\n\nAfter', '摘要分界'],

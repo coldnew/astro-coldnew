@@ -12,7 +12,12 @@ import {
   CONTENT_LICENSE_URL,
   LICENSE_TERMS_PATH,
 } from '../consts';
-import { articleDates, metaDescription } from '../lib/article-content';
+import {
+  AI_SUMMARY,
+  articleDates,
+  articleSummaryDetails,
+  metaDescription,
+} from '../lib/article-content';
 import {
   buildBlogNavigation,
   getContinueReading,
@@ -44,6 +49,13 @@ const dates = articleDates({
   updated,
 });
 const summary = metaDescription(Astro.props, Astro.props.body);
+// Shown only when the accepted AI summary is what describes this post.
+const shownSummary = articleSummaryDetails(
+  Astro.props,
+  Astro.props.body,
+  Number.POSITIVE_INFINITY
+);
+const aiSummary = shownSummary.source === AI_SUMMARY ? shownSummary.text : '';
 const publicPosts = await getPublicPosts();
 const navigation = buildBlogNavigation(publicPosts, postId);
 const reading = getContinueReading(publicPosts, postId);
@@ -70,6 +82,12 @@ const pathname = Astro.url.pathname;
         </div>
       )}
       <ArticleHeader {...Astro.props} />
+      {aiSummary && (
+        <aside class="ai-summary" aria-label={AI_SUMMARY}>
+          <p class="ai-summary-title"><span class="ai-summary-label">{AI_SUMMARY}</span>由 AI 依本文產生，經作者確認{Astro.props.notByAi === false ? '。' : '；正文仍是作者自己寫的。'}</p>
+          <p>{aiSummary}</p>
+        </aside>
+      )}
       <div class="prose max-w-none" data-pagefind-body>
         <slot />
         <ExportedAnnotations entries={Astro.props.publicAnnotations} />

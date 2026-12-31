@@ -315,3 +315,9 @@
 .article-support a:focus-visible { outline: 2px solid var(--color-fd-ring, #0d0c22); outline-offset: 2px; }
 .article-license { margin: 32px 0 0; padding-top: 12px; border-top: 1px solid var(--color-fd-border); color: var(--color-fd-muted-foreground); font-size: 13px; line-height: 1.7; }
 .article-license a { color: inherit; text-decoration: underline; }
+
+/* AI 摘要: published AI text is always labeled as such. */
+.ai-summary-label { display: inline-block; margin-inline-end: 8px; padding: 0 6px; border: 1px solid var(--color-fd-border); border-radius: 6px; color: var(--color-fd-muted-foreground); font-size: 12px; line-height: 1.6; vertical-align: 1px; }
+.ai-summary { margin: 0 0 24px; padding: 12px 16px; border-radius: 12px; background: var(--color-fd-muted, rgb(127 127 127 / 8%)); font-size: 15px; line-height: 1.7; }
+.ai-summary p { margin: 0; }
+.ai-summary .ai-summary-title { margin-bottom: 6px; color: var(--color-fd-muted-foreground); font-size: 13px; }

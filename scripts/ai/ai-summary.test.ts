@@ -48,10 +48,11 @@ test('publication projects only opted-in annotation text and current summary', (
   expect(cleared).not.toHaveProperty('aiSummary');
   expect(publicAnnotations(null)).toEqual([]);
 });
-test('accepted AI summary precedes manual excerpt; clearing falls back', () => {
+test('a manual excerpt wins over the AI summary, which fills in otherwise', () => {
   expect(articleSummary({ aiSummary: 'AI', excerpt: 'Manual' }, 'Body')).toBe(
-    'AI'
+    'Manual'
   );
+  expect(articleSummary({ aiSummary: 'AI' }, 'Body')).toBe('AI');
   expect(articleSummary({ aiSummary: ' ', excerpt: 'Manual' }, 'Body')).toBe(
     'Manual'
   );

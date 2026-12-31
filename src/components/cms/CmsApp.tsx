@@ -7,6 +7,7 @@ import { markdown as yooptaMarkdown } from '@yoopta/exports';
 import { createPortal } from 'react-dom';
 import { comparePages } from '../../../scripts/content/page-position.mjs';
 import { createAnnotation } from '../../lib/annotations.mjs';
+import { AI_SUMMARY, articleSummaryDetails } from '../../lib/article-content';
 import { dateOptions, dayString, diaryToday } from '../../lib/date-mention';
 import {
   blankDay,
@@ -8275,6 +8276,12 @@ export function CmsApp() {
                 form.locked || selectedPost?.deletedAt || conflict
               )}
               aiSummary={form.aiSummary ?? ''}
+              ownSummary={
+                articleSummaryDetails(
+                  { description: form.description, aiSummary: 'x' },
+                  ''
+                ).source !== AI_SUMMARY
+              }
               summarySource={form.aiSummarySource}
               onSummaryChange={(value, kind = 'manual') => {
                 setForm((current) => ({

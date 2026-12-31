@@ -13,6 +13,8 @@ type Props = {
   blocked: boolean;
   disabled: boolean;
   aiSummary: string;
+  /** The post has its own description or excerpt, which wins over this. */
+  ownSummary?: boolean;
   summarySource?: unknown;
   onSummaryChange: (value: string, kind?: string) => void;
   onRestoreSummary: (value: string, source: unknown) => void;
@@ -89,9 +91,15 @@ export function PublicSummaryPanel(props: Props) {
             />
           </label>
           <p>
-            接受的摘要優先用於
-            RSS、文章列表與網頁描述，不顯示在文章正文。修改正文後請重新檢查摘要；需更新公開版本才會對外生效。
+            沒有自己寫的描述（description）時，接受的摘要會用於
+            RSS、文章列表、網頁描述與文章開頭，並一律標示「AI
+            摘要」。修改正文後請重新檢查摘要；需更新公開版本才會對外生效。
           </p>
+          {props.ownSummary && props.aiSummary.trim() && (
+            <p role="note">
+              這篇已有自己寫的描述，對外會用它，不會用 AI 摘要。
+            </p>
+          )}
           <button
             type="button"
             disabled={props.blocked || busy || !props.path || !proposal.ready}
