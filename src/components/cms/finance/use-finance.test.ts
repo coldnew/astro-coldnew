@@ -37,6 +37,23 @@ describe('financeRequest', () => {
     );
   });
 
+  it('explains a write that cannot wait offline instead of "Load failed"', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('Load failed');
+      })
+    );
+    await expect(
+      financeRequest('personal', '/accounts/update', { id: 'a' })
+    ).rejects.toThrow(
+      expect.objectContaining({
+        name: 'TypeError',
+        message: expect.stringContaining('目前離線，這項修改要連線後才能做'),
+      })
+    );
+  });
+
   it('shows the server message of a JSON error', async () => {
     vi.stubGlobal('fetch', respond(400, '{"error":"日期無效"}'));
     await expect(financeRequest('personal', '/budget', {})).rejects.toThrow(

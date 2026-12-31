@@ -44,6 +44,14 @@ export async function financeRequest<T>(
       const copy = await lastRead<T>(`finance:${route}?${query}`);
       if (copy !== undefined) return copy;
     }
+    // Not the browser's "Load failed": say what happened and what still works.
+    // Still a TypeError, so callers' unreachable() (outbox, 帳單) keep working.
+    if (unreachable(reason))
+      throw new TypeError(
+        payload
+          ? '目前離線，這項修改要連線後才能做；記帳與確認待確認可以離線進行。'
+          : '目前離線，這個畫面還沒有存在此裝置的資料；連線後開一次就能離線看。'
+      );
     throw reason;
   }
   // The status first: a proxy or crashed server may answer HTML or nothing.
