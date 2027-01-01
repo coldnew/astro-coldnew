@@ -49,6 +49,7 @@ function Avatar3D({ id, ...props }: AvatarProps & { id: string }) {
       data-status={status}
       data-intensity={strength.toFixed(1)}
       data-action={props.action}
+      data-shape={props.shape ?? 'aa'}
     >
       {status !== 'ready' && <Avatar2D {...props} />}
       {status === 'failed' && !props.onTouch && (

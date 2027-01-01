@@ -708,6 +708,9 @@ try {
       const unmute = call.getByRole('button', { name: '開啟聲音' });
       if (await unmute.count()) await unmute.click();
       await page.evaluate(() => window.said.splice(0));
+      const sawVrmShape = call
+        .locator('canvas[data-shape]')
+        .waitFor({ state: 'attached' });
       await call.locator('canvas').click({ position: { x: 100, y: 40 } });
       await call
         .locator('.companion-line')
@@ -716,6 +719,7 @@ try {
       await call.getByRole('img', { name: '角色，表情：happy' }).waitFor();
       await call.locator('canvas[data-intensity="1.0"]').waitFor();
       await call.locator('canvas[data-action="nod"]').waitFor();
+      await sawVrmShape;
       assert.match(currentAsk(prompts.at(-1) ?? ''), /摸了摸你的頭/);
       await until(
         () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
