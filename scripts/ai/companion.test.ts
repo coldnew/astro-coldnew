@@ -13,14 +13,18 @@ import { cleanLook, createCompanions, parseReply } from './companion.mjs';
 test('parseReply: the face, the words and what to remember, tags never spoken', () => {
   expect(parseReply('[happy] 真的嗎？太好了！[記住：喜歡吃拉麵]')).toEqual({
     emotion: 'happy',
+    intensity: 1,
     text: '真的嗎？太好了！',
     remember: ['喜歡吃拉麵'],
   });
   expect(parseReply('沒有標籤')).toEqual({
     emotion: 'neutral',
+    intensity: 0,
     text: '沒有標籤',
     remember: [],
   });
+  expect(parseReply('[happy] 嘿嘿，好舒服。').intensity).toBe(0.7);
+  expect(parseReply('[shy] 嗯').intensity).toBe(0.7);
   expect(parseReply('[dancing] 嗯 [shy]').text).toBe('嗯');
   expect(parseReply('[dancing] 嗯').emotion).toBe('neutral');
   // COMP37: a known tag wins; a missing or unknown tag is guessed locally.
@@ -43,6 +47,7 @@ test('parseReply: the face, the words and what to remember, tags never spoken', 
   expect(parseReply('[happy] 嗨！[動作：點頭]')).toEqual({
     text: '嗨！',
     emotion: 'happy',
+    intensity: 1,
     remember: [],
     action: 'nod',
   });

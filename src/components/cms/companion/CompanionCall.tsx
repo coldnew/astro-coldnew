@@ -17,6 +17,7 @@ function clock(seconds: number) {
 export function CompanionCall({
   companion,
   emotion,
+  intensity,
   action,
   mouth,
   shape,
@@ -33,6 +34,7 @@ export function CompanionCall({
 }: {
   companion: Companion;
   emotion: Emotion;
+  intensity?: number;
   action?: Action;
   mouth: number;
   shape?: Viseme;
@@ -132,6 +134,7 @@ export function CompanionCall({
         <Avatar
           companionId={companion.id}
           emotion={emotion}
+          intensity={intensity}
           action={action}
           mouth={mouth}
           shape={shape}

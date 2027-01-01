@@ -227,6 +227,7 @@ try {
       .click({ position: { x: 60, y: 40 }, force: true });
     await call.locator('.companion-line').getByText('嘿嘿，好舒服。').waitFor();
     await call.getByRole('img', { name: '角色，表情：happy' }).waitFor();
+    await call.locator('.companion-avatar[data-intensity="1.0"]').waitFor();
     await call.locator('.companion-avatar [data-action="nod"]').waitFor();
     await sawShape;
     assert.doesNotMatch(await call.innerText(), /動作|點頭/);
@@ -487,6 +488,7 @@ try {
       { label: `${name}: quiet talk starts after the delay` }
     );
     await quietOn.locator('.companion-line').getByText('你還在嗎？').waitFor();
+    await quietOn.locator('.companion-avatar[data-intensity="0.7"]').waitFor();
     const quietAsked = prompts.filter((body) =>
       body.includes('一陣子沒說話')
     ).length;

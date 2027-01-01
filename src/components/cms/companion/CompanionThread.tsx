@@ -88,6 +88,7 @@ function Bubble({
 export function CompanionThread({
   companion,
   emotion,
+  intensity,
   today,
   chats,
   bond,
@@ -108,6 +109,7 @@ export function CompanionThread({
 }: {
   companion: Companion;
   emotion: Emotion;
+  intensity?: number;
   today: string;
   chats: CompanionChat[];
   /** How close you are, from the days talked (COMP18). */
@@ -161,7 +163,11 @@ export function CompanionThread({
           伴侶
         </button>
         <div className="companion-thread-title">
-          <CompanionFace companion={companion} emotion={emotion} />
+          <CompanionFace
+            companion={companion}
+            emotion={emotion}
+            intensity={intensity}
+          />
           <div>
             <h1>{companion.name}</h1>
             {bond && (

@@ -35,6 +35,8 @@ export const DEFAULT_APPEARANCE: Appearance = {
 /** Shared by the SVG and VRM renderers. */
 export type AvatarProps = {
   emotion: Emotion;
+  /** How strong the face is, 0–1. Missing means a full face. */
+  intensity?: number;
   /** How open the mouth is, 0–1 (speech drives it). */
   mouth: number;
   /** Vowel shape while the mouth is open. */
@@ -74,6 +76,7 @@ const BACK_HAIR: Record<Appearance['hair'], string> = {
 /** An original 2D character drawn in SVG: blinks, breathes, follows a gaze. */
 export function Avatar2D({
   emotion,
+  intensity = 1,
   mouth,
   gaze,
   appearance = DEFAULT_APPEARANCE,
@@ -130,18 +133,29 @@ export function Avatar2D({
         : gaze;
   const ix = look.x * 7;
   const iy = look.y * 5;
-  const [tilt, lift] = BROWS[emotion];
-  const closedEyes = emotion === 'happy' && mouth < 0.1;
-  const eyeScale = blink ? 0.08 : emotion === 'surprised' ? 1.15 : 1;
-  const blush = emotion === 'shy' ? 0.85 : emotion === 'happy' ? 0.5 : 0.25;
+  const strength =
+    emotion === 'neutral' ? 0 : Math.max(0, Math.min(1, intensity));
+  const [fullTilt, fullLift] = BROWS[emotion];
+  const tilt = fullTilt * strength;
+  const lift = fullLift * strength;
+  const closedEyes = emotion === 'happy' && mouth < 0.1 && strength >= 0.7;
+  const eyeScale = blink
+    ? 0.08
+    : emotion === 'surprised'
+      ? 1 + 0.15 * strength
+      : 1;
+  const blushTarget =
+    emotion === 'shy' ? 0.85 : emotion === 'happy' ? 0.5 : 0.25;
+  const blush = 0.25 + (blushTarget - 0.25) * strength;
   const open = Math.max(0, Math.min(1, mouth));
   // Closed mouth: a smile, flat or a frown.
-  const curve =
+  const fullCurve =
     emotion === 'sad' || emotion === 'angry'
       ? -6
       : emotion === 'thinking' || emotion === 'surprised'
         ? 0
         : 7;
+  const curve = 7 + (fullCurve - 7) * strength;
   const touch = (part: TouchPart) => () => onTouch?.(part);
   const line = '#3a2d5a';
 
@@ -197,6 +211,7 @@ export function Avatar2D({
       role={still ? 'presentation' : 'img'}
       aria-hidden={still || undefined}
       aria-label={still ? undefined : `角色，表情：${emotion}`}
+      data-intensity={strength.toFixed(1)}
     >
       <g
         className="companion-idle"

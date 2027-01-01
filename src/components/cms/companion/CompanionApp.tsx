@@ -28,6 +28,7 @@ type Focus = { id: string; end: number };
 type SayResult = {
   chat: CompanionChat;
   emotion: Emotion;
+  intensity?: number;
   scene?: string;
   action?: Action;
   memories: string[];
@@ -144,6 +145,7 @@ export function CompanionApp() {
   });
   const [thread, setThread] = useState<Thread>();
   const [emotion, setEmotion] = useState<Emotion>('neutral');
+  const [intensity, setIntensity] = useState(1);
   const [action, setAction] = useState<Action>();
   const actionTimer = useRef(0);
   const [mouth, setMouth] = useState(0);
@@ -228,6 +230,7 @@ export function CompanionApp() {
     if (!currentKey || !today) return;
     setQueued([]);
     setEmotion('neutral');
+    setIntensity(0);
     setThread(undefined);
     fetchJson<CompanionDay>(
       `/api/companion/day?id=${encodeURIComponent(currentKey)}&day=${today}`,
@@ -307,6 +310,7 @@ export function CompanionApp() {
     setNotice('');
     setPending(payload.text ?? '');
     setEmotion('thinking');
+    setIntensity(1);
     // On a call each sentence is spoken as soon as it has arrived.
     const voice = {
       muted,
@@ -380,6 +384,7 @@ export function CompanionApp() {
       );
       if (reply?.error) {
         setEmotion('sad');
+        setIntensity(1);
       } else {
         if (payload.text === FOCUS_STARTER)
           setFocus({
@@ -387,6 +392,7 @@ export function CompanionApp() {
             end: Date.now() + FOCUS_MINUTES * 60_000,
           });
         setEmotion(data.emotion);
+        setIntensity(data.intensity ?? 1);
         window.clearTimeout(actionTimer.current);
         setAction(data.action);
         if (data.action)
@@ -399,6 +405,7 @@ export function CompanionApp() {
       }
     } catch (reason) {
       setEmotion('sad');
+      setIntensity(1);
       setNotice(offline(reason));
       setQueued([]);
     } finally {
@@ -546,6 +553,7 @@ export function CompanionApp() {
         <CompanionCall
           companion={current}
           emotion={emotion}
+          intensity={intensity}
           action={action}
           mouth={mouth}
           shape={shape}
@@ -566,6 +574,7 @@ export function CompanionApp() {
             quietCount.current = 0;
             setHearing(false);
             setEmotion('neutral');
+            setIntensity(0);
             setAction(undefined);
             go('thread');
           }}
@@ -587,6 +596,7 @@ export function CompanionApp() {
           <CompanionThread
             companion={current}
             emotion={emotion}
+            intensity={intensity}
             today={today}
             chats={thread?.id === current.id ? thread.chats : []}
             bond={

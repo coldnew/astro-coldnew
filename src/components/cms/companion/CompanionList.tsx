@@ -6,14 +6,17 @@ import type { Companion, CompanionMessage } from './companion-types';
 export function CompanionFace({
   companion,
   emotion = 'neutral',
+  intensity,
 }: {
   companion: Companion;
   emotion?: Emotion;
+  intensity?: number;
 }) {
   return (
     <span className="companion-face" aria-hidden="true">
       <Avatar2D
         emotion={emotion}
+        intensity={intensity}
         mouth={0}
         gaze={{ x: 0, y: 0 }}
         appearance={companion.look}

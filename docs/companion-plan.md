@@ -29,7 +29,7 @@
 
 `GET/POST /api/companion/tts` → `{ url, refAudio }`。空白網址關閉自訂語音。網址只能是本機或內網。`POST /api/companion/speech` `{ text }` 由筆記伺服器向該端點要聲音（GPT-SoVITS 欄位：`text`、`text_lang`、`ref_audio_path`），回傳音訊。
 
-`POST /api/companion/say` `{ companionId, text? | touch?: 'head'|'face'|'body' }` → `{ chat, emotion, memories }`，通話時可另帶 `action`（`nod`／`tilt`／`wave`）
+`POST /api/companion/say` `{ companionId, text? | touch?: 'head'|'face'|'body' }` → `{ chat, emotion, intensity, memories }`，通話時可另帶 `action`（`nod`／`tilt`／`wave`）。`intensity` 是 0–1，由回覆文字在本機判斷。
 
 `POST /api/companion/save` `{ id?, name, model, look, voice, persona }` → `{ companion }`（沒有 id 是新增；記憶與對話不動）
 
@@ -42,6 +42,7 @@
 ```
 
 - 開頭一個表情標籤：`neutral happy sad angry surprised shy thinking`。有認得的標籤就用標籤；缺少或不認得時，用回覆文字在本機猜一個，猜不到仍是 neutral。「不喜歡」「別難過」這類否定不算那個表情。這一步不呼叫模型。
+- 表情強度 `intensity` 也在本機判斷：neutral 是 0；有驚嘆或「太」「非常」「真的」這類字是 1；其餘有表情的句子是 0.7。SVG 與 VRM 都依這個強弱畫臉。
 - `[記住：…]` 追加到 `memory.md`；最近 60 行放進每次的 `<memory>`。
 - 通話回覆最後可加 `[動作：點頭|歪頭|揮手]`，跟表情分開；沒有動作就維持待機輕晃。
 - 標籤不會出現在台詞或語音裡。
@@ -66,7 +67,7 @@
 - [x] COMP14 多位伴侶：每位一個資料夾；從聊天列表換人或「新伴侶」；記得上次選的。
 - [x] COMP15 編輯器：名字、模型（私人伺服器上的）、髮型、配件、四種顏色、音高與語速（可試聽）、角色設定，即時預覽。
 - [x] COMP16 一天一檔：`<id>/YYYY-MM-DD.mdx`；對話串先載入今天，「較早的對話」再往前一天一天載入。
-- [x] COMP17 更多外觀：SVG「服裝款式」可選 V 領上衣、連帽上衣或水手服，搭配衣服顏色，寫入 `profile.md` 的 `look.outfit`。舊檔預設 V 領上衣。場景沿用 COMP27，表情強度與分層 PNG 留作其他方向。
+- [x] COMP17 更多外觀：SVG「服裝款式」可選 V 領上衣、連帽上衣或水手服，搭配衣服顏色，寫入 `profile.md` 的 `look.outfit`。舊檔預設 V 領上衣。場景沿用 COMP27。表情強度見 COMP38；分層 PNG 留作其他方向。
 - [x] COMP18 好感度與關係：依聊過的天數分四級（初識 0–2、熟悉 3–9、親近 10–29、親密 30+，`src/lib/companion-bond.mjs`），每級一句語氣說明加進她的設定；對話標題下顯示「♥ 熟悉 · 聊過 N 天」。從對話檔的日期算出來，不另外存（原本打算存 `profile.md`，改成從檔案推得，編輯儲存時不會互相蓋掉）。
 - [x] COMP19 刪除伴侶：編輯畫面「刪除伴侶」→ 確認後整個資料夾移到 `companion/.trash/<id>-<時間>`，搬回來就還原（`POST /api/companion/delete`）。
 - [x] COMP21 通訊軟體模式：第一個畫面是所有伴侶的聊天列表（頭像、名字、最後一句、時間，最新的在上）；點進去是安靜的文字對話串（泡泡、日期分隔、正在輸入…），不念出聲、只有小頭像，省網路與記憶體。
@@ -93,9 +94,10 @@ COMP25–28 已從 WaifuAI 拿過個性範本、開場建議、場景和「關�
 - [x] COMP35 下一句先合成：自訂語音在播這一句時先向端點要下一句，句與句之間不再空等。裝置語音維持現在的逐句排隊。掛斷、靜音、打斷時取消還沒播的預載。驗收：companion-speech 單元測試（第二句在第一句結束前就開始要）；假 TTS 的 verify-companion。
 - [x] COMP36 安靜時主動開口：通話中對方一陣子沒說話，她可以自己講一句。預設關閉；可設延遲、連續上限。打開陪伴時的問候（COMP08）和每天通知（COMP20）維持不變。驗收：預設關閉；打開後安靜超過延遲她會開口，連續次數到上限就停。
 - [x] COMP37 表情標籤漏了就本地猜：模型沒給或給了不認得的表情時，用回覆文字在本機猜一個七種表情之一，猜不到仍是 neutral。這一步不呼叫模型、不拖住回覆。驗收：companion 單元測試（有標籤用標籤、沒標籤時依文字、猜不到是 neutral；「不喜歡」「別難過」不算那個表情）。
+- [x] COMP38 表情強度：回覆文字決定臉的強弱，不呼叫模型。驚嘆或加強語氣是完整表情，平常句子比較淡，平常臉是 0。SVG 與 VRM 都吃這個值。驗收：companion 單元測試（太好了是 1、嘿嘿是 0.7、沒標籤是 0）；verify-companion 通話摸頭後看得到完整強度，安靜開口後看得到較淡的強度。
 
 ## 驗證
 
-- `scripts/ai/companion.test.ts`：回覆解析、外觀過濾、每位伴侶的檔案、一天一檔與跨日歷史、觸摸、各自的模型、失敗保留原話、不能跳出資料夾、對話摘要手改與失敗仍回覆、安靜開口設定與 quiet 觸發、表情標籤漏了就本地猜。
+- `scripts/ai/companion.test.ts`：回覆解析、外觀過濾、每位伴侶的檔案、一天一檔與跨日歷史、觸摸、各自的模型、失敗保留原話、不能跳出資料夾、對話摘要手改與失敗仍回覆、安靜開口設定與 quiet 觸發、表情標籤漏了就本地猜、表情強度。
 - `src/components/cms/companion/companion-speech.test.ts`：句子切點、音量張嘴、頻率分成 aa／ih／ou、第二句在第一句結束前就開始要、停止時取消還沒播的預載。
-- `scripts/verify/verify-companion.mjs`（Chromium iPhone 模擬、Firefox）：啟動器進入、未設定提示、對話與表情、觸摸、記憶寫檔、當天 MDX、對話紀錄、新伴侶（髮型、服裝、模型）與切換、語音選擇、離線提示、VRM 延遲載入、預覽、觸摸與 2D 備援、對話摘要可改且出現在她實際收到的內容、通話時看得到動作與嘴型、自訂語音下一句在第一句回來前就開始要、安靜開口預設關閉、打開後延遲開口且到上限就停。測試角色由 `scripts/lib/companion-vrm-fixture.mjs` 在記憶體建立。
+- `scripts/verify/verify-companion.mjs`（Chromium iPhone 模擬、Firefox）：啟動器進入、未設定提示、對話與表情、觸摸、記憶寫檔、當天 MDX、對話紀錄、新伴侶（髮型、服裝、模型）與切換、語音選擇、離線提示、VRM 延遲載入、預覽、觸摸與 2D 備援、對話摘要可改且出現在她實際收到的內容、通話時看得到動作與嘴型、自訂語音下一句在第一句回來前就開始要、安靜開口預設關閉、打開後延遲開口且到上限就停、通話表情強度。測試角色由 `scripts/lib/companion-vrm-fixture.mjs` 在記憶體建立。

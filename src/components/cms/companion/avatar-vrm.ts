@@ -97,7 +97,14 @@ export async function showVrm(
   const render = (now: number) => {
     if (now - last < 32 || signal.aborted) return;
     try {
-      const { emotion, gaze, mouth, action, shape = 'aa' } = props();
+      const {
+        emotion,
+        intensity = 1,
+        gaze,
+        mouth,
+        action,
+        shape = 'aa',
+      } = props();
       if ((action ?? '') !== lastAction) {
         lastAction = action ?? '';
         actionAt = now;
@@ -118,7 +125,7 @@ export async function showVrm(
         face.resetValues();
         face.setValue(
           expressions[emotion],
-          emotion === 'thinking' ? 0.45 : 0.85
+          emotion === 'neutral' ? 0 : Math.max(0, Math.min(1, intensity))
         );
         if (!reduced.matches && now % 4100 < 120) face.setValue('blink', 1);
         face.setValue('aa', shape === 'aa' ? mouth : 0);

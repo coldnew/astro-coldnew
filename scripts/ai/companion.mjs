@@ -137,6 +137,16 @@ function guessEmotion(text) {
   return 'neutral';
 }
 
+/** How strong the face is. Neutral stays 0; a plain line is milder than a shout.
+ * @param {string} text
+ * @param {string} emotion
+ */
+function guessIntensity(text, emotion) {
+  if (emotion === 'neutral') return 0;
+  if (/[！!]|太|超|非常|真的|好開心|氣死|想哭|好羞/.test(text)) return 1;
+  return 0.7;
+}
+
 /**
  * Splits the model's reply into what is said, the face to show and what to
  * remember. A known tag wins; a missing or unknown tag is guessed from the
@@ -184,6 +194,7 @@ export function parseReply(raw) {
   return {
     text,
     emotion,
+    intensity: guessIntensity(text, emotion),
     remember,
     ...(scene ? { scene } : {}),
     ...(action ? { action } : {}),
@@ -630,6 +641,7 @@ export function createCompanions({
     /** @type {import('./chat-store.mjs').ChatMessage} */
     let answer;
     let emotion = 'neutral';
+    let intensity = 0;
     /** @type {string | undefined} */
     let scene;
     /** @type {string | undefined} */
@@ -648,6 +660,7 @@ export function createCompanions({
       );
       const reply = parseReply(raw);
       emotion = reply.emotion;
+      intensity = reply.intensity;
       scene = reply.scene;
       action = reply.action;
       if (reply.remember.length)
@@ -704,6 +717,7 @@ export function createCompanions({
     return {
       chat,
       emotion,
+      intensity,
       ...(scene ? { scene } : {}),
       ...(action ? { action } : {}),
       memories: await memory(companion.id),
