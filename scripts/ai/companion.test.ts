@@ -23,6 +23,11 @@ test('parseReply: the face, the words and what to remember, tags never spoken', 
   });
   expect(parseReply('[dancing] 嗯 [shy]').text).toBe('嗯');
   expect(parseReply('[dancing] 嗯').emotion).toBe('neutral');
+  // COMP37: a known tag wins; a missing or unknown tag is guessed locally.
+  expect(parseReply('[sad] 太好了！').emotion).toBe('sad');
+  expect(parseReply('太好了！').emotion).toBe('happy');
+  expect(parseReply('[dancing] 我好難過').emotion).toBe('sad');
+  expect(parseReply('走吧').emotion).toBe('neutral');
   // A known scene is picked up and never spoken; an unknown one is dropped.
   expect(parseReply('[happy] 好漂亮！[場景：夕陽]')).toMatchObject({
     text: '好漂亮！',

@@ -113,14 +113,33 @@ const HISTORY = 20;
 const DAY_FILE = /^\d{4}-\d{2}-\d{2}\.mdx$/;
 const ID = /^[a-z0-9-]{1,40}$/;
 
+/** Local guess when the model omitted or mistyped the face tag (COMP37). */
+const GUESSES = /** @type {[string, RegExp][]} */ ([
+  ['shy', /害羞|不好意思|臉紅|好羞/],
+  ['angry', /生氣|討厭|好煩|氣死/],
+  ['sad', /難過|傷心|可惜|抱歉|對不起|想哭/],
+  ['surprised', /嚇到|竟然|真的假的|哇[！!]/],
+  ['thinking', /讓我想想|我想想|或許|也許/],
+  ['happy', /太好了|好開心|哈哈|嘿嘿|好耶|真棒|喜歡/],
+]);
+
+/** @param {string} text */
+function guessEmotion(text) {
+  for (const [emotion, pattern] of GUESSES) {
+    if (pattern.test(text)) return emotion;
+  }
+  return 'neutral';
+}
+
 /**
  * Splits the model's reply into what is said, the face to show and what to
- * remember. A missing or unknown tag is neutral; tags never reach the speech.
+ * remember. A known tag wins; a missing or unknown tag is guessed from the
+ * words, or stays neutral. Tags never reach the speech.
  * @param {string} raw
  */
 export function parseReply(raw) {
   let text = raw.trim();
-  let emotion = 'neutral';
+  let emotion = '';
   /** @type {string | undefined} */
   let scene;
   /** @type {string | undefined} */
@@ -155,6 +174,7 @@ export function parseReply(raw) {
     // Stray emotion tags later in the text are not spoken.
     .replace(new RegExp(`\\[(${EMOTIONS.join('|')})\\]`, 'gi'), '')
     .trim();
+  if (!emotion) emotion = guessEmotion(text);
   return {
     text,
     emotion,
