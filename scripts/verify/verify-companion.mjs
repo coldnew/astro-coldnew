@@ -497,6 +497,17 @@ try {
     const quietUnmute = quietOn.getByRole('button', { name: '開啟聲音' });
     if (await quietUnmute.count()) await quietUnmute.click();
     await page.evaluate(() => window.said.splice(0));
+    // One short line: poll the SVG mouth, because it can close before a
+    // locator wait notices data-shape.
+    const sawQuietSvgShape = until(
+      () =>
+        quietOn
+          .locator('.companion-avatar [data-shape]')
+          .evaluate((el) => el.getAttribute('data-shape') ?? '')
+          .catch(() => ''),
+      (shape) => Boolean(shape),
+      { label: `${name}: quiet talk shows a mouth shape` }
+    );
     await until(
       () => Promise.resolve(prompts.at(-1) ?? ''),
       (body) => currentAsk(body).includes('一陣子沒說話'),
@@ -504,6 +515,7 @@ try {
     );
     await quietOn.locator('.companion-line').getByText('你還在嗎？').waitFor();
     await quietOn.locator('.companion-avatar[data-intensity="0.7"]').waitFor();
+    await sawQuietSvgShape;
     await until(
       () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
       (said) => said.includes('你還在嗎？'),
