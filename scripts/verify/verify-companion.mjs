@@ -1018,6 +1018,55 @@ try {
         (said) => said.includes('肩膀拍拍。'),
         { label: `${name}: VRM body touch still speaks` }
       );
+      await until(
+        () => call.getByRole('button', { name: '按住說話' }).isEnabled(),
+        Boolean,
+        { label: `${name}: VRM call ready after body touch` }
+      );
+      await page.evaluate(() => window.said.splice(0));
+      const beforeVrmTalk = prompts.length;
+      const vrmTalk = call.getByRole('button', { name: '按住說話' });
+      await vrmTalk.dispatchEvent('pointerdown');
+      await call.locator('.companion-line').getByText('聆聽中…').waitFor();
+      assert.ok(
+        (await page.evaluate(() => window.said)).includes('<cancel>'),
+        'VRM talking interrupts her'
+      );
+      await call
+        .getByRole('button', { name: '放開送出' })
+        .dispatchEvent('pointerup');
+      await until(
+        () =>
+          prompts
+            .slice(beforeVrmTalk)
+            .some((body) => currentAsk(body).includes('我今天好累')),
+        Boolean,
+        { label: `${name}: VRM spoken words are sent` }
+      );
+      await call
+        .locator('.companion-line')
+        .getByText('聆聽中…')
+        .waitFor({ state: 'detached' });
+      // One short line: poll the canvas, because the open-mouth shape can
+      // disappear before a locator wait notices it.
+      const sawVrmTalkShape = until(
+        () =>
+          call
+            .locator('canvas')
+            .evaluate((el) => el.dataset.shape ?? '')
+            .catch(() => ''),
+        (shape) => Boolean(shape),
+        { label: `${name}: VRM hold-to-talk reply shows a mouth shape` }
+      );
+      await call.locator('.companion-line').getByText('麻糬好可愛！').waitFor();
+      await sawVrmTalkShape;
+      await call.getByRole('img', { name: '角色，表情：shy' }).waitFor();
+      await call.locator('canvas[data-intensity="1.0"]').waitFor();
+      await until(
+        () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+        (said) => said.includes('麻糬好可愛！'),
+        { label: `${name}: VRM hold-to-talk reply still speaks` }
+      );
       await call.getByRole('button', { name: '掛斷' }).click();
       await thread.getByRole('button', { name: '編輯伴侶' }).click();
       await page
