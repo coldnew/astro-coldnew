@@ -424,6 +424,36 @@ try {
     assert.match(lastCallAsk, /現在是通話/, 'told it is a call');
     assert.match(lastCallAsk, /養了一隻貓叫麻糬/, 'memory reaches the model');
     await page.evaluate(() => window.said.splice(0));
+    await call.getByRole('button', { name: '關閉聲音' }).click();
+    assert.ok(
+      (await page.evaluate(() => window.said)).includes('<cancel>'),
+      'mute after body touch stops her speaking'
+    );
+    await call.getByRole('button', { name: '開啟聲音' }).click();
+    await page.evaluate(() => window.said.splice(0));
+    await until(
+      () => call.getByRole('button', { name: '按住說話' }).isEnabled(),
+      Boolean,
+      { label: `${name}: call ready after body-touch mute` }
+    );
+    const beforeBodyUnmutePat = prompts.length;
+    await call
+      .locator('[data-touch="head"]')
+      .click({ position: { x: 60, y: 40 }, force: true });
+    await until(
+      () =>
+        prompts
+          .slice(beforeBodyUnmutePat)
+          .some((body) => currentAsk(body).includes('摸了摸你的頭')),
+      Boolean,
+      { label: `${name}: body-touch unmute pat is sent` }
+    );
+    await until(
+      () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+      (said) => said.includes('嘿嘿，好舒服。'),
+      { label: `${name}: body-touch unmute still speaks` }
+    );
+    await page.evaluate(() => window.said.splice(0));
     await call.getByRole('button', { name: '掛斷' }).click();
     assert.ok(
       (await page.evaluate(() => window.said)).includes('<cancel>'),
