@@ -2,6 +2,11 @@
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createCompanions } from '../ai/companion.mjs';
+import {
+  readTtsSettings,
+  synthesizeSpeech,
+  writeTtsSettings,
+} from '../ai/companion-tts.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /** Marks a reply already written as a stream. */
@@ -30,9 +35,10 @@ export function createCompanionRoutes({
   getRequestBody,
   sendJson,
 }) {
+  const companionRoot = path.join(path.dirname(BLOG_DIR), 'companion');
   const companions = createCompanions({
     // Beside pages/ and chats/: workspace/companion.
-    root: path.join(path.dirname(BLOG_DIR), 'companion'),
+    root: companionRoot,
     generate: (request, signal, onDelta) =>
       ai.generate(request, signal, false, onDelta),
     diary,
@@ -83,6 +89,7 @@ export function createCompanionRoutes({
           ready: Boolean(settings.financeEndpoint && settings.financeModel),
           defaultModel: settings.financeModel ?? '',
           today: companions.today(),
+          tts: Boolean((await readTtsSettings(companionRoot)).url),
           // Each with her newest message, for the chat list.
           companions: await Promise.all(
             (await companions.list()).map(async (companion) => ({
@@ -214,6 +221,44 @@ export function createCompanionRoutes({
           await companions.remove(String(payload.id ?? ''));
           return { companions: await companions.list() };
         }),
+    },
+    {
+      method: 'GET',
+      path: '/api/companion/tts',
+      handler: async ({ res }) =>
+        sendJson(res, 200, await readTtsSettings(companionRoot)),
+    },
+    {
+      method: 'POST',
+      path: '/api/companion/tts',
+      handler: ({ req, res }) =>
+        post(req, res, (payload) => writeTtsSettings(companionRoot, payload)),
+    },
+    {
+      method: 'POST',
+      path: '/api/companion/speech',
+      handler: async ({ req, res }) => {
+        const payload = parseJsonObject(await getRequestBody(req));
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        res.on('close', cancel);
+        try {
+          const spoken = await synthesizeSpeech(
+            companionRoot,
+            payload.text,
+            controller.signal
+          );
+          res.writeHead(200, {
+            'Content-Type': spoken.type,
+            'Content-Length': spoken.audio.length,
+            'Cache-Control': 'private, no-store',
+            'X-Content-Type-Options': 'nosniff',
+          });
+          res.end(spoken.audio);
+        } finally {
+          res.off('close', cancel);
+        }
+      },
     },
     {
       method: 'POST',

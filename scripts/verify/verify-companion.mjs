@@ -321,6 +321,80 @@ try {
     );
     await page.getByRole('button', { name: '取消' }).click();
 
+    // COMP11b: a private TTS endpoint speaks, and a public URL is refused.
+    const ttsAsked = [];
+    const tts = createHttpServer((req, res) => {
+      const chunks = [];
+      req.on('data', (chunk) => chunks.push(chunk));
+      req.on('end', () => {
+        ttsAsked.push(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        const samples = 800;
+        const wav = Buffer.alloc(44 + samples * 2);
+        wav.write('RIFF', 0);
+        wav.writeUInt32LE(36 + samples * 2, 4);
+        wav.write('WAVE', 8);
+        wav.write('fmt ', 12);
+        wav.writeUInt32LE(16, 16);
+        wav.writeUInt16LE(1, 20);
+        wav.writeUInt16LE(1, 22);
+        wav.writeUInt32LE(8000, 24);
+        wav.writeUInt32LE(16000, 28);
+        wav.writeUInt16LE(2, 32);
+        wav.writeUInt16LE(16, 34);
+        wav.write('data', 36);
+        wav.writeUInt32LE(samples * 2, 40);
+        res.writeHead(200, { 'Content-Type': 'audio/wav' });
+        res.end(wav);
+      });
+    });
+    await new Promise((resolve) => tts.listen(0, '127.0.0.1', resolve));
+    const ttsPort = tts.address().port;
+    try {
+      const refused = await fetch(`${fixture.origin}/api/companion/tts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: 'https://example.com/tts',
+          refAudio: '',
+        }),
+      });
+      assert.equal(refused.status, 400);
+      await thread.getByRole('button', { name: '編輯伴侶' }).click();
+      const ttsUrl = page.getByRole('textbox', { name: '自訂語音網址' });
+      await ttsUrl.waitFor();
+      await until(
+        () => ttsUrl.isEnabled(),
+        (ready) => ready,
+        { label: `${name}: custom TTS settings loaded` }
+      );
+      await ttsUrl.fill(`http://127.0.0.1:${ttsPort}/tts`);
+      await page
+        .getByRole('textbox', { name: '參考音檔路徑' })
+        .fill('/voices/her.wav');
+      await page.getByRole('button', { name: '儲存' }).click();
+      await thread.getByRole('button', { name: '編輯伴侶' }).waitFor();
+      await thread.getByRole('button', { name: '編輯伴侶' }).click();
+      const reopenedTts = page.getByRole('textbox', { name: '自訂語音網址' });
+      await until(
+        () => reopenedTts.inputValue(),
+        (value) => value === `http://127.0.0.1:${ttsPort}/tts`,
+        { label: `${name}: custom TTS URL saved` }
+      );
+      await page.getByRole('button', { name: '試聽' }).click();
+      await until(
+        () => Promise.resolve(ttsAsked.length),
+        (count) => count > 0,
+        { label: `${name}: custom TTS spoke the preview` }
+      );
+      assert.equal(ttsAsked[0].text.includes('今天過得好嗎'), true);
+      assert.equal(ttsAsked[0].ref_audio_path, '/voices/her.wav');
+      await page.getByRole('textbox', { name: '自訂語音網址' }).fill('');
+      await page.getByRole('textbox', { name: '參考音檔路徑' }).fill('');
+      await page.getByRole('button', { name: '儲存' }).click();
+    } finally {
+      await new Promise((resolve) => tts.close(resolve));
+    }
+
     // Her daily notification (COMP20), in the App: set in the editor; a tap
     // opens her thread and she starts.
     const app = await context.newPage();

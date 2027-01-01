@@ -1,7 +1,8 @@
 /**
  * Says a reply out loud with the device's own voice and moves the mouth
  * while it speaks. No voice (or muted): the mouth still moves for about as
- * long as the line takes to read.
+ * long as the line takes to read. A private custom TTS, when set, plays the
+ * returned audio and opens the mouth from its loudness.
  */
 import { nativeApp } from '../offline-photos';
 
@@ -33,26 +34,106 @@ export function sentenceEnd(text: string, from: number): number {
   return end;
 }
 
-export function speak(
+/** Mouth opening 0–1 from a time-domain analyser buffer. */
+export function mouthFromTimeDomain(samples: Uint8Array): number {
+  let sum = 0;
+  for (const sample of samples) {
+    const value = (sample - 128) / 128;
+    sum += value * value;
+  }
+  return Math.min(1, Math.sqrt(sum / Math.max(1, samples.length)) * 4);
+}
+
+type SpeakOptions = {
+  muted: boolean;
+  onMouth: (open: number) => void;
+  pitch?: number;
+  rate?: number;
+  /** A voice from `deviceVoices()`; else the first Chinese one. */
+  name?: string;
+  /** Speak after what is already being said, instead of cutting it off. */
+  queue?: boolean;
+  /** Use the private custom TTS endpoint when the server has one. */
+  tts?: boolean;
+};
+
+let audio: AudioContext | undefined;
+let generation = 0;
+let chain = Promise.resolve();
+let stopPlaying = () => {};
+
+function stopCustom() {
+  generation += 1;
+  stopPlaying();
+  stopPlaying = () => {};
+  chain = Promise.resolve();
+}
+
+async function playCustom(
   text: string,
-  {
+  onMouth: (open: number) => void,
+  mine: number
+) {
+  const response = await fetch('/api/companion/speech', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  });
+  if (!response.ok) throw new Error('tts');
+  const bytes = await response.arrayBuffer();
+  if (mine !== generation) return;
+  audio ??= new AudioContext();
+  if (audio.state === 'suspended') await audio.resume();
+  const buffer = await audio.decodeAudioData(bytes.slice(0));
+  if (mine !== generation) return;
+  const source = audio.createBufferSource();
+  const analyser = audio.createAnalyser();
+  analyser.fftSize = 256;
+  source.buffer = buffer;
+  source.connect(analyser);
+  analyser.connect(audio.destination);
+  const samples = new Uint8Array(analyser.fftSize);
+  let frame = 0;
+  const tick = () => {
+    if (mine !== generation) return;
+    analyser.getByteTimeDomainData(samples);
+    onMouth(mouthFromTimeDomain(samples));
+    frame = requestAnimationFrame(tick);
+  };
+  await new Promise<void>((resolve, reject) => {
+    stopPlaying = () => {
+      cancelAnimationFrame(frame);
+      try {
+        source.stop();
+      } catch {
+        // Already stopped.
+      }
+      onMouth(0);
+      resolve();
+    };
+    source.onended = () => {
+      cancelAnimationFrame(frame);
+      onMouth(0);
+      resolve();
+    };
+    try {
+      source.start();
+      frame = requestAnimationFrame(tick);
+    } catch (cause) {
+      reject(cause);
+    }
+  });
+}
+
+function speakDevice(text: string, options: SpeakOptions): () => void {
+  const {
     muted,
     onMouth,
     pitch = 1.2,
     rate = 1.05,
     name,
     queue = false,
-  }: {
-    muted: boolean;
-    onMouth: (open: number) => void;
-    pitch?: number;
-    rate?: number;
-    /** A voice from `deviceVoices()`; else the first Chinese one. */
-    name?: string;
-    /** Speak after what is already being said, instead of cutting it off. */
-    queue?: boolean;
-  }
-): () => void {
+  } = options;
   let done = false;
   let frame = 0;
   const started = performance.now();
@@ -111,4 +192,31 @@ export function speak(
     synth?.cancel();
     stop();
   };
+}
+
+export function speak(text: string, options: SpeakOptions): () => void {
+  const { muted, onMouth, queue = false, tts = false } = options;
+  if (!tts || muted || !text.trim()) return speakDevice(text, options);
+  if (!queue) stopCustom();
+  const mine = generation;
+  let stopped = false;
+  let fallback: (() => void) | undefined;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    fallback?.();
+    stopCustom();
+    onMouth(0);
+  };
+  const run = async () => {
+    if (stopped || mine !== generation) return;
+    try {
+      await playCustom(text, onMouth, mine);
+    } catch {
+      if (stopped || mine !== generation) return;
+      fallback = speakDevice(text, options);
+    }
+  };
+  chain = chain.then(run, run);
+  return stop;
 }

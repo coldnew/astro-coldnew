@@ -18,13 +18,15 @@
 
 ## 協定
 
-`GET /api/companion` → `{ ready, defaultModel, today, companions: [{ id, name, model, look, voice, persona }] }`
+`GET /api/companion` → `{ ready, defaultModel, today, tts, companions: [{ id, name, model, look, voice, persona }] }`
 
 `GET /api/companion/day?id=<id>&day=YYYY-MM-DD`（不帶 day 是今天）→ `{ chat, days, memories }`
 
 `GET /api/companion/avatar?id=<id>` → 該伴侶的 `avatar.vrm`，僅經工作區 API 串流傳送。拒絕符號連結、錯誤的 GLB 檔頭與超過 64 MiB 的檔案。
 
 `GET /api/companion/models` → `{ models }`（私人 AI 伺服器上的模型）
+
+`GET/POST /api/companion/tts` → `{ url, refAudio }`。空白網址關閉自訂語音。網址只能是本機或內網。`POST /api/companion/speech` `{ text }` 由筆記伺服器向該端點要聲音（GPT-SoVITS 欄位：`text`、`text_lang`、`ref_audio_path`），回傳音訊。
 
 `POST /api/companion/say` `{ companionId, text? | touch?: 'head'|'face'|'body' }` → `{ chat, emotion, memories }`
 
@@ -57,7 +59,7 @@
 - [x] COMP09 和工作區連動：編輯伴侶裡「讓伴侶看昨天和今天的日記」，預設關閉、所有伴侶共用（`companion/consent.json`）。打開後，她收到每個日記工作區昨天與今天的整理（沒有整理就用開頭 300 字）和還沒勾的待辦（`daily.digest`），放在 `<user_diary>`，要她自然提起、不要逐條念。只讀；日記讀不到時照常回覆。
 - [x] COMP10 three.js 角色：先儲存伴侶，再把自己有權使用的 VRM（例如 VRoid 匯出的單一檔案，含貼圖）放在 `workspace/companion/<id>/avatar.vrm`。編輯伴侶時選「角色類型」→「3D 角色（VRM）」並儲存（`look.renderer: vrm`）。只在預覽與通話載入，聊天頭像沿用 SVG。支援頭部轉向、觸摸、表情與 `aa/ih/ou` 嘴型，實際效果取決於模型提供的 blendshape。檔案、模組或 WebGL 失敗時顯示 2D 插畫。
 - [x] COMP11 原生語音：App 用 `AVSpeechSynthesizer`（`voices`、`speak`、`speakStop`），瀏覽器用 Web Speech。編輯器可試聽裝置上的中文語音，識別碼存進 `profile.md` 的 `voice.name`。換裝置找不到時用預設中文語音。通話逐句排隊，打斷、靜音或掛斷時停止，嘴型仍用合成節奏。
-- [ ] COMP11b 後續：允許選用私人自訂 TTS 端點（例如本機 GPT-SoVITS），依實際音量驅動嘴型。
+- [x] COMP11b 後續：允許選用私人自訂 TTS 端點（例如本機 GPT-SoVITS），依實際音量驅動嘴型。
 - [x] COMP13 鍵盤開著時角色被推出畫面（Carryseed 實測）：App 釘在 `visualViewport` 的範圍，鍵盤出現時舞台縮小、臉與台詞都在。
 - [x] COMP14 多位伴侶：每位一個資料夾；從聊天列表換人或「新伴侶」；記得上次選的。
 - [x] COMP15 編輯器：名字、模型（私人伺服器上的）、髮型、配件、四種顏色、音高與語速（可試聽）、角色設定，即時預覽。

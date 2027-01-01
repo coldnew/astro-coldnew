@@ -27,6 +27,8 @@ export type CompanionState = {
   ready: boolean;
   defaultModel: string;
   today: string;
+  /** A private custom TTS endpoint is set; calls use it instead of the device voice. */
+  tts?: boolean;
   /** Each with her newest message, for the chat list. */
   companions: (Companion & { last?: CompanionMessage | null })[];
 };

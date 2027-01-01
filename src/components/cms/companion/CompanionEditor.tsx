@@ -92,6 +92,10 @@ export function CompanionEditor({
   const stopPreview = useRef<() => void>(undefined);
   const [voices, setVoices] = useState<DeviceVoice[]>([]);
   const [told, setTold] = useState<{ instruction: string; context: string }>();
+  const [ttsUrl, setTtsUrl] = useState('');
+  const [ttsRef, setTtsRef] = useState('');
+  const [savedTts, setSavedTts] = useState({ url: '', refAudio: '' });
+  const [ttsReady, setTtsReady] = useState(false);
 
   useEffect(() => {
     const load = () =>
@@ -113,6 +117,16 @@ export function CompanionEditor({
         setReadDiary(readDiary);
       })
       .catch(() => {});
+    fetchJson<{ url: string; refAudio: string }>('/api/companion/tts', {
+      cache: 'no-store',
+    })
+      .then((settings) => {
+        setTtsUrl(settings.url);
+        setTtsRef(settings.refAudio);
+        setSavedTts(settings);
+        setTtsReady(true);
+      })
+      .catch(() => setTtsReady(true));
     return () => {
       globalThis.speechSynthesis?.removeEventListener('voiceschanged', load);
       stopPreview.current?.();
@@ -154,6 +168,22 @@ export function CompanionEditor({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text: aboutMe }),
         });
+      if (
+        ttsReady &&
+        (ttsUrl !== savedTts.url || ttsRef !== savedTts.refAudio)
+      ) {
+        const saved = await fetchJson<{ url: string; refAudio: string }>(
+          '/api/companion/tts',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: ttsUrl, refAudio: ttsRef }),
+          }
+        );
+        setSavedTts(saved);
+        setTtsUrl(saved.url);
+        setTtsRef(saved.refAudio);
+      }
       const { companion: saved } = await fetchJson<{ companion: Companion }>(
         '/api/companion/save',
         {
@@ -407,6 +437,31 @@ export function CompanionEditor({
                 }
               />
             </label>
+            <label>
+              <span>自訂語音網址</span>
+              <input
+                type="text"
+                aria-label="自訂語音網址"
+                value={ttsUrl}
+                disabled={!ttsReady}
+                placeholder="http://127.0.0.1:9880/tts"
+                onChange={(event) => setTtsUrl(event.target.value)}
+              />
+            </label>
+            <label>
+              <span>參考音檔路徑</span>
+              <input
+                type="text"
+                aria-label="參考音檔路徑"
+                value={ttsRef}
+                disabled={!ttsReady}
+                placeholder="GPT-SoVITS 那台機器上的 wav"
+                onChange={(event) => setTtsRef(event.target.value)}
+              />
+            </label>
+            <p className="companion-hint">
+              空白就用上面的裝置語音。只接受本機或內網；所有伴侶共用。儲存後試聽與通話會改用這台語音，嘴型跟著音量開合。
+            </p>
             <button
               type="button"
               className="companion-row-button"
@@ -418,6 +473,7 @@ export function CompanionEditor({
                     muted: false,
                     onMouth: setMouth,
                     ...draft.voice,
+                    tts: Boolean(savedTts.url),
                   }
                 );
               }}

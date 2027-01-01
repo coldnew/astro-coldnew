@@ -296,7 +296,13 @@ export function CompanionApp() {
     setPending(payload.text ?? '');
     setEmotion('thinking');
     // On a call each sentence is spoken as soon as it has arrived.
-    const voice = { muted, onMouth: setMouth, ...current.voice, queue: true };
+    const voice = {
+      muted,
+      onMouth: setMouth,
+      ...current.voice,
+      queue: true,
+      tts: Boolean(state?.tts),
+    };
     const stops: (() => void)[] = [];
     let spoken = 0;
     let interrupted = false;
@@ -437,17 +443,24 @@ export function CompanionApp() {
             go('list');
           }}
           onSaved={(saved) => {
-            setState({
-              ...state,
-              companions: [
-                ...state.companions.filter((item) => item.id !== saved.id),
-                {
-                  ...saved,
-                  last: state.companions.find((item) => item.id === saved.id)
-                    ?.last,
-                },
-              ],
-            });
+            void fetchJson<CompanionState>('/api/companion', {
+              cache: 'no-store',
+            })
+              .then(setState)
+              .catch(() =>
+                setState({
+                  ...state,
+                  companions: [
+                    ...state.companions.filter((item) => item.id !== saved.id),
+                    {
+                      ...saved,
+                      last: state.companions.find(
+                        (item) => item.id === saved.id
+                      )?.last,
+                    },
+                  ],
+                })
+              );
             setEditing(undefined);
             open(saved.id);
           }}
