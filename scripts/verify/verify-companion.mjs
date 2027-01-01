@@ -271,7 +271,18 @@ try {
       .locator('.companion-line')
       .getByText('聆聽中…')
       .waitFor({ state: 'detached' });
+    await call.locator('.companion-line').getByText('麻糬好可愛！').waitFor();
+    await until(
+      () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+      (said) => said.includes('麻糬好可愛！'),
+      { label: `${name}: hold-to-talk reply still speaks` }
+    );
+    await page.evaluate(() => window.said.splice(0));
     await call.getByRole('button', { name: '關閉聲音' }).click();
+    assert.ok(
+      (await page.evaluate(() => window.said)).includes('<cancel>'),
+      'mute stops her speaking'
+    );
     // The reply's [場景：櫻花] is drawn behind her, never shown as text.
     await call.locator('.companion-stage[data-scene="櫻花"]').waitFor();
     assert.doesNotMatch(await call.innerText(), /場景/);
@@ -535,7 +546,12 @@ try {
       quietAsked,
       `${name}: quiet talk stops at the consecutive limit`
     );
+    await page.evaluate(() => window.said.splice(0));
     await quietOn.getByRole('button', { name: '掛斷' }).click();
+    assert.ok(
+      (await page.evaluate(() => window.said)).includes('<cancel>'),
+      'hang-up stops her speaking'
+    );
     await thread.getByRole('button', { name: '編輯伴侶' }).click();
     await page
       .getByRole('checkbox', { name: /通話安靜時她會先開口/ })
@@ -789,7 +805,12 @@ try {
         (said) => said.includes('你還在嗎？'),
         { label: `${name}: VRM quiet talk still speaks` }
       );
+      await page.evaluate(() => window.said.splice(0));
       await call.getByRole('button', { name: '掛斷' }).click();
+      assert.ok(
+        (await page.evaluate(() => window.said)).includes('<cancel>'),
+        'VRM hang-up stops her speaking'
+      );
       await thread.getByRole('button', { name: '編輯伴侶' }).click();
       await page
         .getByRole('checkbox', { name: /通話安靜時她會先開口/ })
