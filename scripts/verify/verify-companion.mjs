@@ -739,6 +739,17 @@ try {
       const vrmUnmute = call.getByRole('button', { name: '開啟聲音' });
       if (await vrmUnmute.count()) await vrmUnmute.click();
       await page.evaluate(() => window.said.splice(0));
+      // One short line: poll the canvas, because the open-mouth shape can
+      // disappear before a locator wait notices it.
+      const sawQuietShape = until(
+        () =>
+          call
+            .locator('canvas')
+            .evaluate((el) => el.dataset.shape ?? '')
+            .catch(() => ''),
+        (shape) => Boolean(shape),
+        { label: `${name}: VRM quiet talk shows a mouth shape` }
+      );
       await until(
         () => Promise.resolve(prompts.at(-1) ?? ''),
         (body) => currentAsk(body).includes('一陣子沒說話'),
@@ -746,6 +757,7 @@ try {
       );
       await call.locator('.companion-line').getByText('你還在嗎？').waitFor();
       await call.locator('canvas[data-intensity="0.7"]').waitFor();
+      await sawQuietShape;
       await until(
         () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
         (said) => said.includes('你還在嗎？'),
