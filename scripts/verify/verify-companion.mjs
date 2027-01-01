@@ -1067,6 +1067,13 @@ try {
         (said) => said.includes('麻糬好可愛！'),
         { label: `${name}: VRM hold-to-talk reply still speaks` }
       );
+      await page.evaluate(() => window.said.splice(0));
+      await call.getByRole('button', { name: '關閉聲音' }).click();
+      assert.ok(
+        (await page.evaluate(() => window.said)).includes('<cancel>'),
+        'VRM mute after hold-to-talk stops her speaking'
+      );
+      await call.getByRole('button', { name: '開啟聲音' }).click();
       await call.getByRole('button', { name: '掛斷' }).click();
       await thread.getByRole('button', { name: '編輯伴侶' }).click();
       await page
@@ -1076,9 +1083,14 @@ try {
       await page.getByLabel('連續最多幾句').fill('1');
       await page.getByRole('button', { name: '儲存' }).click();
       await thread.getByRole('button', { name: '打給若葉' }).click();
-      await call.locator(rendered).waitFor();
-      const vrmUnmute = call.getByRole('button', { name: '開啟聲音' });
-      if (await vrmUnmute.count()) await vrmUnmute.click();
+      // Unmute and start watching before the canvas is ready: quiet talk
+      // can begin after 1s, and a muted line never reaches speech.
+      await call
+        .getByRole('button', { name: '關閉聲音' })
+        .or(call.getByRole('button', { name: '開啟聲音' }))
+        .waitFor();
+      if (await call.getByRole('button', { name: '開啟聲音' }).count())
+        await call.getByRole('button', { name: '開啟聲音' }).click();
       const beforeVrmQuiet = prompts.length;
       await page.evaluate(() => window.said.splice(0));
       // One short line: poll the canvas, because the open-mouth shape can
@@ -1092,6 +1104,7 @@ try {
         (shape) => Boolean(shape),
         { label: `${name}: VRM quiet talk shows a mouth shape` }
       );
+      await call.locator(rendered).waitFor();
       await until(
         () =>
           prompts
