@@ -15,6 +15,22 @@ import { createNotesHarness, until } from '../lib/notes-harness.mjs';
 import { appErrors } from '../lib/page-errors.mjs';
 
 const prompts = [];
+/** The private model sees chat messages; only this turn's ask should pick the reply. */
+function currentAsk(body) {
+  try {
+    const data = JSON.parse(body);
+    const last = [...(data.messages ?? [])]
+      .reverse()
+      .find((message) => message.role === 'user');
+    const content = last?.content;
+    if (typeof content === 'string') return content;
+    if (Array.isArray(content))
+      return content
+        .map((part) => (typeof part?.text === 'string' ? part.text : ''))
+        .join('');
+  } catch {}
+  return body;
+}
 // A stand-in private model: shy and remembers the cat; a pat makes it happy.
 const provider = createHttpServer(async (req, res) => {
   let body = '';
@@ -27,18 +43,12 @@ const provider = createHttpServer(async (req, res) => {
       })
     );
   prompts.push(body);
+  const asked = currentAsk(body);
   // A slow reply, to type more while she answers.
-  if (body.includes('慢慢想')) await new Promise((r) => setTimeout(r, 2500));
-  const instruction = (() => {
-    try {
-      return JSON.parse(body).instruction ?? body;
-    } catch {
-      return body;
-    }
-  })();
-  const content = instruction.includes('一陣子沒說話')
+  if (asked.includes('慢慢想')) await new Promise((r) => setTimeout(r, 2500));
+  const content = asked.includes('一陣子沒說話')
     ? '[happy] 你還在嗎？'
-    : instruction.includes('摸了摸你的頭')
+    : asked.includes('摸了摸你的頭')
       ? '[happy] 嘿嘿，好舒服。我們去看櫻花吧！[場景：櫻花][動作：點頭]'
       : '[shy] 麻糬好可愛！[記住：養了一隻貓叫麻糬]';
   // A streamed reply comes in two pieces, the second a little later.
@@ -49,7 +59,7 @@ const provider = createHttpServer(async (req, res) => {
     const piece = (text) =>
       `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`;
     for (const [index, text] of pieces.entries()) {
-      if (index === pieces.length - 1 && body.includes('說慢一點'))
+      if (index === pieces.length - 1 && asked.includes('說慢一點'))
         await new Promise((r) => setTimeout(r, 2500));
       else if (index) await new Promise((r) => setTimeout(r, 200));
       res.write(piece(text));
@@ -469,7 +479,9 @@ try {
     await quietOff.getByRole('timer').waitFor();
     await new Promise((resolve) => setTimeout(resolve, 1500));
     assert.equal(
-      prompts.slice(beforeQuiet).some((body) => body.includes('一陣子沒說話')),
+      prompts
+        .slice(beforeQuiet)
+        .some((body) => currentAsk(body).includes('一陣子沒說話')),
       false,
       `${name}: quiet talk stays off by default`
     );
@@ -484,17 +496,18 @@ try {
     await quietOn.getByRole('timer').waitFor();
     await until(
       () => Promise.resolve(prompts.at(-1) ?? ''),
-      (body) => body.includes('一陣子沒說話'),
+      (body) => currentAsk(body).includes('一陣子沒說話'),
       { label: `${name}: quiet talk starts after the delay` }
     );
     await quietOn.locator('.companion-line').getByText('你還在嗎？').waitFor();
     await quietOn.locator('.companion-avatar[data-intensity="0.7"]').waitFor();
     const quietAsked = prompts.filter((body) =>
-      body.includes('一陣子沒說話')
+      currentAsk(body).includes('一陣子沒說話')
     ).length;
     await new Promise((resolve) => setTimeout(resolve, 2000));
     assert.equal(
-      prompts.filter((body) => body.includes('一陣子沒說話')).length,
+      prompts.filter((body) => currentAsk(body).includes('一陣子沒說話'))
+        .length,
       quietAsked,
       `${name}: quiet talk stops at the consecutive limit`
     );
@@ -692,9 +705,22 @@ try {
     await thread.getByRole('button', { name: '打給若葉' }).click();
     await call.locator(rendered).waitFor();
     if (webgl) {
+      const unmute = call.getByRole('button', { name: '開啟聲音' });
+      if (await unmute.count()) await unmute.click();
+      await page.evaluate(() => window.said.splice(0));
       await call.locator('canvas').click({ position: { x: 100, y: 40 } });
+      await call
+        .locator('.companion-line')
+        .getByText('嘿嘿，好舒服。')
+        .waitFor();
       await call.getByRole('img', { name: '角色，表情：happy' }).waitFor();
-      assert.match(prompts.at(-1), /摸了摸你的頭/);
+      await call.locator('canvas[data-intensity="1.0"]').waitFor();
+      assert.match(currentAsk(prompts.at(-1) ?? ''), /摸了摸你的頭/);
+      await until(
+        () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+        (said) => said.length === 2,
+        { label: `${name}: VRM call still speaks both sentences` }
+      );
     }
     await call.getByRole('button', { name: '掛斷' }).click();
     await thread.getByRole('button', { name: '編輯伴侶' }).click();

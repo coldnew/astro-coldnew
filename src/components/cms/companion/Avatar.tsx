@@ -39,8 +39,16 @@ function Avatar3D({ id, ...props }: AvatarProps & { id: string }) {
     return () => controller.abort();
   }, [id]);
 
+  const strength =
+    props.emotion === 'neutral'
+      ? 0
+      : Math.max(0, Math.min(1, props.intensity ?? 1));
   return (
-    <div className="companion-vrm" data-status={status}>
+    <div
+      className="companion-vrm"
+      data-status={status}
+      data-intensity={strength.toFixed(1)}
+    >
       {status !== 'ready' && <Avatar2D {...props} />}
       {status === 'failed' && !props.onTouch && (
         <span role="status">無法顯示 3D 角色，已改用 2D 插畫</span>

@@ -121,17 +121,18 @@ export async function showVrm(
         (emotion === 'shy' ? 0.12 : 0) + (action === 'tilt' ? beat * 0.22 : 0)
       );
       if (right) right.rotation.z = 1.25 - (action === 'wave' ? beat * 0.9 : 0);
+      const weight =
+        emotion === 'neutral' ? 0 : Math.max(0, Math.min(1, intensity));
       if (face) {
         face.resetValues();
-        face.setValue(
-          expressions[emotion],
-          emotion === 'neutral' ? 0 : Math.max(0, Math.min(1, intensity))
-        );
+        face.setValue(expressions[emotion], weight);
         if (!reduced.matches && now % 4100 < 120) face.setValue('blink', 1);
         face.setValue('aa', shape === 'aa' ? mouth : 0);
         face.setValue('ih', shape === 'ih' ? mouth : 0);
         face.setValue('ou', shape === 'ou' ? mouth : 0);
       }
+      // The canvas is the VRM face; tests read the weight that was applied.
+      canvas.dataset.intensity = weight.toFixed(1);
       vrm.update(Math.min((now - last) / 1000, 0.1));
       renderer.render(scene, camera);
       last = now;
