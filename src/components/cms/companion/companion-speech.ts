@@ -84,26 +84,33 @@ let audio: AudioContext | undefined;
 let generation = 0;
 let chain = Promise.resolve();
 let stopPlaying = () => {};
+let loading: AbortController | undefined;
 
 function stopCustom() {
   generation += 1;
+  loading?.abort();
+  loading = undefined;
   stopPlaying();
   stopPlaying = () => {};
   chain = Promise.resolve();
 }
 
-async function playCustom(
-  text: string,
-  onMouth: (open: number, shape?: Viseme) => void,
-  mine: number
-) {
+async function fetchSpeech(text: string, signal: AbortSignal) {
   const response = await fetch('/api/companion/speech', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text }),
+    signal,
   });
   if (!response.ok) throw new Error('tts');
-  const bytes = await response.arrayBuffer();
+  return response.arrayBuffer();
+}
+
+async function playCustom(
+  bytes: ArrayBuffer,
+  onMouth: (open: number, shape?: Viseme) => void,
+  mine: number
+) {
   if (mine !== generation) return;
   audio ??= new AudioContext();
   if (audio.state === 'suspended') await audio.resume();
@@ -231,6 +238,10 @@ export function speak(text: string, options: SpeakOptions): () => void {
   if (!tts || muted || !text.trim()) return speakDevice(text, options);
   if (!queue) stopCustom();
   const mine = generation;
+  loading ??= new AbortController();
+  // Ask now so the next line is ready while this one is still playing.
+  const pending = fetchSpeech(text, loading.signal);
+  void pending.catch(() => {});
   let stopped = false;
   let fallback: (() => void) | undefined;
   const stop = () => {
@@ -243,7 +254,7 @@ export function speak(text: string, options: SpeakOptions): () => void {
   const run = async () => {
     if (stopped || mine !== generation) return;
     try {
-      await playCustom(text, onMouth, mine);
+      await playCustom(await pending, onMouth, mine);
     } catch {
       if (stopped || mine !== generation) return;
       fallback = speakDevice(text, options);

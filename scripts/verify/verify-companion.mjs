@@ -344,6 +344,7 @@ try {
 
     // COMP11b: a private TTS endpoint speaks, and a public URL is refused.
     const ttsAsked = [];
+    const ttsFinished = [];
     const tts = createHttpServer((req, res) => {
       const chunks = [];
       req.on('data', (chunk) => chunks.push(chunk));
@@ -364,8 +365,13 @@ try {
         wav.writeUInt16LE(16, 34);
         wav.write('data', 36);
         wav.writeUInt32LE(samples * 2, 40);
-        res.writeHead(200, { 'Content-Type': 'audio/wav' });
-        res.end(wav);
+        // Slow enough that a queued next line can be asked before this returns.
+        setTimeout(() => {
+          if (req.destroyed || res.writableEnded) return;
+          ttsFinished.push(Date.now());
+          res.writeHead(200, { 'Content-Type': 'audio/wav' });
+          res.end(wav);
+        }, 700);
       });
     });
     await new Promise((resolve) => tts.listen(0, '127.0.0.1', resolve));
@@ -409,6 +415,31 @@ try {
       );
       assert.equal(ttsAsked[0].text.includes('今天過得好嗎'), true);
       assert.equal(ttsAsked[0].ref_audio_path, '/voices/her.wav');
+      await page.getByRole('button', { name: '取消' }).click();
+      ttsAsked.splice(0);
+      ttsFinished.splice(0);
+      await thread.getByRole('button', { name: '打給若葉' }).click();
+      const preloadCall = page.getByRole('region', { name: '和若葉通話中' });
+      await preloadCall.getByRole('timer').waitFor();
+      const unmute = preloadCall.getByRole('button', { name: '開啟聲音' });
+      if (await unmute.count()) await unmute.click();
+      await preloadCall
+        .locator('[data-touch="head"]')
+        .click({ position: { x: 60, y: 40 }, force: true });
+      await until(
+        () => Promise.resolve(ttsAsked.length),
+        (count) => count >= 2,
+        {
+          label: `${name}: next custom line requested while the first is loading`,
+        }
+      );
+      assert.equal(
+        ttsFinished.length,
+        0,
+        'second line was asked before the first TTS reply returned'
+      );
+      await preloadCall.getByRole('button', { name: '掛斷' }).click();
+      await thread.getByRole('button', { name: '編輯伴侶' }).click();
       await page.getByRole('textbox', { name: '自訂語音網址' }).fill('');
       await page.getByRole('textbox', { name: '參考音檔路徑' }).fill('');
       await page.getByRole('button', { name: '儲存' }).click();
