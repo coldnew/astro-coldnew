@@ -85,7 +85,7 @@ const RULES = [
   '每次回覆的最開頭，用一個標籤表示你的表情：',
   `[${EMOTIONS.join('] [')}]`,
   '使用者告訴你值得長期記住的事（喜好、重要的人、計畫），在回覆最後加上 [記住：一句話]。',
-  '<memory> 裡是你記得的事；<about_user> 是使用者自己寫的介紹。自然地用，不要逐條複述。',
+  '<memory> 裡是你記得的事；<about_user> 是使用者自己寫的介紹；<summary> 是離開最近對話的摘要。自然地用，不要逐條複述。',
   `聊到你們一起在某個地方或時刻時，可以在回覆最後加上 [場景：名稱]，名稱只能是：${SCENES.join('、')}。`,
 ].join('\n');
 
@@ -97,6 +97,7 @@ const MODES = {
 
 const MEMORY_LINES = 60;
 const ABOUT_ME_LIMIT = 2000;
+const SUMMARY_LIMIT = 4000;
 const HISTORY = 20;
 const DAY_FILE = /^\d{4}-\d{2}-\d{2}\.mdx$/;
 const ID = /^[a-z0-9-]{1,40}$/;
@@ -176,9 +177,10 @@ function cleanVoice(value) {
 /**
  * 陪伴: characters to talk to. Each lives in `workspace/companion/<id>/`:
  * `profile.md` (name, look, voice and model in frontmatter; the persona as
- * the body), `memory.md` (one remembered fact per line) and one
- * `YYYY-MM-DD.mdx` per day of conversation, like the diary. Backed up with
- * the workspace, never published. Only the private model answers.
+ * the body), `memory.md` (one remembered fact per line), `summary.md` (talk
+ * that left the recent window) and one `YYYY-MM-DD.mdx` per day of
+ * conversation, like the diary. Backed up with the workspace, never
+ * published. Only the private model answers.
  * @param {{
  *   root: string,
  *   generate: (request: Record<string, unknown>, signal?: AbortSignal, onDelta?: (text: string) => void) => Promise<{ text: string }>,
@@ -491,9 +493,10 @@ export function createCompanions({
       diary && (await readsDiary())
         ? await diary(diaryToday(new Date(at))).catch(() => '')
         : '';
+    const summary = await readSummary(companion.id);
     return {
       instruction: `${companion.persona}\n\n${RULES}\n${call ? MODES.call : MODES.text}\n關係（聊過 ${bond.days} 天，${bond.name}）：${bond.tone}`,
-      context: `${me ? `<about_user>\n${me}\n</about_user>\n` : ''}${diaryDays ? `<user_diary>\n他同意讓你看的日記整理（只在自然的時候提起，不要逐條念出來）：\n${diaryDays}\n</user_diary>\n` : ''}<memory>\n${facts.slice(-MEMORY_LINES).join('\n') || '（還沒有）'}\n</memory>\n現在時間：${at}`,
+      context: `${me ? `<about_user>\n${me}\n</about_user>\n` : ''}${diaryDays ? `<user_diary>\n他同意讓你看的日記整理（只在自然的時候提起，不要逐條念出來）：\n${diaryDays}\n</user_diary>\n` : ''}${summary ? `<summary>\n${summary}\n</summary>\n` : ''}<memory>\n${facts.slice(-MEMORY_LINES).join('\n') || '（還沒有）'}\n</memory>\n現在時間：${at}`,
     };
   }
   /** What she would receive now, for the editor. @param {string} id @param {unknown} via */
@@ -610,12 +613,144 @@ export function createCompanions({
       );
       return next;
     });
+    // Summary failure must not hide the reply that was already saved.
+    await foldSummary(companion).catch(() => {});
     return {
       chat,
       emotion,
       ...(scene ? { scene } : {}),
       memories: await memory(companion.id),
     };
+  }
+
+  /** @param {string} id */
+  async function readSummary(id) {
+    return (await readOr(path.join(folder(id), 'summary.md'), '')).trim();
+  }
+
+  /**
+   * Hand-edited summary. The fold cursor stays, so later talk is added to
+   * this text instead of replacing it.
+   * @param {string} id @param {unknown} text
+   */
+  async function setSummary(id, text) {
+    await profile(id);
+    const kept = String(text ?? '').trim();
+    if (kept.length > SUMMARY_LIMIT)
+      throw new ContentError(`摘要太長（最多 ${SUMMARY_LIMIT} 字）`);
+    await serial(`${id}/summary`, () =>
+      writeAtomic(path.join(folder(id), 'summary.md'), kept ? `${kept}\n` : '')
+    );
+    return kept;
+  }
+
+  /** @param {{ day: string, at: string, role: string }} item */
+  const messageKey = (item) => `${item.day}\t${item.at}\t${item.role}`;
+
+  /** Every saved turn, oldest first. @param {string} id */
+  async function allTurns(id) {
+    /** @type {{ day: string, at: string, role: string, content: string }[]} */
+    const turns = [];
+    for (const dayName of [...(await days(id))].reverse())
+      for (const message of (await day(id, dayName)).messages)
+        turns.push({
+          day: dayName,
+          at: message.at,
+          role: message.role,
+          content: message.content || message.error || '',
+        });
+    return turns;
+  }
+
+  /**
+   * The same recent window `say` sends: today and the previous chat day,
+   * paired, last HISTORY messages.
+   * @param {string} id @param {string} today
+   */
+  async function liveTurns(id, today) {
+    const [latest, previous] = (await days(id)).filter((item) => item <= today);
+    /** @type {{ day: string, at: string, role: string, content: string }[]} */
+    const recent = [];
+    if (previous && latest === today)
+      for (const message of (await day(id, previous)).messages)
+        recent.push({
+          day: previous,
+          at: message.at,
+          role: message.role,
+          content: message.content,
+        });
+    if (latest)
+      for (const message of (await day(id, latest)).messages)
+        recent.push({
+          day: latest,
+          at: message.at,
+          role: message.role,
+          content: message.content,
+        });
+    /** @type {typeof recent} */
+    const paired = [];
+    for (let i = 0; i + 1 < recent.length; i += 1)
+      if (
+        recent[i].role === 'user' &&
+        recent[i + 1].role === 'assistant' &&
+        recent[i + 1].content
+      )
+        paired.push(recent[i], recent[i + 1]);
+    return paired.slice(-HISTORY);
+  }
+
+  /**
+   * Fold talk that left the recent window into summary.md. A failed model
+   * call leaves the previous summary in place.
+   * @param {{ id: string, model: string }} companion
+   */
+  async function foldSummary(companion) {
+    const today = diaryToday(now());
+    const live = await liveTurns(companion.id, today);
+    const liveKeys = new Set(live.map(messageKey));
+    const firstLive = live[0] ? messageKey(live[0]) : '';
+    const through = (
+      await readOr(path.join(folder(companion.id), 'summary-through.txt'), '')
+    ).trim();
+    /** @type {{ day: string, at: string, role: string, content: string }[]} */
+    const pending = [];
+    let started = !through;
+    for (const turn of await allTurns(companion.id)) {
+      const key = messageKey(turn);
+      if (!started) {
+        if (key === through) started = true;
+        continue;
+      }
+      if (liveKeys.has(key) || (firstLive && key === firstLive)) break;
+      pending.push(turn);
+    }
+    if (!pending.length) return;
+    const current = await readSummary(companion.id);
+    const { text } = await generate({
+      use: 'finance',
+      ...(companion.model ? { model: companion.model } : {}),
+      instruction:
+        '把離開最近對話的內容併進既有摘要。保留人名、約定和還沒結束的事。用繁體中文，只輸出摘要本文。這是對話摘要。',
+      context: `既有摘要：\n${current || '無'}\n\n新離開的對話：\n${pending
+        .map((turn) => `${turn.role === 'user' ? '他' : '她'}：${turn.content}`)
+        .join('\n')}`,
+    });
+    const kept = String(text ?? '')
+      .trim()
+      .replace(/^（還沒有）\s*/, '')
+      .replace(/^無$/, '')
+      .slice(0, SUMMARY_LIMIT);
+    if (!kept) return;
+    await serial(`${companion.id}/summary`, async () => {
+      await writeAtomic(
+        path.join(folder(companion.id), 'summary.md'),
+        `${kept}\n`
+      );
+      await writeAtomic(
+        path.join(folder(companion.id), 'summary-through.txt'),
+        `${messageKey(pending[pending.length - 1])}\n`
+      );
+    });
   }
 
   return {
@@ -625,6 +760,8 @@ export function createCompanions({
     avatar,
     memory,
     setMemory,
+    summary: readSummary,
+    setSummary,
     remove,
     latest,
     aboutMe,

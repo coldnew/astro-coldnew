@@ -297,10 +297,25 @@ try {
     await page.getByRole('textbox', { name: '關於我' }).fill('我叫阿新');
     await page.getByRole('button', { name: '儲存' }).click();
     await thread.getByRole('button', { name: '編輯伴侶' }).click();
+    const summaryBox = page.getByRole('textbox', { name: '對話摘要' });
+    await until(
+      () => summaryBox.isEnabled(),
+      (ready) => ready,
+      { label: `${name}: summary ready` }
+    );
+    await summaryBox.fill('先前聊過貓');
+    await page.getByRole('button', { name: '儲存' }).click();
+    await thread.getByRole('button', { name: '編輯伴侶' }).click();
+    await until(
+      () => page.getByRole('textbox', { name: '對話摘要' }).inputValue(),
+      (text) => text === '先前聊過貓',
+      { label: `${name}: summary kept` }
+    );
     await page.getByText('她實際收到的內容').click();
     const told = page.locator('.companion-told pre');
     await told.getByText(/<about_user>\s+我叫阿新/).waitFor();
     assert.match(await told.innerText(), /喜歡拉麵/);
+    assert.match(await told.innerText(), /<summary>\s+先前聊過貓/);
     // Reading the diary (COMP09) is off until allowed, and saved at once.
     const diarySwitch = page.getByRole('checkbox', {
       name: /讓伴侶看昨天和今天的日記/,

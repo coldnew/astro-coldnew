@@ -202,6 +202,25 @@ export function createCompanionRoutes({
         ),
     },
     {
+      method: 'GET',
+      path: '/api/companion/summary',
+      handler: async ({ res, url }) =>
+        sendJson(res, 200, {
+          text: await companions.summary(url.searchParams.get('id') ?? ''),
+        }),
+    },
+    {
+      method: 'POST',
+      path: '/api/companion/summary',
+      handler: ({ req, res }) =>
+        post(req, res, async (payload) => ({
+          text: await companions.setSummary(
+            String(payload.id ?? ''),
+            payload.text
+          ),
+        })),
+    },
+    {
       // What a companion remembers, as edited by the user.
       method: 'POST',
       path: '/api/companion/memory',

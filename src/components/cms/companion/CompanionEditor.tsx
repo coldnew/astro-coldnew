@@ -96,6 +96,9 @@ export function CompanionEditor({
   const [ttsRef, setTtsRef] = useState('');
   const [savedTts, setSavedTts] = useState({ url: '', refAudio: '' });
   const [ttsReady, setTtsReady] = useState(false);
+  const [summary, setSummary] = useState('');
+  const [savedSummary, setSavedSummary] = useState('');
+  const [summaryReady, setSummaryReady] = useState(!companion);
 
   useEffect(() => {
     const load = () =>
@@ -132,6 +135,19 @@ export function CompanionEditor({
       stopPreview.current?.();
     };
   }, []);
+  useEffect(() => {
+    if (!companion) return;
+    fetchJson<{ text: string }>(
+      `/api/companion/summary?id=${encodeURIComponent(companion.id)}`,
+      { cache: 'no-store' }
+    )
+      .then(({ text }) => {
+        setSummary(text);
+        setSavedSummary(text);
+        setSummaryReady(true);
+      })
+      .catch(() => setSummaryReady(true));
+  }, [companion]);
   const allowDiary = (allowed: boolean) => {
     setReadDiary(allowed);
     fetchJson('/api/companion/me', {
@@ -168,6 +184,18 @@ export function CompanionEditor({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text: aboutMe }),
         });
+      if (companion && summary.trim() !== savedSummary) {
+        const saved = await fetchJson<{ text: string }>(
+          '/api/companion/summary',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: companion.id, text: summary }),
+          }
+        );
+        setSavedSummary(saved.text);
+        setSummary(saved.text);
+      }
       if (
         ttsReady &&
         (ttsUrl !== savedTts.url || ttsRef !== savedTts.refAudio)
@@ -510,6 +538,21 @@ export function CompanionEditor({
               setDraft({ ...draft, persona: event.target.value })
             }
           />
+          {companion && (
+            <>
+              <h2 className="companion-group-title">對話摘要</h2>
+              <textarea
+                className="companion-persona"
+                aria-label="對話摘要"
+                value={summary}
+                disabled={!summaryReady}
+                maxLength={4000}
+                rows={4}
+                placeholder="離開最近對話的內容會寫在這裡，可以改。"
+                onChange={(event) => setSummary(event.target.value)}
+              />
+            </>
+          )}
           <h2 className="companion-group-title">關於我（所有伴侶共用）</h2>
           <textarea
             className="companion-persona"

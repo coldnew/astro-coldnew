@@ -186,6 +186,51 @@ test('companions: files per companion, one MDX per day, memory, touch, model and
   ).rejects.toThrow('找不到');
 });
 
+test('conversation summary keeps hand edits and a failed fold still replies', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'companion-summary-'));
+  const asked: Record<string, unknown>[] = [];
+  let failSummary = false;
+  const companions = createCompanions({
+    root,
+    generate: async (request) => {
+      asked.push(request);
+      if (String(request.instruction).includes('對話摘要')) {
+        if (failSummary) throw new Error('摘要失敗');
+        return { text: `（還沒有）摘要 ${asked.length}` };
+      }
+      return { text: '[happy] 好。' };
+    },
+  });
+  await companions.list();
+  for (let i = 0; i < 11; i += 1)
+    await companions.say({ companionId: 'wakaba', text: `第 ${i} 句` });
+  const summaryFile = path.join(root, 'wakaba', 'summary.md');
+  expect(await readFile(summaryFile, 'utf8')).toMatch(/^摘要 /);
+  expect(String(asked.at(-1)?.context)).toContain('第 0 句');
+  expect(String(asked.at(-1)?.context)).toContain('既有摘要：\n無');
+  expect((await companions.preview('wakaba', 'text')).context).toContain(
+    '<summary>'
+  );
+
+  await companions.setSummary('wakaba', '手改：他養了貓');
+  expect(await companions.summary('wakaba')).toBe('手改：他養了貓');
+  await companions.say({ companionId: 'wakaba', text: '第 11 句' });
+  const fold = asked.findLast((request) =>
+    String(request.instruction).includes('對話摘要')
+  );
+  expect(String(fold?.context)).toContain('手改：他養了貓');
+  expect(await readFile(summaryFile, 'utf8')).toMatch(/^摘要 /);
+
+  failSummary = true;
+  const before = await readFile(summaryFile, 'utf8');
+  const replied = await companions.say({
+    companionId: 'wakaba',
+    text: '還在嗎',
+  });
+  expect(replied.chat.messages.at(-1)?.content).toBe('好。');
+  expect(await readFile(summaryFile, 'utf8')).toBe(before);
+});
+
 test('avatars stay in their companion folder and must be binary glTF', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'companion-avatar-'));
   const companions = createCompanions({
