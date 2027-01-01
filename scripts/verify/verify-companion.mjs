@@ -50,7 +50,9 @@ const provider = createHttpServer(async (req, res) => {
     ? '[happy] 你還在嗎？[動作：歪頭]'
     : asked.includes('摸了摸你的頭')
       ? '[happy] 嘿嘿，好舒服。我們去看櫻花吧！[場景：櫻花][動作：點頭]'
-      : '[shy] 麻糬好可愛！[記住：養了一隻貓叫麻糬]';
+      : asked.includes('戳了戳你的臉頰')
+        ? '[happy] 臉頰好癢。[動作：揮手]'
+        : '[shy] 麻糬好可愛！[記住：養了一隻貓叫麻糬]';
   // A streamed reply comes in two pieces, the second a little later.
   if (JSON.parse(body).stream) {
     res.setHeader('Content-Type', 'text/event-stream');
@@ -317,6 +319,29 @@ try {
       (said) => said.includes('嘿嘿，好舒服。'),
       { label: `${name}: unmute still speaks` }
     );
+    await until(
+      () => call.getByRole('button', { name: '按住說話' }).isEnabled(),
+      Boolean,
+      { label: `${name}: call ready after unmute` }
+    );
+    const beforeWave = prompts.length;
+    await page.evaluate(() => window.said.splice(0));
+    await call.locator('[data-touch="face"]').click({ force: true });
+    await until(
+      () =>
+        prompts
+          .slice(beforeWave)
+          .some((body) => currentAsk(body).includes('戳了戳你的臉頰')),
+      Boolean,
+      { label: `${name}: face touch is sent` }
+    );
+    await call.locator('.companion-avatar [data-action="wave"]').waitFor();
+    assert.doesNotMatch(await call.innerText(), /動作|揮手/);
+    await until(
+      () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+      (said) => said.includes('臉頰好癢。'),
+      { label: `${name}: wave reply still speaks` }
+    );
     // The reply's [場景：櫻花] is drawn behind her, never shown as text.
     await call.locator('.companion-stage[data-scene="櫻花"]').waitFor();
     assert.doesNotMatch(await call.innerText(), /場景/);
@@ -329,7 +354,7 @@ try {
     // Back in the thread the call is one item that opens to its turns.
     const record = thread.locator('.companion-call-record');
     await record.getByText(/通話 · /).click();
-    await record.getByText('嘿嘿，好舒服。').waitFor();
+    await record.getByText('嘿嘿，好舒服。').first().waitFor();
 
     // Offline: the thread says what happened.
     await context.setOffline(true);
@@ -785,6 +810,7 @@ try {
       const unmute = call.getByRole('button', { name: '開啟聲音' });
       if (await unmute.count()) await unmute.click();
       await page.evaluate(() => window.said.splice(0));
+      const beforeVrmPat = prompts.length;
       const sawVrmShape = call
         .locator('canvas[data-shape]')
         .waitFor({ state: 'attached' });
@@ -797,7 +823,12 @@ try {
       await call.locator('canvas[data-intensity="1.0"]').waitFor();
       await call.locator('canvas[data-action="nod"]').waitFor();
       await sawVrmShape;
-      assert.match(currentAsk(prompts.at(-1) ?? ''), /摸了摸你的頭/);
+      assert.ok(
+        prompts
+          .slice(beforeVrmPat)
+          .some((body) => currentAsk(body).includes('摸了摸你的頭')),
+        'VRM pat reaches the model'
+      );
       await until(
         () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
         (said) => said.length === 2,
@@ -830,6 +861,34 @@ try {
         () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
         (said) => said.includes('嘿嘿，好舒服。'),
         { label: `${name}: VRM unmute still speaks` }
+      );
+      await until(
+        () => call.getByRole('button', { name: '按住說話' }).isEnabled(),
+        Boolean,
+        { label: `${name}: VRM call ready after unmute` }
+      );
+      const beforeVrmWave = prompts.length;
+      await page.evaluate(() => window.said.splice(0));
+      const canvas = call.locator('canvas');
+      const box = await canvas.boundingBox();
+      assert.ok(box, 'VRM canvas is on screen');
+      await canvas.click({
+        position: { x: box.width / 2, y: box.height * 0.45 },
+      });
+      await until(
+        () =>
+          prompts
+            .slice(beforeVrmWave)
+            .some((body) => currentAsk(body).includes('戳了戳你的臉頰')),
+        Boolean,
+        { label: `${name}: VRM face touch is sent` }
+      );
+      await call.locator('canvas[data-action="wave"]').waitFor();
+      assert.doesNotMatch(await call.innerText(), /動作|揮手/);
+      await until(
+        () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+        (said) => said.includes('臉頰好癢。'),
+        { label: `${name}: VRM wave reply still speaks` }
       );
       await call.getByRole('button', { name: '掛斷' }).click();
       await thread.getByRole('button', { name: '編輯伴侶' }).click();
