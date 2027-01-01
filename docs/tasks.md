@@ -4391,3 +4391,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] COMP10 內建 3D 角色（2027-01-01）：編輯伴侶時可選「3D 角色（內建）」即時預覽，並將選擇儲存到伴侶設定。Three.js 角色套用既有外觀，通話支援視線、觸碰、表情、動作與嘴型。Chromium 和 Firefox 的 verify-companion 通過，agent-browser 另確認 WebGL context 遺失時會切換到 2D。lint、格式、Astro 與 scripts 型別檢查通過。全套 Vitest 首輪有一項工作區 Git 測試逾時，使用 Node 24、4 個 workers 重跑後 358 files、2051 passed、2 skipped。已重建並驗證 IPA 簽章與內嵌 3D 資產，未在 iOS 裝置上執行新版。筆記伺服器以原工作區重啟，本機 HTTPS 與 HTTP 4321 回應 200，Tailscale 的 `/app` 與 pages 回應 401。Release decision: minor（新增可選的內建 3D 角色）。
 
 - [x] COMP10 自備 VRM 上傳（2027-01-01）：已儲存的伴侶可在「3D 角色（VRM）」從介面上傳、更換及移除檔案。上傳逐步寫入暫存檔，檢查 64 MiB 上限、VRM 資訊及內嵌資源後才替換；舊檔放進陪伴垃圾桶。編輯器立即重載預覽，移除後通話使用 2D 備援。Chromium、Firefox 分別執行 verify-companion 通過，涵蓋壞檔保留、換檔、通話、移除及垃圾桶。兩瀏覽器共用同一測試工作區會讓第二輪失去初次問候，因此分開執行。Vitest 358 files、2052 passed、2 skipped，lint、格式、Astro 與 scripts 型別檢查通過。Node 24 重建並重啟筆記伺服器，本機 HTTPS /app、pages 與 HTTP 4321 /app 回應 200；Tailscale /app、pages 及 VRM 狀態回應 401。IPA 已重新打包並驗證簽章，未在 iOS 裝置上驗證上傳。Release decision: minor（新增可從編輯器管理自備 VRM 的功能）。
+
+- [x] COMP40A 寫實角色製作與檢視規格（2027-01-01）：依近拍、斜側、半身和兩種光線拆出 Three.js 舞台、原創頭部／皮膚、髮型／服裝、動作校正與跨裝置驗收，見 docs/companion-character-workflow.md。Release decision: none（製作規格）。
