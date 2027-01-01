@@ -285,7 +285,23 @@ try {
       .locator('.companion-line')
       .getByText('聆聽中…')
       .waitFor({ state: 'detached' });
+    // One short line: poll the SVG mouth, because it can close before a
+    // locator wait notices data-shape.
+    const sawTalkShape = until(
+      () =>
+        page.evaluate(
+          () =>
+            document
+              .querySelector('.companion-avatar [data-shape]')
+              ?.getAttribute('data-shape') ?? ''
+        ),
+      (shape) => Boolean(shape),
+      { label: `${name}: hold-to-talk reply shows a mouth shape` }
+    );
     await call.locator('.companion-line').getByText('麻糬好可愛！').waitFor();
+    await sawTalkShape;
+    await call.getByRole('img', { name: '角色，表情：shy' }).waitFor();
+    await call.locator('.companion-avatar[data-intensity="1.0"]').waitFor();
     await until(
       () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
       (said) => said.includes('麻糬好可愛！'),
