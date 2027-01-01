@@ -1279,11 +1279,44 @@ try {
         (said) => said.includes('嘿嘿，好舒服。'),
         { label: `${name}: VRM unmute after hold-to-talk still speaks` }
       );
+      await until(
+        () => call.getByRole('button', { name: '按住說話' }).isEnabled(),
+        Boolean,
+        { label: `${name}: VRM call ready after hold-to-talk unmute` }
+      );
+      await page.evaluate(() => window.said.splice(0));
+      const vrmUnmuteTalk = call.getByRole('button', { name: '按住說話' });
+      await vrmUnmuteTalk.dispatchEvent('pointerdown');
+      await call.locator('.companion-line').getByText('聆聽中…').waitFor();
+      assert.ok(
+        (await page.evaluate(() => window.said)).includes('<cancel>'),
+        'VRM talking after unmute interrupts her'
+      );
+      await call
+        .getByRole('button', { name: '放開送出' })
+        .dispatchEvent('pointerup');
+      await until(
+        () =>
+          prompts
+            .slice(beforeVrmTalkUnmutePat)
+            .some((body) => currentAsk(body).includes('我今天好累')),
+        Boolean,
+        { label: `${name}: VRM spoken words after unmute are sent` }
+      );
+      await call
+        .locator('.companion-line')
+        .getByText('聆聽中…')
+        .waitFor({ state: 'detached' });
+      await until(
+        () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+        (said) => said.includes('麻糬好可愛！'),
+        { label: `${name}: VRM hold-to-talk after unmute still speaks` }
+      );
       await page.evaluate(() => window.said.splice(0));
       await call.getByRole('button', { name: '掛斷' }).click();
       assert.ok(
         (await page.evaluate(() => window.said)).includes('<cancel>'),
-        'VRM hang-up after unmute pat stops her speaking'
+        'VRM hang-up after unmute talk stops her speaking'
       );
       await thread.getByRole('button', { name: '編輯伴侶' }).click();
       await page
