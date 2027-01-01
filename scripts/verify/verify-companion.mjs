@@ -52,7 +52,9 @@ const provider = createHttpServer(async (req, res) => {
       ? '[happy] 嘿嘿，好舒服。我們去看櫻花吧！[場景：櫻花][動作：點頭]'
       : asked.includes('戳了戳你的臉頰')
         ? '[happy] 臉頰好癢。[動作：揮手]'
-        : '[shy] 麻糬好可愛！[記住：養了一隻貓叫麻糬]';
+        : asked.includes('拍了拍你的肩膀')
+          ? '[shy] 肩膀拍拍。'
+          : '[shy] 麻糬好可愛！[記住：養了一隻貓叫麻糬]';
   // A streamed reply comes in two pieces, the second a little later.
   if (JSON.parse(body).stream) {
     res.setHeader('Content-Type', 'text/event-stream');
@@ -341,6 +343,27 @@ try {
       () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
       (said) => said.includes('臉頰好癢。'),
       { label: `${name}: wave reply still speaks` }
+    );
+    await until(
+      () => call.getByRole('button', { name: '按住說話' }).isEnabled(),
+      Boolean,
+      { label: `${name}: call ready after wave` }
+    );
+    const beforeBody = prompts.length;
+    await page.evaluate(() => window.said.splice(0));
+    await call.locator('[data-touch="body"]').click({ force: true });
+    await until(
+      () =>
+        prompts
+          .slice(beforeBody)
+          .some((body) => currentAsk(body).includes('拍了拍你的肩膀')),
+      Boolean,
+      { label: `${name}: body touch is sent` }
+    );
+    await until(
+      () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+      (said) => said.includes('肩膀拍拍。'),
+      { label: `${name}: body touch still speaks` }
     );
     // The reply's [場景：櫻花] is drawn behind her, never shown as text.
     await call.locator('.companion-stage[data-scene="櫻花"]').waitFor();
@@ -889,6 +912,31 @@ try {
         () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
         (said) => said.includes('臉頰好癢。'),
         { label: `${name}: VRM wave reply still speaks` }
+      );
+      await until(
+        () => call.getByRole('button', { name: '按住說話' }).isEnabled(),
+        Boolean,
+        { label: `${name}: VRM call ready after wave` }
+      );
+      const beforeVrmBody = prompts.length;
+      await page.evaluate(() => window.said.splice(0));
+      const bodyBox = await canvas.boundingBox();
+      assert.ok(bodyBox, 'VRM canvas is on screen for a body touch');
+      await canvas.click({
+        position: { x: bodyBox.width / 2, y: bodyBox.height * 0.75 },
+      });
+      await until(
+        () =>
+          prompts
+            .slice(beforeVrmBody)
+            .some((body) => currentAsk(body).includes('拍了拍你的肩膀')),
+        Boolean,
+        { label: `${name}: VRM body touch is sent` }
+      );
+      await until(
+        () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+        (said) => said.includes('肩膀拍拍。'),
+        { label: `${name}: VRM body touch still speaks` }
       );
       await call.getByRole('button', { name: '掛斷' }).click();
       await thread.getByRole('button', { name: '編輯伴侶' }).click();
