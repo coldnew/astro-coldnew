@@ -351,6 +351,19 @@ try {
     );
     const beforeBody = prompts.length;
     await page.evaluate(() => window.said.splice(0));
+    // One short line: poll the SVG mouth, because it can close before a
+    // locator wait notices data-shape.
+    const sawBodyShape = until(
+      () =>
+        page.evaluate(
+          () =>
+            document
+              .querySelector('.companion-avatar [data-shape]')
+              ?.getAttribute('data-shape') ?? ''
+        ),
+      (shape) => Boolean(shape),
+      { label: `${name}: body touch shows a mouth shape` }
+    );
     await call.locator('[data-touch="body"]').click({ force: true });
     await until(
       () =>
@@ -360,6 +373,10 @@ try {
       Boolean,
       { label: `${name}: body touch is sent` }
     );
+    await call.locator('.companion-line').getByText('肩膀拍拍。').waitFor();
+    await sawBodyShape;
+    await call.getByRole('img', { name: '角色，表情：shy' }).waitFor();
+    await call.locator('.companion-avatar[data-intensity="0.7"]').waitFor();
     await until(
       () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
       (said) => said.includes('肩膀拍拍。'),
@@ -920,6 +937,17 @@ try {
       );
       const beforeVrmBody = prompts.length;
       await page.evaluate(() => window.said.splice(0));
+      // One short line: poll the canvas, because the open-mouth shape can
+      // disappear before a locator wait notices it.
+      const sawVrmBodyShape = until(
+        () =>
+          call
+            .locator('canvas')
+            .evaluate((el) => el.dataset.shape ?? '')
+            .catch(() => ''),
+        (shape) => Boolean(shape),
+        { label: `${name}: VRM body touch shows a mouth shape` }
+      );
       const bodyBox = await canvas.boundingBox();
       assert.ok(bodyBox, 'VRM canvas is on screen for a body touch');
       await canvas.click({
@@ -933,6 +961,10 @@ try {
         Boolean,
         { label: `${name}: VRM body touch is sent` }
       );
+      await call.locator('.companion-line').getByText('肩膀拍拍。').waitFor();
+      await sawVrmBodyShape;
+      await call.getByRole('img', { name: '角色，表情：shy' }).waitFor();
+      await call.locator('canvas[data-intensity="0.7"]').waitFor();
       await until(
         () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
         (said) => said.includes('肩膀拍拍。'),
