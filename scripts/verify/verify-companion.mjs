@@ -47,7 +47,7 @@ const provider = createHttpServer(async (req, res) => {
   // A slow reply, to type more while she answers.
   if (asked.includes('慢慢想')) await new Promise((r) => setTimeout(r, 2500));
   const content = asked.includes('一陣子沒說話')
-    ? '[happy] 你還在嗎？'
+    ? '[happy] 你還在嗎？[動作：歪頭]'
     : asked.includes('摸了摸你的頭')
       ? '[happy] 嘿嘿，好舒服。我們去看櫻花吧！[場景：櫻花][動作：點頭]'
       : '[shy] 麻糬好可愛！[記住：養了一隻貓叫麻糬]';
@@ -501,10 +501,12 @@ try {
     // locator wait notices data-shape.
     const sawQuietSvgShape = until(
       () =>
-        quietOn
-          .locator('.companion-avatar [data-shape]')
-          .evaluate((el) => el.getAttribute('data-shape') ?? '')
-          .catch(() => ''),
+        page.evaluate(
+          () =>
+            document
+              .querySelector('.companion-avatar [data-shape]')
+              ?.getAttribute('data-shape') ?? ''
+        ),
       (shape) => Boolean(shape),
       { label: `${name}: quiet talk shows a mouth shape` }
     );
@@ -514,8 +516,10 @@ try {
       { label: `${name}: quiet talk starts after the delay` }
     );
     await quietOn.locator('.companion-line').getByText('你還在嗎？').waitFor();
-    await quietOn.locator('.companion-avatar[data-intensity="0.7"]').waitFor();
     await sawQuietSvgShape;
+    await quietOn.locator('.companion-avatar[data-intensity="0.7"]').waitFor();
+    await quietOn.locator('.companion-avatar [data-action="tilt"]').waitFor();
+    assert.doesNotMatch(await quietOn.innerText(), /動作|歪頭/);
     await until(
       () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
       (said) => said.includes('你還在嗎？'),
@@ -776,8 +780,10 @@ try {
         { label: `${name}: VRM quiet talk starts after the delay` }
       );
       await call.locator('.companion-line').getByText('你還在嗎？').waitFor();
-      await call.locator('canvas[data-intensity="0.7"]').waitFor();
       await sawQuietShape;
+      await call.locator('canvas[data-intensity="0.7"]').waitFor();
+      await call.locator('canvas[data-action="tilt"]').waitFor();
+      assert.doesNotMatch(await call.innerText(), /動作|歪頭/);
       await until(
         () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
         (said) => said.includes('你還在嗎？'),
