@@ -4,6 +4,7 @@ import { uniqueId } from '../browser-utils';
 import type { Entry } from '../finance-app-model';
 import { cleanAmount, dayText, money } from '../finance-app-model';
 import { aiRequest } from '../ServerSettings';
+import { postFile } from '../upload-file';
 import type { Shared } from './finance-types';
 import { InboxQueue } from './InboxQueue';
 import { type Answer, LedgerAnswer } from './LedgerAnswer';
@@ -41,9 +42,9 @@ export async function attachReceipt(
   file: File
 ) {
   const upload = await receiptFile(file);
-  const response = await fetch(
+  const response = await postFile(
     `/api/workspace/finance/receipts/upload?${new URLSearchParams({ workspace, transactionId, name: upload.name })}`,
-    { method: 'POST', body: upload }
+    upload
   );
   if (!response.ok) {
     const data = await response.json().catch(() => undefined);

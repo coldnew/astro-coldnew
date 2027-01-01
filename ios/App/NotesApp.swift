@@ -56,6 +56,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
     UNUserNotificationCenter.current().delegate = self
+    MainActor.assumeIsolated {
+      Uploads.shared.reconnect()
+      FileUploads.shared.reconnect()
+    }
     return true
   }
 
@@ -92,8 +96,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     completionHandler: @escaping () -> Void
   ) {
     MainActor.assumeIsolated {
-      Uploads.shared.wakeDone = completionHandler
-      Uploads.shared.reconnect()
+      if identifier == FileUploads.sessionId {
+        FileUploads.shared.wakeDone = completionHandler
+        FileUploads.shared.reconnect()
+      } else {
+        Uploads.shared.wakeDone = completionHandler
+        Uploads.shared.reconnect()
+      }
     }
   }
 }

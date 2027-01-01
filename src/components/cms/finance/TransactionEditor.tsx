@@ -6,6 +6,7 @@ import {
   type Entry,
   STATUS_LABELS,
 } from '../finance-app-model';
+import { postFile } from '../upload-file';
 import type { Overview } from './finance-types';
 import { receiptFile } from './receipt-photo';
 import { message, type useFinance } from './use-finance';
@@ -134,9 +135,9 @@ export function TransactionEditor({
   const uploadReceipt = async (original: File) => {
     // Photos are stored shrunk (receipt-photo.ts), not as originals.
     const file = await receiptFile(original);
-    const response = await fetch(
+    const response = await postFile(
       `/api/workspace/finance/receipts/upload?${new URLSearchParams({ workspace, transactionId: entry.id, name: file.name })}`,
-      { method: 'POST', body: file }
+      file
     );
     const data = await response.json();
     if (!response.ok) return onError(data.error || '收據上傳失敗');

@@ -328,6 +328,7 @@ import {
 import { pickAllBlocks } from './touch-block-selection';
 import { extendTouchTextSelection } from './touch-text-selection';
 import { requestTrash } from './trash-client';
+import { postFileJson } from './upload-file';
 import { NEW_CHAT, useAiChats, useAiDrawerChat } from './use-ai-chats';
 import { useContextAnnotations } from './use-context-annotations';
 import { useDailyMonth } from './use-daily-month';
@@ -5468,9 +5469,10 @@ export function CmsApp() {
       workspaceId: form.workspaceId,
       name: file.name,
     });
-    const payload = await fetchJson<{ file: UploadedFile }>(
+    const payload = await postFileJson<{ file: UploadedFile }>(
       `/api/workspace/upload/file?${query}`,
-      { method: 'POST', body: file }
+      file,
+      true
     );
     return payload.file;
   };

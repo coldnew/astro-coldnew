@@ -1,11 +1,239 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
 import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { ATTACHMENT_EXTENSIONS } from '../content/attachment-types.mjs';
 import { writeAttachment } from '../content/attachment-write.mjs';
 import { ContentError } from '../content/content-store.mjs';
+import { TRANSCODE_EXTENSIONS } from '../content/video-transcode.mjs';
 import { parseJsonObject } from './json-body.mjs';
+import { PASS } from './route-table.mjs';
+
+const CHUNK_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_CHUNK_BYTES = 8 * 1024 * 1024;
+const CHUNK_IDLE_MS = 24 * 60 * 60 * 1000;
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
+const CHUNK_ROOT = path.join(os.tmpdir(), 'notes-upload-chunks');
+
+/**
+ * @typedef {{
+ *   dir: string,
+ *   file: string,
+ *   size: number,
+ *   received: number,
+ *   result?: unknown,
+ *   timer: ReturnType<typeof setTimeout>,
+ *   writing: Promise<void>,
+ * }} ChunkSession
+ */
+/** @type {Map<string, ChunkSession>} */
+const chunkSessions = new Map();
+
+/** @param {string} id */
+function sessionDir(id) {
+  return path.join(CHUNK_ROOT, id);
+}
+
+/**
+ * @param {ChunkSession} session
+ */
+async function saveMeta(session) {
+  await writeFile(
+    path.join(session.dir, 'meta.json'),
+    JSON.stringify({
+      size: session.size,
+      received: session.received,
+      result: session.result,
+    })
+  );
+}
+
+/** @param {string} id */
+function dropSession(id) {
+  const session = chunkSessions.get(id);
+  if (!session) return;
+  chunkSessions.delete(id);
+  clearTimeout(session.timer);
+  void rm(session.dir, { recursive: true, force: true });
+}
+
+/**
+ * @param {string} id
+ * @param {ChunkSession} session
+ */
+function touchSession(id, session) {
+  clearTimeout(session.timer);
+  session.timer = setTimeout(() => dropSession(id), CHUNK_IDLE_MS);
+  session.timer.unref?.();
+}
+
+/**
+ * @param {string} id
+ * @returns {Promise<ChunkSession | undefined>}
+ */
+async function loadSession(id) {
+  const current = chunkSessions.get(id);
+  if (current) return current;
+  const dir = sessionDir(id);
+  try {
+    const meta = JSON.parse(
+      await readFile(path.join(dir, 'meta.json'), 'utf8')
+    );
+    if (
+      !meta ||
+      typeof meta.size !== 'number' ||
+      typeof meta.received !== 'number'
+    )
+      return;
+    /** @type {ChunkSession} */
+    const session = {
+      dir,
+      file: path.join(dir, 'body'),
+      size: meta.size,
+      received: meta.received,
+      result: meta.result,
+      timer: setTimeout(() => dropSession(id), CHUNK_IDLE_MS),
+      writing: Promise.resolve(),
+    };
+    session.timer.unref?.();
+    chunkSessions.set(id, session);
+    return session;
+  } catch {
+    return;
+  }
+}
+
+/**
+ * @param {string} id
+ * @returns {Promise<{ received: number, size: number } | { file: unknown } | undefined>}
+ */
+async function chunkStatus(id) {
+  const session = await loadSession(id);
+  if (!session) return;
+  touchSession(id, session);
+  if (session.result) return { file: session.result };
+  return { received: session.received, size: session.size };
+}
+
+/**
+ * @param {string} id
+ * @param {unknown} file
+ */
+async function finishSession(id, file) {
+  const session = chunkSessions.get(id);
+  if (!session) return;
+  session.result = file;
+  await saveMeta(session);
+  await rm(session.file, { force: true });
+  touchSession(id, session);
+}
+
+/**
+ * @param {import('node:http').IncomingMessage} req
+ * @param {number} limit
+ */
+async function readChunk(req, limit) {
+  /** @type {Buffer[]} */
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit)
+      throw new ContentError(`檔案超過 ${limit / 1024 / 1024} MB 上限`, 413);
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+/**
+ * A normal upload is the request itself. A chunked upload (`upload`,
+ * `offset`, `size`) is written to a temp file and handed on when complete.
+ *
+ * @param {import('node:http').IncomingMessage} req
+ * @param {URLSearchParams} params
+ * @returns {Promise<{ pending: true, received: number } | { result: unknown } | { id?: string, req: import('node:http').IncomingMessage | import('node:fs').ReadStream }>}
+ */
+async function assembleChunk(req, params) {
+  const id = params.get('upload');
+  if (!id) return { req };
+  if (!CHUNK_ID.test(id)) throw new ContentError('上傳識別無效');
+  const offsetText = params.get('offset');
+  const sizeText = params.get('size');
+  if (
+    offsetText == null ||
+    sizeText == null ||
+    !/^\d+$/.test(offsetText) ||
+    !/^\d+$/.test(sizeText)
+  )
+    throw new ContentError('上傳分段無效');
+  const offset = Number(offsetText);
+  const size = Number(sizeText);
+  if (size < 1) throw new ContentError('檔案是空的', 400);
+  const extension = path.extname(params.get('name') || '').toLowerCase();
+  const limit = TRANSCODE_EXTENSIONS.has(extension)
+    ? MAX_VIDEO_BYTES
+    : MAX_FILE_BYTES;
+  if (size > limit)
+    throw new ContentError(`檔案超過 ${limit / 1024 / 1024} MB 上限`, 413);
+
+  const bytes = await readChunk(req, Math.min(limit, MAX_CHUNK_BYTES));
+  if (!bytes.length) throw new ContentError('檔案是空的', 400);
+  if (offset + bytes.length > size)
+    throw new ContentError('上傳分段超出檔案大小');
+
+  let session = await loadSession(id);
+  if (session?.result) return { result: { file: session.result } };
+  if (!session) {
+    if (offset !== 0) throw new ContentError('上傳分段順序不對');
+    const dir = sessionDir(id);
+    await mkdir(dir, { recursive: true });
+    session = {
+      dir,
+      file: path.join(dir, 'body'),
+      size,
+      received: 0,
+      timer: setTimeout(() => dropSession(id), CHUNK_IDLE_MS),
+      writing: Promise.resolve(),
+    };
+    session.timer.unref?.();
+    chunkSessions.set(id, session);
+  }
+  if (session.size !== size) throw new ContentError('上傳分段大小不符');
+
+  const current = session;
+  const write = current.writing.then(async () => {
+    if (chunkSessions.get(id) !== current)
+      throw new ContentError('上傳分段已失效');
+    if (current.result) return;
+    // A retry of bytes already stored: keep going from `received`.
+    if (offset + bytes.length <= current.received) return;
+    if (current.received !== offset) throw new ContentError('上傳分段順序不對');
+    const handle = await open(current.file, offset === 0 ? 'w' : 'r+');
+    try {
+      await handle.write(bytes, 0, bytes.length, offset);
+    } finally {
+      await handle.close();
+    }
+    current.received += bytes.length;
+    await saveMeta(current);
+  });
+  current.writing = write.then(
+    () => {},
+    () => {}
+  );
+  await write;
+  touchSession(id, current);
+
+  if (current.result) return { result: { file: current.result } };
+  if (current.received < size)
+    return { pending: true, received: current.received };
+  return { id, req: createReadStream(current.file) };
+}
 
 /**
  * Attachment uploads: offline-queued attachments checked by digest, any
@@ -111,13 +339,39 @@ export function createUploadRoutes({
       },
     },
     {
+      method: 'GET',
+      path: '/api/cms/upload/file',
+      handler: async ({ res, url }) => {
+        const id = url.searchParams.get('upload');
+        if (!id) return PASS;
+        if (!CHUNK_ID.test(id)) throw new ContentError('上傳識別無效');
+        const status = await chunkStatus(id);
+        if (!status) throw new ContentError('找不到這次上傳', 404);
+        sendJson(res, 200, status);
+      },
+    },
+    {
       method: 'POST',
       path: '/api/cms/upload/file',
       handler: async ({ req, res, url }) => {
-        sendJson(res, 200, {
-          file: await uploadFile(req, Object.fromEntries(url.searchParams)),
-        });
-        return;
+        const assembled = await assembleChunk(req, url.searchParams);
+        if ('pending' in assembled) {
+          sendJson(res, 200, {
+            pending: true,
+            received: assembled.received,
+          });
+          return;
+        }
+        if ('result' in assembled) {
+          sendJson(res, 200, assembled.result);
+          return;
+        }
+        const file = await uploadFile(
+          /** @type {import('node:http').IncomingMessage} */ (assembled.req),
+          Object.fromEntries(url.searchParams)
+        );
+        if (assembled.id) await finishSession(assembled.id, file);
+        sendJson(res, 200, { file });
       },
     },
     {

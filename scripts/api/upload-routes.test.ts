@@ -432,6 +432,76 @@ test('POST upload/offline verifies the digest and the page before writing', asyn
   ).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
+test('POST upload/file assembles ArrayBuffer chunks before storing', async () => {
+  const f = await setup();
+  const upload = crypto.randomUUID();
+  const first = Buffer.from('hello ');
+  const second = Buffer.from('world');
+  const query = (offset: number) =>
+    `/api/cms/upload/file?${new URLSearchParams({
+      postPath: 'note.mdx',
+      name: 'chunk.txt',
+      upload,
+      offset: String(offset),
+      size: String(first.length + second.length),
+    })}`;
+  expect(await f.json('POST', query(0), first)).toEqual({
+    status: 200,
+    json: { pending: true, received: first.length },
+  });
+  expect(
+    await f.json(
+      'GET',
+      `/api/cms/upload/file?${new URLSearchParams({ upload })}`
+    )
+  ).toEqual({
+    status: 200,
+    json: { received: first.length, size: first.length + second.length },
+  });
+  // The same first chunk again keeps the session instead of starting over.
+  expect(await f.json('POST', query(0), first)).toEqual({
+    status: 200,
+    json: { pending: true, received: first.length },
+  });
+  await expect(
+    stat(path.join(f.pages, 'note/chunk.txt'))
+  ).rejects.toMatchObject({ code: 'ENOENT' });
+  const done = await f.json('POST', query(first.length), second);
+  expect(done.status).toBe(200);
+  expect(done.json.file).toMatchObject({
+    fileName: 'chunk.txt',
+    name: 'chunk.txt',
+    size: 11,
+  });
+  expect(await readFile(path.join(f.pages, 'note/chunk.txt'), 'utf8')).toBe(
+    'hello world'
+  );
+  // A retry of the last chunk returns the same stored file.
+  expect(await f.json('POST', query(first.length), second)).toEqual({
+    status: 200,
+    json: done.json,
+  });
+  expect(
+    await f.json(
+      'GET',
+      `/api/workspace/upload/file?${new URLSearchParams({ upload })}`
+    )
+  ).toEqual({ status: 200, json: done.json });
+  expect(
+    await f.json(
+      'POST',
+      `/api/cms/upload/file?${new URLSearchParams({
+        postPath: 'note.mdx',
+        name: 'chunk.txt',
+        upload: 'not-a-uuid',
+        offset: '0',
+        size: '1',
+      })}`,
+      Buffer.from('x')
+    )
+  ).toEqual({ status: 400, json: { error: '上傳識別無效' } });
+});
+
 test('upload routes match only POST on their exact paths and refuse cross-origin writes', async () => {
   const f = await setup();
   for (const route of [

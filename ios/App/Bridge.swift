@@ -50,6 +50,26 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       }
     case "uploaded":
       Task { @MainActor in replyHandler(Uploads.shared.finished(), nil) }
+    case "fileBegin":
+      guard let id = body["id"] as? String, let path = body["path"] as? String,
+        let size = (body["size"] as? NSNumber)?.intValue
+      else { return replyHandler(nil, "bad file") }
+      Task { @MainActor in
+        do { replyHandler(try FileUploads.shared.begin(id: id, path: path, size: size), nil) }
+        catch { replyHandler(nil, error.localizedDescription) }
+      }
+    case "fileSend":
+      guard let id = body["id"] as? String else { return replyHandler(nil, "bad file") }
+      Task { @MainActor in
+        do { replyHandler(try FileUploads.shared.send(id: id), nil) }
+        catch { replyHandler(nil, error.localizedDescription) }
+      }
+    case "fileStatus":
+      guard let id = body["id"] as? String else { return replyHandler(nil, "bad file") }
+      Task { @MainActor in
+        do { replyHandler(try FileUploads.shared.status(id: id), nil) }
+        catch { replyHandler(nil, error.localizedDescription) }
+      }
     case "billReminders":
       guard let items = body["items"] as? [[String: Any]] else { return replyHandler(nil, "no items") }
       Task { @MainActor in replyHandler(await Reminders.replace(items), nil) }

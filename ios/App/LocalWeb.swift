@@ -26,7 +26,9 @@ final class LocalWeb: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
 
   func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
     guard let url = task.request.url else { return }
-    if let file = Self.file(for: url.path) {
+    if url.path == "/native/file-chunk" {
+      keepChunk(task, url: url)
+    } else if let file = Self.file(for: url.path) {
       serve(file, to: task, url: url)
     } else if let photo = Self.photoPath(task.request), let file = Self.keptPhoto(photo) {
       serve(file, to: task, url: url, type: Self.type(of: photo))
@@ -62,6 +64,36 @@ final class LocalWeb: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
     return ext == "webmanifest"
       ? "application/manifest+json"
       : UTType(filenameExtension: ext)?.preferredMIMEType ?? "application/octet-stream"
+  }
+
+  /// The page copies a large file here in ArrayBuffer chunks; the App then
+  /// uploads it in the background. Not forwarded to the server.
+  private func keepChunk(_ task: WKURLSchemeTask, url: URL) {
+    let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+    let id = items?.first(where: { $0.name == "id" })?.value ?? ""
+    let offset = Int(items?.first(where: { $0.name == "offset" })?.value ?? "") ?? -1
+    var data = task.request.httpBody ?? Data()
+    if data.isEmpty, let stream = task.request.httpBodyStream {
+      data = Data(reading: stream)
+    }
+    Task { @MainActor in
+      do {
+        try FileUploads.shared.addChunk(id: id, offset: offset, data: data)
+        task.didReceive(
+          HTTPURLResponse(
+            url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "application/json"])!)
+        task.didReceive(Data(#"{"ok":true}"#.utf8))
+        task.didFinish()
+      } catch {
+        task.didReceive(
+          HTTPURLResponse(
+            url: url, statusCode: 400, httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "application/json"])!)
+        task.didReceive(Data(#"{"error":"chunk"}"#.utf8))
+        task.didFinish()
+      }
+    }
   }
 
   private func serve(_ file: URL, to task: WKURLSchemeTask, url: URL, type: String? = nil) {
