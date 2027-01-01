@@ -726,8 +726,40 @@ try {
         (said) => said.length === 2,
         { label: `${name}: VRM call still speaks both sentences` }
       );
+      await call.getByRole('button', { name: '掛斷' }).click();
+      await thread.getByRole('button', { name: '編輯伴侶' }).click();
+      await page
+        .getByRole('checkbox', { name: /通話安靜時她會先開口/ })
+        .check();
+      await page.getByLabel('安靜幾秒後開口').fill('1');
+      await page.getByLabel('連續最多幾句').fill('1');
+      await page.getByRole('button', { name: '儲存' }).click();
+      await thread.getByRole('button', { name: '打給若葉' }).click();
+      await call.locator(rendered).waitFor();
+      const vrmUnmute = call.getByRole('button', { name: '開啟聲音' });
+      if (await vrmUnmute.count()) await vrmUnmute.click();
+      await page.evaluate(() => window.said.splice(0));
+      await until(
+        () => Promise.resolve(prompts.at(-1) ?? ''),
+        (body) => currentAsk(body).includes('一陣子沒說話'),
+        { label: `${name}: VRM quiet talk starts after the delay` }
+      );
+      await call.locator('.companion-line').getByText('你還在嗎？').waitFor();
+      await call.locator('canvas[data-intensity="0.7"]').waitFor();
+      await until(
+        () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+        (said) => said.includes('你還在嗎？'),
+        { label: `${name}: VRM quiet talk still speaks` }
+      );
+      await call.getByRole('button', { name: '掛斷' }).click();
+      await thread.getByRole('button', { name: '編輯伴侶' }).click();
+      await page
+        .getByRole('checkbox', { name: /通話安靜時她會先開口/ })
+        .uncheck();
+      await page.getByRole('button', { name: '儲存' }).click();
+    } else {
+      await call.getByRole('button', { name: '掛斷' }).click();
     }
-    await call.getByRole('button', { name: '掛斷' }).click();
     await thread.getByRole('button', { name: '編輯伴侶' }).click();
     await renderer.selectOption('svg');
     await page.getByRole('button', { name: '儲存' }).click();
