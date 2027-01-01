@@ -126,7 +126,13 @@ const GUESSES = /** @type {[string, RegExp][]} */ ([
 /** @param {string} text */
 function guessEmotion(text) {
   for (const [emotion, pattern] of GUESSES) {
-    if (pattern.test(text)) return emotion;
+    const finder = new RegExp(pattern.source, `${pattern.flags}g`);
+    for (const match of text.matchAll(finder)) {
+      const before = match.index > 0 ? text[match.index - 1] : '';
+      // 「不喜歡」「別難過」 are not the face those words name.
+      if (before === '不' || before === '沒' || before === '別') continue;
+      return emotion;
+    }
   }
   return 'neutral';
 }
