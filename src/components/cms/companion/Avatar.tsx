@@ -5,14 +5,28 @@ export function Avatar({
   companionId,
   ...props
 }: AvatarProps & { companionId?: string }) {
-  return companionId && props.appearance?.renderer === 'vrm' ? (
-    <Avatar3D key={companionId} id={companionId} {...props} />
-  ) : (
-    <Avatar2D {...props} />
-  );
+  const renderer = props.appearance?.renderer;
+  if (renderer === 'vrm' && companionId) {
+    return (
+      <AvatarCanvas
+        key={`vrm-${companionId}`}
+        mode="vrm"
+        companionId={companionId}
+        {...props}
+      />
+    );
+  }
+  if (renderer === '3d') {
+    return <AvatarCanvas key="3d" mode="3d" {...props} />;
+  }
+  return <Avatar2D {...props} />;
 }
 
-function Avatar3D({ id, ...props }: AvatarProps & { id: string }) {
+function AvatarCanvas({
+  mode,
+  companionId,
+  ...props
+}: AvatarProps & { mode: '3d' | 'vrm'; companionId?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const current = useRef(props);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>(
@@ -29,15 +43,28 @@ function Avatar3D({ id, ...props }: AvatarProps & { id: string }) {
       controller.abort();
       setStatus('failed');
     };
-    import('./avatar-vrm')
-      .then(async ({ showVrm }) => {
+    const start = async () => {
+      if (signal.aborted || !canvas.current) return;
+      if (mode === 'vrm' && companionId) {
+        const { showVrm } = await import('./avatar-vrm');
         if (signal.aborted || !canvas.current) return;
-        await showVrm(canvas.current, id, () => current.current, signal, fail);
-        if (!signal.aborted) setStatus('ready');
-      })
-      .catch(fail);
+        await showVrm(
+          canvas.current,
+          companionId,
+          () => current.current,
+          signal,
+          fail
+        );
+      } else {
+        const { showBuiltIn3D } = await import('./avatar-3d');
+        if (signal.aborted || !canvas.current) return;
+        showBuiltIn3D(canvas.current, () => current.current, signal, fail);
+      }
+      if (!signal.aborted) setStatus('ready');
+    };
+    start().catch(fail);
     return () => controller.abort();
-  }, [id]);
+  }, [mode, companionId]);
 
   const strength =
     props.emotion === 'neutral'

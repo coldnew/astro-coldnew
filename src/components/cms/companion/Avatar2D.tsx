@@ -16,7 +16,7 @@ export type Appearance = {
   hairColor: string;
   eyeColor: string;
   skin: string;
-  renderer: 'svg' | 'vrm';
+  renderer: 'svg' | '3d' | 'vrm';
   outfit: 'vneck' | 'hoodie' | 'sailor';
   outfitColor: string;
   accessory: 'heart' | 'ribbon' | 'glasses' | 'flower' | 'none';

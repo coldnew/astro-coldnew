@@ -1083,20 +1083,97 @@ try {
       path.join(fixture.root, 'companion', '.trash')
     );
     assert.ok(trashed.length >= 1, `${name}: deleted companion kept in .trash`);
-    // A private VRM loads only in the preview or a call. Text stays usable
-    // with a broken file, and headless engines without WebGL keep the SVG.
+    // Built-in 3D and VRM load only in the preview or a call. Text stays
+    // usable with a broken file, and headless engines without WebGL keep SVG.
     assert.equal(
       await page.evaluate(() =>
         performance
           .getEntriesByType('resource')
-          .some((r) => r.name.includes('avatar-vrm-'))
+          .some((r) => /avatar-(?:3d|vrm)-/.test(r.name))
       ),
       false
     );
+    const webgl = await page.evaluate(() =>
+      Boolean(document.createElement('canvas').getContext('webgl2'))
+    );
+    if (name === 'chromium') assert.ok(webgl, 'Chromium must exercise WebGL');
+    const rendered = webgl
+      ? '.companion-vrm[data-status="ready"] canvas'
+      : '.companion-vrm[data-status="failed"] svg';
+
+    // Built-in 3D works out of the box without any avatar.vrm file, mirrors
+    // appearance edits live, and handles touch/expression/action/mouth on call.
+    await thread.getByRole('button', { name: '編輯伴侶' }).click();
+    const renderer = page.getByRole('combobox', { name: '角色類型' });
+    await renderer.selectOption('3d');
+    await page.locator(rendered).waitFor();
+    if (webgl) {
+      await page
+        .getByRole('combobox', { name: '髮型' })
+        .selectOption('ponytail');
+      await page
+        .getByRole('combobox', { name: '服裝款式' })
+        .selectOption('hoodie');
+      await page
+        .getByRole('combobox', { name: '配件' })
+        .selectOption('glasses');
+      await page
+        .locator(
+          '.companion-editor-preview canvas[data-hair="ponytail"][data-outfit="hoodie"][data-accessory="glasses"]'
+        )
+        .waitFor();
+    }
+    await page.getByRole('button', { name: '儲存' }).click();
+    await thread.getByRole('button', { name: '打給若葉' }).click();
+    await call.locator(rendered).waitFor();
+    if (webgl) {
+      const unmute = call.getByRole('button', { name: '開啟聲音' });
+      if (await unmute.count()) await unmute.click();
+      await page.evaluate(() => window.said.splice(0));
+      const before3dPat = prompts.length;
+      const canvas = call.locator('canvas');
+      const box = await canvas.boundingBox();
+      assert.ok(box, 'built-in 3D canvas is on screen');
+      const saw3dShape = until(
+        () => canvas.evaluate((el) => el.dataset.shape ?? '').catch(() => ''),
+        Boolean,
+        { label: `${name}: built-in 3D head touch shows a mouth shape` }
+      );
+      await canvas.click({
+        position: { x: box.width / 2, y: box.height * 0.17 },
+      });
+      await call
+        .locator('.companion-line')
+        .getByText('嘿嘿，好舒服。')
+        .waitFor();
+      await call.getByRole('img', { name: '角色，表情：happy' }).waitFor();
+      await call.locator('canvas[data-intensity="1.0"]').waitFor();
+      await call.locator('canvas[data-action="nod"]').waitFor();
+      await saw3dShape;
+      assert.ok(
+        prompts
+          .slice(before3dPat)
+          .some((body) => currentAsk(body).includes('摸了摸你的頭')),
+        '3D pat reaches the model'
+      );
+      await until(
+        () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+        (said) => said.length === 2,
+        { label: `${name}: built-in 3D call speaks both sentences` }
+      );
+      await page.evaluate(() => window.said.splice(0));
+      await call.getByRole('button', { name: '掛斷' }).click();
+      assert.ok(
+        (await page.evaluate(() => window.said)).includes('<cancel>'),
+        'built-in 3D hang-up stops speaking'
+      );
+    } else {
+      await call.getByRole('button', { name: '掛斷' }).click();
+    }
+
     const avatar = path.join(fixture.root, 'companion', 'wakaba', 'avatar.vrm');
     await writeFile(avatar, 'broken');
     await thread.getByRole('button', { name: '編輯伴侶' }).click();
-    const renderer = page.getByRole('combobox', { name: '角色類型' });
     await renderer.selectOption('vrm');
     await page.getByText(/無法顯示 3D 角色/).waitFor();
     await page
@@ -1105,13 +1182,6 @@ try {
     await renderer.selectOption('svg');
     await writeFile(avatar, testVrm());
     await renderer.selectOption('vrm');
-    const webgl = await page.evaluate(() =>
-      Boolean(document.createElement('canvas').getContext('webgl2'))
-    );
-    if (name === 'chromium') assert.ok(webgl, 'Chromium must exercise WebGL');
-    const rendered = webgl
-      ? '.companion-vrm[data-status="ready"] canvas'
-      : '.companion-vrm[data-status="failed"] svg';
     await page.locator(rendered).waitFor();
     await page.getByRole('button', { name: '儲存' }).click();
     await thread.getByRole('button', { name: '打給若葉' }).click();

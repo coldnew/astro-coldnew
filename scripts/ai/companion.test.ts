@@ -61,6 +61,7 @@ test('cleanLook keeps known choices and colors only', () => {
     cleanLook({ hair: 'bob', hairColor: '#FF0000', accessory: 'crown', x: 1 })
   ).toMatchObject({ hair: 'bob', hairColor: '#ff0000', accessory: 'heart' });
   expect(cleanLook({ renderer: 'https://example.com' }).renderer).toBe('svg');
+  expect(cleanLook({ renderer: '3d' }).renderer).toBe('3d');
   expect(cleanLook({ renderer: 'vrm' }).renderer).toBe('vrm');
   expect(cleanLook({ outfit: 'hoodie' }).outfit).toBe('hoodie');
   expect(cleanLook({ outfit: 'other' }).outfit).toBe('vneck');

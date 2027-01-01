@@ -329,22 +329,21 @@ export function CompanionEditor({
 
           <h2 className="companion-group-title">外觀</h2>
           <fieldset className="companion-group">
-            {draft.id && (
-              <label>
-                <span>角色類型</span>
-                <select
-                  value={draft.look.renderer}
-                  onChange={(event) =>
-                    look({
-                      renderer: event.target.value as Appearance['renderer'],
-                    })
-                  }
-                >
-                  <option value="svg">2D 插畫</option>
-                  <option value="vrm">3D 角色（VRM）</option>
-                </select>
-              </label>
-            )}
+            <label>
+              <span>角色類型</span>
+              <select
+                value={draft.look.renderer}
+                onChange={(event) =>
+                  look({
+                    renderer: event.target.value as Appearance['renderer'],
+                  })
+                }
+              >
+                <option value="svg">2D 插畫</option>
+                <option value="3d">3D 角色（內建）</option>
+                {draft.id && <option value="vrm">3D 角色（VRM）</option>}
+              </select>
+            </label>
             <label>
               <span>髮型</span>
               <select

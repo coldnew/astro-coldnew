@@ -56,7 +56,7 @@ export const DEFAULT_LOOK = {
   accessory: 'heart',
 };
 const LOOK_CHOICES = /** @type {Record<string, string[]>} */ ({
-  renderer: ['svg', 'vrm'],
+  renderer: ['svg', '3d', 'vrm'],
   outfit: ['vneck', 'hoodie', 'sailor'],
   hair: ['long', 'bob', 'twintails', 'ponytail', 'short'],
   accessory: ['heart', 'ribbon', 'glasses', 'flower', 'none'],
