@@ -186,10 +186,10 @@ try {
       .locator('.companion-bubble[data-role="assistant"]')
       .last();
     await coming.getByText('麻糬好可愛！', { exact: true }).waitFor();
-    assert.equal(
-      await thread.locator('.companion-typing').count(),
-      0,
-      `${name}: the streamed words replace the typing dots`
+    await until(
+      () => thread.locator('.companion-typing').count(),
+      (count) => count === 0,
+      { label: `${name}: the streamed words replace the typing dots` }
     );
     assert.doesNotMatch(await coming.innerText(), /\[|記住/);
     await thread.locator('.companion-streaming').waitFor({ state: 'detached' });
@@ -283,15 +283,38 @@ try {
       (await page.evaluate(() => window.said)).includes('<cancel>'),
       'mute stops her speaking'
     );
+    await call.getByRole('button', { name: '開啟聲音' }).click();
+    await page.evaluate(() => window.said.splice(0));
+    await until(
+      () => call.getByRole('button', { name: '按住說話' }).isEnabled(),
+      Boolean,
+      { label: `${name}: call ready after mute` }
+    );
+    const beforeUnmutePat = prompts.length;
+    await call
+      .locator('[data-touch="head"]')
+      .click({ position: { x: 60, y: 40 }, force: true });
+    await until(
+      () =>
+        prompts
+          .slice(beforeUnmutePat)
+          .some((body) => currentAsk(body).includes('摸了摸你的頭')),
+      Boolean,
+      { label: `${name}: unmute pat is sent` }
+    );
+    await until(
+      () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+      (said) => said.includes('嘿嘿，好舒服。'),
+      { label: `${name}: unmute still speaks` }
+    );
     // The reply's [場景：櫻花] is drawn behind her, never shown as text.
     await call.locator('.companion-stage[data-scene="櫻花"]').waitFor();
     assert.doesNotMatch(await call.innerText(), /場景/);
-    assert.match(prompts.at(-1), /現在是通話/, 'told it is a call');
-    assert.match(
-      prompts.at(-1),
-      /養了一隻貓叫麻糬/,
-      'memory reaches the model'
-    );
+    const lastCallAsk =
+      prompts.findLast((body) => currentAsk(body).includes('摸了摸你的頭')) ??
+      '';
+    assert.match(lastCallAsk, /現在是通話/, 'told it is a call');
+    assert.match(lastCallAsk, /養了一隻貓叫麻糬/, 'memory reaches the model');
     await call.getByRole('button', { name: '掛斷' }).click();
     // Back in the thread the call is one item that opens to its turns.
     const record = thread.locator('.companion-call-record');
@@ -507,6 +530,7 @@ try {
     await quietOn.getByRole('timer').waitFor();
     const quietUnmute = quietOn.getByRole('button', { name: '開啟聲音' });
     if (await quietUnmute.count()) await quietUnmute.click();
+    const beforeQuietOn = prompts.length;
     await page.evaluate(() => window.said.splice(0));
     // One short line: poll the SVG mouth, because it can close before a
     // locator wait notices data-shape.
@@ -522,8 +546,11 @@ try {
       { label: `${name}: quiet talk shows a mouth shape` }
     );
     await until(
-      () => Promise.resolve(prompts.at(-1) ?? ''),
-      (body) => currentAsk(body).includes('一陣子沒說話'),
+      () =>
+        prompts
+          .slice(beforeQuietOn)
+          .some((body) => currentAsk(body).includes('一陣子沒說話')),
+      Boolean,
       { label: `${name}: quiet talk starts after the delay` }
     );
     await quietOn.locator('.companion-line').getByText('你還在嗎？').waitFor();
@@ -778,6 +805,7 @@ try {
       await call.locator(rendered).waitFor();
       const vrmUnmute = call.getByRole('button', { name: '開啟聲音' });
       if (await vrmUnmute.count()) await vrmUnmute.click();
+      const beforeVrmQuiet = prompts.length;
       await page.evaluate(() => window.said.splice(0));
       // One short line: poll the canvas, because the open-mouth shape can
       // disappear before a locator wait notices it.
@@ -791,8 +819,11 @@ try {
         { label: `${name}: VRM quiet talk shows a mouth shape` }
       );
       await until(
-        () => Promise.resolve(prompts.at(-1) ?? ''),
-        (body) => currentAsk(body).includes('一陣子沒說話'),
+        () =>
+          prompts
+            .slice(beforeVrmQuiet)
+            .some((body) => currentAsk(body).includes('一陣子沒說話')),
+        Boolean,
         { label: `${name}: VRM quiet talk starts after the delay` }
       );
       await call.locator('.companion-line').getByText('你還在嗎？').waitFor();
