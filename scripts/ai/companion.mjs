@@ -3,12 +3,15 @@ import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import {
   appendFile,
+  link,
+  lstat,
   mkdir,
   open,
   readdir,
   readFile,
   realpath,
   rename,
+  rm,
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
@@ -18,6 +21,59 @@ import { diaryToday } from '../../src/lib/date-mention.ts';
 import { ContentError } from '../content/content-errors.mjs';
 import { stringifyNote } from '../content/note-paths.mjs';
 import { parseChat, serializeChat } from './chat-store.mjs';
+
+export const MAX_AVATAR_BYTES = 64 * 1024 * 1024;
+const MAX_VRM_JSON_BYTES = 8 * 1024 * 1024;
+
+/** @param {Buffer} header @param {number} size */
+function validateAvatarHeader(header, size) {
+  if (
+    header.toString('ascii', 0, 4) !== 'glTF' ||
+    header.readUInt32LE(4) !== 2 ||
+    header.readUInt32LE(8) !== size
+  )
+    throw new ContentError('角色檔案格式錯誤');
+}
+
+/** @param {import('node:fs/promises').FileHandle} handle @param {number} size */
+async function validateVrm(handle, size) {
+  const header = Buffer.alloc(20);
+  await handle.read(header, 0, header.length, 0);
+  validateAvatarHeader(header, size);
+  const length = header.readUInt32LE(12);
+  if (
+    !length ||
+    length % 4 ||
+    length + 20 > size ||
+    header.readUInt32LE(16) !== 0x4e4f534a
+  )
+    throw new ContentError('角色檔案格式錯誤');
+  if (length > MAX_VRM_JSON_BYTES)
+    throw new ContentError('VRM 的模型描述超過 8 MiB 上限', 413);
+  const json = Buffer.alloc(length);
+  const { bytesRead } = await handle.read(json, 0, length, 20);
+  let model;
+  try {
+    model = JSON.parse(json.toString('utf8', 0, bytesRead));
+  } catch {
+    throw new ContentError('角色檔案格式錯誤');
+  }
+  if (!model?.extensions?.VRMC_vrm && !model?.extensions?.VRM)
+    throw new ContentError('請選擇 VRM 0.x 或 1.0 角色檔案');
+  for (const resources of [model.buffers, model.images]) {
+    if (resources === undefined) continue;
+    if (!Array.isArray(resources)) throw new ContentError('角色檔案格式錯誤');
+    if (
+      resources.some(
+        (resource) =>
+          resource?.uri !== undefined &&
+          (typeof resource.uri !== 'string' ||
+            !resource.uri.startsWith('data:'))
+      )
+    )
+      throw new ContentError('VRM 的貼圖與資源必須內嵌在檔案中');
+  }
+}
 
 /** What a character can show; the app draws each one. */
 export const EMOTIONS = [
@@ -359,38 +415,108 @@ export function createCompanions({
     );
   };
 
-  /** Only the companion's own regular, self-contained model. @param {string} id */
-  async function avatar(id) {
-    const file = path.join(folder(id), 'avatar.vrm');
+  /** @param {string} id */
+  async function avatarPath(id) {
+    const dir = folder(id);
     const expected = path.join(
       await realpath(path.dirname(root)),
       path.basename(root),
-      id,
-      'avatar.vrm'
+      id
     );
-    if ((await realpath(file).catch(() => '')) !== expected)
+    if ((await realpath(dir).catch(() => '')) !== expected)
+      throw new ContentError('找不到這位伴侶', 404);
+    return path.join(expected, 'avatar.vrm');
+  }
+
+  /** @param {string} file */
+  async function avatarExists(file) {
+    const info = await lstat(file).catch((error) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+    if (info && !info.isFile())
+      throw new ContentError('角色檔案不是一般檔案', 404);
+    return Boolean(info);
+  }
+
+  /** Only the companion's own regular model. @param {string} id */
+  async function avatar(id) {
+    const file = await avatarPath(id);
+    if (!(await avatarExists(file)))
       throw new ContentError('找不到角色檔案', 404);
     const handle = await open(
-      expected,
+      file,
       constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
     );
     try {
       const info = await handle.stat();
-      if (!info.isFile() || info.size > 64 * 1024 * 1024)
+      if (!info.isFile() || info.size > MAX_AVATAR_BYTES)
         throw new ContentError('角色檔案必須是 64 MiB 以內的 VRM');
       const header = Buffer.alloc(12);
       await handle.read(header, 0, 12, 0);
-      if (
-        header.toString('ascii', 0, 4) !== 'glTF' ||
-        header.readUInt32LE(4) !== 2 ||
-        header.readUInt32LE(8) !== info.size
-      )
-        throw new ContentError('角色檔案格式錯誤');
+      validateAvatarHeader(header, info.size);
       return { handle, size: info.size };
     } catch (error) {
       await handle.close();
       throw error;
     }
+  }
+
+  /** @param {string} id */
+  async function avatarStatus(id) {
+    return { present: await avatarExists(await avatarPath(id)) };
+  }
+
+  /** @param {string} file @param {string} id */
+  async function avatarTrash(file, id) {
+    const trash = path.join(path.dirname(path.dirname(file)), '.trash');
+    await mkdir(trash, { recursive: true });
+    if (!(await lstat(trash)).isDirectory())
+      throw new ContentError('無法開啟陪伴的垃圾桶');
+    return path.join(trash, `${id}-${randomUUID()}.vrm`);
+  }
+
+  /** @param {string} id @param {AsyncIterable<Buffer>} body */
+  function saveAvatar(id, body) {
+    return serial(id, async () => {
+      const file = await avatarPath(id);
+      await profile(id);
+      const replacing = await avatarExists(file);
+      const temp = `${file}.${randomUUID()}.tmp`;
+      const handle = await open(temp, 'wx+');
+      let size = 0;
+      try {
+        try {
+          await handle.writeFile(
+            (async function* () {
+              for await (const chunk of body) {
+                size += chunk.length;
+                if (size > MAX_AVATAR_BYTES)
+                  throw new ContentError('角色檔案超過 64 MiB 上限', 413);
+                yield chunk;
+              }
+            })()
+          );
+          await validateVrm(handle, size);
+        } finally {
+          await handle.close();
+        }
+        if (replacing) await link(file, await avatarTrash(file, id));
+        await rename(temp, file);
+        return { present: true };
+      } finally {
+        await rm(temp, { force: true });
+      }
+    });
+  }
+
+  /** @param {string} id */
+  function removeAvatar(id) {
+    return serial(id, async () => {
+      const file = await avatarPath(id);
+      if (await avatarExists(file))
+        await rename(file, await avatarTrash(file, id));
+      return { present: false };
+    });
   }
 
   /** Every companion; the first visit writes out 若葉. */
@@ -859,6 +985,9 @@ export function createCompanions({
     save,
     profile,
     avatar,
+    avatarStatus,
+    saveAvatar,
+    removeAvatar,
     memory,
     setMemory,
     summary: readSummary,

@@ -86,6 +86,13 @@ export function CompanionEditor({
   const [models, setModels] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [avatarPresent, setAvatarPresent] = useState<boolean>();
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState('');
+  const [avatarVersion, setAvatarVersion] = useState(0);
+  const avatarUrl = draft.id
+    ? `/api/companion/avatar?id=${encodeURIComponent(draft.id)}`
+    : undefined;
   const [mouth, setMouth] = useState(0);
   const [shape, setShape] = useState<Viseme>('aa');
   // 關於我 is shared by every companion; saved with her when it changed.
@@ -152,6 +159,58 @@ export function CompanionEditor({
       })
       .catch(() => setSummaryReady(true));
   }, [companion]);
+  useEffect(() => {
+    if (!draft.id || draft.look.renderer !== 'vrm') return;
+    const controller = new AbortController();
+    setAvatarPresent(undefined);
+    setAvatarError('');
+    fetchJson<{ present: boolean }>(
+      `/api/companion/avatar/status?id=${encodeURIComponent(draft.id)}`,
+      { signal: controller.signal, cache: 'no-store' }
+    )
+      .then(({ present }) => setAvatarPresent(present))
+      .catch((reason) => {
+        if (!controller.signal.aborted) setAvatarError(errorText(reason));
+      });
+    return () => controller.abort();
+  }, [draft.id, draft.look.renderer]);
+
+  const changeAvatar = async (file?: File) => {
+    if (!avatarUrl || avatarBusy) return;
+    setAvatarError('');
+    if (file && !/\.vrm$/i.test(file.name)) {
+      setAvatarError('請選擇 .vrm 檔案');
+      return;
+    }
+    if (file && file.size > 64 * 1024 * 1024) {
+      setAvatarError('角色檔案超過 64 MiB 上限');
+      return;
+    }
+    setAvatarBusy(true);
+    try {
+      const { present } = file
+        ? await fetchJson<{ present: boolean }>(avatarUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/octet-stream' },
+            body: file,
+          })
+        : await fetchJson<{ present: boolean }>(
+            '/api/companion/avatar/remove',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: draft.id }),
+            }
+          );
+      setAvatarPresent(present);
+      setAvatarVersion((version) => version + 1);
+    } catch (reason) {
+      setAvatarError(errorText(reason));
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
   const allowDiary = (allowed: boolean) => {
     setReadDiary(allowed);
     fetchJson('/api/companion/me', {
@@ -261,6 +320,7 @@ export function CompanionEditor({
         <button
           type="button"
           className="companion-text-button"
+          disabled={avatarBusy}
           onClick={onCancel}
         >
           取消
@@ -269,7 +329,7 @@ export function CompanionEditor({
         <button
           type="button"
           className="companion-text-button companion-strong"
-          disabled={saving || !draft.name.trim()}
+          disabled={saving || avatarBusy || !draft.name.trim()}
           onClick={() => void save()}
         >
           {saving ? '儲存中…' : '儲存'}
@@ -278,6 +338,7 @@ export function CompanionEditor({
       <div className="companion-editor-body">
         <div className="companion-editor-preview">
           <Avatar
+            key={avatarVersion}
             companionId={draft.id}
             emotion="happy"
             mouth={mouth}
@@ -333,6 +394,7 @@ export function CompanionEditor({
               <span>角色類型</span>
               <select
                 value={draft.look.renderer}
+                disabled={avatarBusy}
                 onChange={(event) =>
                   look({
                     renderer: event.target.value as Appearance['renderer'],
@@ -402,11 +464,51 @@ export function CompanionEditor({
           </fieldset>
 
           {draft.look.renderer === 'vrm' && (
-            <p className="companion-hint">
-              請把自備的 VRM（64 MiB 以內）放在{' '}
-              <code>workspace/companion/{draft.id}/avatar.vrm</code>。
-              髮型與服裝等設定用於 2D 頭像，3D 無法顯示時也會使用。
-            </p>
+            <>
+              <fieldset
+                className="companion-group"
+                disabled={saving || avatarBusy}
+              >
+                <label>
+                  <span>
+                    {avatarPresent ? '更換 VRM 檔案' : '上傳 VRM 檔案'}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".vrm"
+                    disabled={avatarPresent === undefined && !avatarError}
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = '';
+                      if (file) void changeAvatar(file);
+                    }}
+                  />
+                </label>
+                {avatarPresent && (
+                  <button
+                    type="button"
+                    className="companion-row-button companion-danger"
+                    onClick={() => void changeAvatar()}
+                  >
+                    移除 VRM 檔案
+                  </button>
+                )}
+              </fieldset>
+              {avatarBusy && (
+                <p className="companion-hint" role="status">
+                  處理 VRM 檔案中…
+                </p>
+              )}
+              {avatarError && (
+                <p className="companion-error" role="alert">
+                  {avatarError}
+                </p>
+              )}
+              <p className="companion-hint">
+                請選擇內嵌貼圖的 .vrm（最多 64
+                MiB）。檔案變更會立即套用，角色類型按「儲存」後生效。更換或移除的舊檔案會移到陪伴垃圾桶。
+              </p>
+            </>
           )}
           <h2 className="companion-group-title">聲音</h2>
           <fieldset className="companion-group">

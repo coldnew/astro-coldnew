@@ -2,13 +2,20 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  rm,
   symlink,
   writeFile,
 } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { cleanLook, createCompanions, parseReply } from './companion.mjs';
+import { testVrm } from '../lib/companion-vrm-fixture.mjs';
+import {
+  cleanLook,
+  createCompanions,
+  MAX_AVATAR_BYTES,
+  parseReply,
+} from './companion.mjs';
 
 test('parseReply: the face, the words and what to remember, tags never spoken', () => {
   expect(parseReply('[happy] 真的嗎？太好了！[記住：喜歡吃拉麵]')).toEqual({
@@ -311,4 +318,43 @@ test('avatars stay in their companion folder and must be binary glTF', async () 
   await expect(companions.avatar(other.id)).rejects.toMatchObject({
     status: 404,
   });
+});
+
+test('VRM uploads reject invalid and incomplete replacements without changing the current model', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'companion-avatar-'));
+  try {
+    const companions = createCompanions({
+      root,
+      generate: async () => ({ text: '' }),
+    });
+    const { id } = await companions.save({ name: 'VRM' });
+    const model = testVrm();
+    async function* body(bytes: Buffer) {
+      yield bytes;
+    }
+    expect(await companions.saveAvatar(id, body(model))).toEqual({
+      present: true,
+    });
+    await expect(
+      companions.saveAvatar(
+        id,
+        body(testVrm('https://example.invalid/model.bin'))
+      )
+    ).rejects.toThrow('貼圖與資源必須內嵌');
+    await expect(
+      companions.saveAvatar(id, body(Buffer.alloc(MAX_AVATAR_BYTES + 1)))
+    ).rejects.toMatchObject({ status: 413 });
+    async function* interrupted() {
+      yield model.subarray(0, 80);
+      throw new Error('upload interrupted');
+    }
+    await expect(companions.saveAvatar(id, interrupted())).rejects.toThrow(
+      'upload interrupted'
+    );
+    const dir = path.join(root, id);
+    expect(await readFile(path.join(dir, 'avatar.vrm'))).toEqual(model);
+    expect((await readdir(dir)).sort()).toEqual(['avatar.vrm', 'profile.md']);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

@@ -1,12 +1,13 @@
 // @ts-check
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { createCompanions } from '../ai/companion.mjs';
+import { createCompanions, MAX_AVATAR_BYTES } from '../ai/companion.mjs';
 import {
   readTtsSettings,
   synthesizeSpeech,
   writeTtsSettings,
 } from '../ai/companion-tts.mjs';
+import { ContentError } from '../content/content-errors.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /** Marks a reply already written as a stream. */
@@ -122,6 +123,44 @@ export function createCompanionRoutes({
           await handle.close();
         }
       },
+    },
+    {
+      method: 'GET',
+      path: '/api/companion/avatar/status',
+      handler: async ({ res, url }) => {
+        res.setHeader('Cache-Control', 'private, no-store');
+        sendJson(
+          res,
+          200,
+          await companions.avatarStatus(url.searchParams.get('id') ?? '')
+        );
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/companion/avatar',
+      handler: async ({ req, res, url }) => {
+        if (req.headers['content-type'] !== 'application/octet-stream')
+          throw new ContentError('請上傳 VRM 檔案', 415);
+        if (Number(req.headers['content-length']) > MAX_AVATAR_BYTES)
+          throw new ContentError('角色檔案超過 64 MiB 上限', 413);
+        sendJson(
+          res,
+          200,
+          await companions.saveAvatar(
+            url.searchParams.get('id') ?? '',
+            req.iterator({ destroyOnReturn: false })
+          )
+        );
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/companion/avatar/remove',
+      handler: ({ req, res }) =>
+        post(req, res, (payload) =>
+          companions.removeAvatar(String(payload.id ?? ''))
+        ),
     },
     {
       // One companion's day (today without ?day), the days and memories.

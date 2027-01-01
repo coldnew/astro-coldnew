@@ -113,7 +113,7 @@ try {
       localStorage.setItem('companion-muted', '1');
       // A speech engine that only writes down what she would say.
       const said = [];
-      Object.assign(window, { said });
+      Object.assign(window, { said, speechMs: 400 });
       window.SpeechSynthesisUtterance = class {
         constructor(text) {
           this.text = text;
@@ -135,7 +135,7 @@ try {
           cancel: () => said.push('<cancel>'),
           speak: (line) => {
             said.push(line.text);
-            setTimeout(() => line.onend?.(), 400);
+            setTimeout(() => line.onend?.(), window.speechMs);
           },
         },
       });
@@ -1129,7 +1129,11 @@ try {
     if (webgl) {
       const unmute = call.getByRole('button', { name: '開啟聲音' });
       if (await unmute.count()) await unmute.click();
-      await page.evaluate(() => window.said.splice(0));
+      await page.evaluate(() => {
+        window.said.splice(0);
+        // Software WebGL can need several frames to show the mouth.
+        window.speechMs = 1200;
+      });
       const before3dPat = prompts.length;
       const canvas = call.locator('canvas');
       const box = await canvas.boundingBox();
@@ -1167,6 +1171,9 @@ try {
         (await page.evaluate(() => window.said)).includes('<cancel>'),
         'built-in 3D hang-up stops speaking'
       );
+      await page.evaluate(() => {
+        window.speechMs = 400;
+      });
     } else {
       await call.getByRole('button', { name: '掛斷' }).click();
     }
@@ -1179,9 +1186,28 @@ try {
     await page
       .locator('.companion-editor-preview svg.companion-avatar')
       .waitFor();
-    await renderer.selectOption('svg');
-    await writeFile(avatar, testVrm());
-    await renderer.selectOption('vrm');
+    const vrmFile = testVrm();
+    await page.getByLabel('更換 VRM 檔案').setInputFiles({
+      name: 'mint.vrm',
+      mimeType: 'application/octet-stream',
+      buffer: vrmFile,
+    });
+    await until(
+      () => readFile(avatar),
+      (contents) => contents.equals(vrmFile),
+      { label: `${name}: VRM uploaded to the companion folder` }
+    );
+    await page.locator(rendered).waitFor();
+    await until(() => page.getByLabel('更換 VRM 檔案').isEnabled(), Boolean, {
+      label: `${name}: VRM upload finished`,
+    });
+    await page.getByLabel('更換 VRM 檔案').setInputFiles({
+      name: 'broken.vrm',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from('broken'),
+    });
+    await page.getByText('角色檔案格式錯誤', { exact: true }).waitFor();
+    assert.deepEqual(await readFile(avatar), vrmFile);
     await page.locator(rendered).waitFor();
     await page.getByRole('button', { name: '儲存' }).click();
     await thread.getByRole('button', { name: '打給若葉' }).click();
@@ -1622,6 +1648,29 @@ try {
     } else {
       await call.getByRole('button', { name: '掛斷' }).click();
     }
+    await thread.getByRole('button', { name: '編輯伴侶' }).click();
+    await page.getByRole('button', { name: '移除 VRM 檔案' }).click();
+    await page.getByLabel('上傳 VRM 檔案').waitFor();
+    await page.getByText(/無法顯示 3D 角色/).waitFor();
+    await assert.rejects(readFile(avatar), { code: 'ENOENT' });
+    const avatarTrash = path.join(fixture.root, 'companion', '.trash');
+    const archived = await Promise.all(
+      (await readdir(avatarTrash))
+        .filter((file) => file.endsWith('.vrm'))
+        .map((file) => readFile(path.join(avatarTrash, file)))
+    );
+    assert.ok(
+      archived.some((bytes) => bytes.equals(vrmFile)),
+      'removed VRM is recoverable'
+    );
+    assert.ok(
+      archived.some((bytes) => bytes.toString() === 'broken'),
+      'replaced VRM is recoverable'
+    );
+    await page.getByRole('button', { name: '儲存' }).click();
+    await thread.getByRole('button', { name: '打給若葉' }).click();
+    await call.locator('.companion-vrm[data-status="failed"] svg').waitFor();
+    await call.getByRole('button', { name: '掛斷' }).click();
     await thread.getByRole('button', { name: '編輯伴侶' }).click();
     await renderer.selectOption('svg');
     await page.getByRole('button', { name: '儲存' }).click();

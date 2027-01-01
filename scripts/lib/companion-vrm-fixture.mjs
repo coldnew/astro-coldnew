@@ -1,7 +1,7 @@
 // A tiny original test puppet. Build the GLB in memory, no downloaded model.
 import { SphereGeometry } from 'three';
 
-export function testVrm() {
+export function testVrm(uri) {
   const nodes = [];
   const humanBones = {};
   const bone = (name, parent, ...translation) => {
@@ -95,7 +95,7 @@ export function testVrm() {
       },
     ],
     materials: [{ extensions: { KHR_materials_unlit: {} } }],
-    buffers: [{ byteLength: bin.length }],
+    buffers: [{ byteLength: bin.length, uri }],
     bufferViews: [0, 1, 2, 3].map((i) => ({
       buffer: 0,
       byteOffset: i * size,
