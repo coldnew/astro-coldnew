@@ -40,6 +40,8 @@ const TOUCHES = /** @type {Record<string, string>} */ ({
   // Her daily notification was tapped (COMP20): she starts the talk. The
   // thread hides this turn by its start (CHECK_IN in CompanionThread.tsx).
   checkin: '（點開了你傳來的通知。你先開口，關心我今天過得怎麼樣）',
+  // Call went quiet (COMP36). The thread hides this turn the same way.
+  quiet: '（通話中對方一陣子沒說話。你先開口說一句）',
 });
 
 /** How a companion looks and sounds; the app draws and voices it. */
@@ -60,6 +62,8 @@ const LOOK_CHOICES = /** @type {Record<string, string[]>} */ ({
   accessory: ['heart', 'ribbon', 'glasses', 'flower', 'none'],
 });
 export const DEFAULT_VOICE = { pitch: 1.2, rate: 1.05 };
+/** Quiet-time talk on a call (COMP36). Off until the editor turns it on. */
+export const DEFAULT_IDLE = { idleTalk: false, idleDelay: 20, idleLimit: 2 };
 
 const DEFAULT_PERSONA = `你是「若葉」，使用者的虛擬伴侶，住在他的手機裡。
 個性溫柔、有點調皮，喜歡聽他說今天發生的事。
@@ -198,6 +202,21 @@ function cleanVoice(value) {
   };
 }
 
+/** @param {Record<string, unknown>} data */
+function cleanIdle(data) {
+  const delay = Number(data.idleDelay);
+  const limit = Number(data.idleLimit);
+  return {
+    idleTalk: data.idleTalk === true,
+    idleDelay: Number.isFinite(delay)
+      ? Math.min(120, Math.max(1, Math.round(delay)))
+      : DEFAULT_IDLE.idleDelay,
+    idleLimit: Number.isFinite(limit)
+      ? Math.min(5, Math.max(1, Math.round(limit)))
+      : DEFAULT_IDLE.idleLimit,
+  };
+}
+
 /**
  * 陪伴: characters to talk to. Each lives in `workspace/companion/<id>/`:
  * `profile.md` (name, look, voice and model in frontmatter; the persona as
@@ -268,6 +287,7 @@ export function createCompanions({
       model: typeof data.model === 'string' ? data.model : '',
       look: cleanLook(data.look),
       voice: cleanVoice(data.voice),
+      ...cleanIdle(data),
       persona: content.trim(),
     };
   }
@@ -277,7 +297,15 @@ export function createCompanions({
     const file = path.join(folder(companion.id), 'profile.md');
     // Preserve hand-edited fields while allowing the model and voice to reset.
     const { data } = matter(await readOr(file, ''));
-    const { model: _model, voice, look, ...extra } = data;
+    const {
+      model: _model,
+      voice,
+      look,
+      idleTalk: _idleTalk,
+      idleDelay: _idleDelay,
+      idleLimit: _idleLimit,
+      ...extra
+    } = data;
     const { name: _name, ...voiceExtra } = voice ?? {};
     await writeAtomic(
       file,
@@ -287,6 +315,9 @@ export function createCompanions({
         ...(companion.model ? { model: companion.model } : {}),
         look: { ...look, ...companion.look },
         voice: { ...voiceExtra, ...companion.voice },
+        idleTalk: companion.idleTalk,
+        idleDelay: companion.idleDelay,
+        idleLimit: companion.idleLimit,
       })
     );
   };
@@ -345,6 +376,7 @@ export function createCompanions({
       model: '',
       look: { ...DEFAULT_LOOK },
       voice: { ...DEFAULT_VOICE },
+      ...DEFAULT_IDLE,
       persona: DEFAULT_PERSONA,
     };
     await writeProfile(first);
@@ -374,6 +406,7 @@ export function createCompanions({
         .slice(0, 200),
       look: cleanLook(payload.look),
       voice: cleanVoice(payload.voice),
+      ...cleanIdle(payload),
       persona: persona || DEFAULT_PERSONA.replaceAll('若葉', name),
     };
     await serial(id, () => writeProfile(companion));

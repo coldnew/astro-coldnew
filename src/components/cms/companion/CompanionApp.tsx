@@ -181,6 +181,10 @@ export function CompanionApp() {
     () => localStorage.getItem(MUTE_KEY) === '1'
   );
   const stopSpeech = useRef<() => void>(() => {});
+  const speaking = useRef(0);
+  const quietCount = useRef(0);
+  const [speechDone, setSpeechDone] = useState(0);
+  const [hearing, setHearing] = useState(false);
 
   const current =
     state?.companions.find((item) => item.id === currentId) ??
@@ -290,10 +294,14 @@ export function CompanionApp() {
       : greeting || `嗨，我是${current?.name ?? '……'}。`);
 
   const send = async (
-    payload: { text?: string; touch?: TouchPart | 'focus' | 'checkin' },
+    payload: {
+      text?: string;
+      touch?: TouchPart | 'focus' | 'checkin' | 'quiet';
+    },
     via: 'text' | 'call'
   ) => {
     if (waiting || !current) return;
+    if (payload.touch !== 'quiet') quietCount.current = 0;
     stopSpeech.current();
     setWaiting(true);
     setNotice('');
@@ -319,7 +327,16 @@ export function CompanionApp() {
     };
     const say = (text: string) => {
       if (via !== 'call' || interrupted || !text.trim()) return;
-      stops.push(speak(text, voice));
+      speaking.current += 1;
+      stops.push(
+        speak(text, {
+          ...voice,
+          onEnd: () => {
+            speaking.current = Math.max(0, speaking.current - 1);
+            setSpeechDone((count) => count + 1);
+          },
+        })
+      );
     };
     try {
       const data = await sayStreamed(
@@ -435,6 +452,34 @@ export function CompanionApp() {
     void send({ touch: 'checkin' }, 'text');
   }, [checkIn, state, current?.id, thread?.id, waiting]);
 
+  // COMP36: on a call, after a quiet stretch she may speak first. Off by default.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: speechDone restarts the quiet wait after a line ends.
+  useEffect(() => {
+    if (
+      screen !== 'call' ||
+      !current?.idleTalk ||
+      waiting ||
+      hearing ||
+      speaking.current > 0
+    )
+      return;
+    if (quietCount.current >= (current.idleLimit ?? 2)) return;
+    const delay = (current.idleDelay ?? 20) * 1000;
+    const timer = window.setTimeout(() => {
+      quietCount.current += 1;
+      void send({ touch: 'quiet' }, 'call');
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [
+    screen,
+    current?.idleTalk,
+    current?.idleDelay,
+    current?.idleLimit,
+    waiting,
+    hearing,
+    speechDone,
+  ]);
+
   const open = (id: string) => {
     localStorage.setItem(CURRENT_KEY, id);
     setCurrentId(id);
@@ -516,7 +561,10 @@ export function CompanionApp() {
           }}
           onSay={(payload) => void send(payload, 'call')}
           onInterrupt={() => stopSpeech.current()}
+          onHearing={setHearing}
           onHangUp={() => {
+            quietCount.current = 0;
+            setHearing(false);
             setEmotion('neutral');
             setAction(undefined);
             go('thread');

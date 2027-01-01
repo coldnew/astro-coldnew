@@ -29,9 +29,18 @@ const provider = createHttpServer(async (req, res) => {
   prompts.push(body);
   // A slow reply, to type more while she answers.
   if (body.includes('慢慢想')) await new Promise((r) => setTimeout(r, 2500));
-  const content = body.includes('摸了摸你的頭')
-    ? '[happy] 嘿嘿，好舒服。我們去看櫻花吧！[場景：櫻花][動作：點頭]'
-    : '[shy] 麻糬好可愛！[記住：養了一隻貓叫麻糬]';
+  const instruction = (() => {
+    try {
+      return JSON.parse(body).instruction ?? body;
+    } catch {
+      return body;
+    }
+  })();
+  const content = instruction.includes('一陣子沒說話')
+    ? '[happy] 你還在嗎？'
+    : instruction.includes('摸了摸你的頭')
+      ? '[happy] 嘿嘿，好舒服。我們去看櫻花吧！[場景：櫻花][動作：點頭]'
+      : '[shy] 麻糬好可愛！[記住：養了一隻貓叫麻糬]';
   // A streamed reply comes in two pieces, the second a little later.
   if (JSON.parse(body).stream) {
     res.setHeader('Content-Type', 'text/event-stream');
@@ -447,6 +456,48 @@ try {
       await new Promise((resolve) => tts.close(resolve));
     }
 
+    // COMP36: quiet talk is off until the editor turns it on.
+    const beforeQuiet = prompts.length;
+    await thread.getByRole('button', { name: '打給若葉' }).click();
+    const quietOff = page.getByRole('region', { name: '和若葉通話中' });
+    await quietOff.getByRole('timer').waitFor();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    assert.equal(
+      prompts.slice(beforeQuiet).some((body) => body.includes('一陣子沒說話')),
+      false,
+      `${name}: quiet talk stays off by default`
+    );
+    await quietOff.getByRole('button', { name: '掛斷' }).click();
+    await thread.getByRole('button', { name: '編輯伴侶' }).click();
+    await page.getByRole('checkbox', { name: /通話安靜時她會先開口/ }).check();
+    await page.getByLabel('安靜幾秒後開口').fill('1');
+    await page.getByLabel('連續最多幾句').fill('1');
+    await page.getByRole('button', { name: '儲存' }).click();
+    await thread.getByRole('button', { name: '打給若葉' }).click();
+    const quietOn = page.getByRole('region', { name: '和若葉通話中' });
+    await quietOn.getByRole('timer').waitFor();
+    await until(
+      () => Promise.resolve(prompts.at(-1) ?? ''),
+      (body) => body.includes('一陣子沒說話'),
+      { label: `${name}: quiet talk starts after the delay` }
+    );
+    await quietOn.locator('.companion-line').getByText('你還在嗎？').waitFor();
+    const quietAsked = prompts.filter((body) =>
+      body.includes('一陣子沒說話')
+    ).length;
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    assert.equal(
+      prompts.filter((body) => body.includes('一陣子沒說話')).length,
+      quietAsked,
+      `${name}: quiet talk stops at the consecutive limit`
+    );
+    await quietOn.getByRole('button', { name: '掛斷' }).click();
+    await thread.getByRole('button', { name: '編輯伴侶' }).click();
+    await page
+      .getByRole('checkbox', { name: /通話安靜時她會先開口/ })
+      .uncheck();
+    await page.getByRole('button', { name: '儲存' }).click();
+
     // Her daily notification (COMP20), in the App: set in the editor; a tap
     // opens her thread and she starts.
     const app = await context.newPage();
@@ -518,8 +569,8 @@ try {
     const other = `澪${name}`;
     await thread.getByRole('button', { name: '伴侶', exact: true }).click();
     const list = page.getByRole('region', { name: '伴侶', exact: true });
-    // The list shows her newest message: the reply from the call.
-    await list.getByText('嘿嘿，好舒服。').waitFor();
+    // The list shows her newest message: the quiet-talk reply from the call.
+    await list.getByText('你還在嗎？').waitFor();
     await list.getByLabel('通話').waitFor();
     await list.getByRole('button', { name: '新伴侶' }).click();
     await page.getByRole('textbox', { name: '名字' }).fill(other);

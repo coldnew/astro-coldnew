@@ -69,7 +69,13 @@ test('companions: files per companion, one MDX per day, memory, touch, model and
     diary: async () => '今天：寫程式',
   });
   const [wakaba] = await companions.list();
-  expect(wakaba).toMatchObject({ id: 'wakaba', name: '若葉' });
+  expect(wakaba).toMatchObject({
+    id: 'wakaba',
+    name: '若葉',
+    idleTalk: false,
+    idleDelay: 20,
+    idleLimit: 2,
+  });
 
   const first = await companions.say({
     companionId: 'wakaba',
@@ -120,6 +126,19 @@ test('companions: files per companion, one MDX per day, memory, touch, model and
   expect(asked[3]).toMatchObject({ model: 'qwen3:8b' });
   expect(String(asked[3].instruction)).toContain('你是澪');
   expect(asked[3].history).toEqual([]);
+  const quiet = await companions.save({
+    ...wakaba,
+    idleTalk: true,
+    idleDelay: 8,
+    idleLimit: 3,
+  });
+  expect(quiet).toMatchObject({ idleTalk: true, idleDelay: 8, idleLimit: 3 });
+  await companions.say({
+    companionId: 'wakaba',
+    touch: 'quiet',
+    via: 'call',
+  });
+  expect(String(asked.at(-1)?.instruction)).toContain('一陣子沒說話');
   expect((await companions.list()).map((c) => c.name).sort()).toEqual(
     ['澪', '若葉'].sort()
   );

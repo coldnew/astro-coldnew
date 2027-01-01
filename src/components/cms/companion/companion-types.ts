@@ -8,6 +8,10 @@ export type Companion = {
   look: Appearance;
   voice: { pitch: number; rate: number; name?: string };
   persona: string;
+  /** Call quiet-time talk. Off by default. */
+  idleTalk?: boolean;
+  idleDelay?: number;
+  idleLimit?: number;
 };
 export type CompanionMessage = {
   role: 'user' | 'assistant';

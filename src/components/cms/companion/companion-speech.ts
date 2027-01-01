@@ -78,6 +78,8 @@ type SpeakOptions = {
   queue?: boolean;
   /** Use the private custom TTS endpoint when the server has one. */
   tts?: boolean;
+  /** Called once when this line ends or is stopped. */
+  onEnd?: () => void;
 };
 
 let audio: AudioContext | undefined;
@@ -181,6 +183,7 @@ function speakDevice(text: string, options: SpeakOptions): () => void {
     done = true;
     cancelAnimationFrame(frame);
     onMouth(0, 'aa');
+    options.onEnd?.();
   };
   const tick = (now: number) => {
     if (done) return;
@@ -243,6 +246,12 @@ export function speak(text: string, options: SpeakOptions): () => void {
   const pending = fetchSpeech(text, loading.signal);
   void pending.catch(() => {});
   let stopped = false;
+  let ended = false;
+  const finish = () => {
+    if (ended) return;
+    ended = true;
+    options.onEnd?.();
+  };
   let fallback: (() => void) | undefined;
   const stop = () => {
     if (stopped) return;
@@ -250,14 +259,16 @@ export function speak(text: string, options: SpeakOptions): () => void {
     fallback?.();
     stopCustom();
     onMouth(0, 'aa');
+    finish();
   };
   const run = async () => {
     if (stopped || mine !== generation) return;
     try {
       await playCustom(await pending, onMouth, mine);
+      finish();
     } catch {
       if (stopped || mine !== generation) return;
-      fallback = speakDevice(text, options);
+      fallback = speakDevice(text, { ...options, onEnd: finish });
     }
   };
   chain = chain.then(run, run);

@@ -78,6 +78,9 @@ export function CompanionEditor({
         look: { ...DEFAULT_APPEARANCE },
         voice: { pitch: 1.2, rate: 1.05 },
         persona: '',
+        idleTalk: false,
+        idleDelay: 20,
+        idleLimit: 2,
       }
   );
   const [models, setModels] = useState<string[]>([]);
@@ -492,6 +495,57 @@ export function CompanionEditor({
             <p className="companion-hint">
               空白就用上面的裝置語音。只接受本機或內網；所有伴侶共用。儲存後試聽與通話會改用這台語音，嘴會跟著音量開合，並依聲音換成啊、衣、烏。
             </p>
+            <label className="companion-checkin">
+              <span>
+                通話安靜時她會先開口
+                <small className="companion-hint-inline">
+                  預設關閉。打開陪伴時的問候和每天通知不變
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                checked={Boolean(draft.idleTalk)}
+                onChange={(event) =>
+                  setDraft({ ...draft, idleTalk: event.target.checked })
+                }
+              />
+            </label>
+            {draft.idleTalk && (
+              <>
+                <label>
+                  <span>安靜幾秒後開口</span>
+                  <input
+                    type="number"
+                    aria-label="安靜幾秒後開口"
+                    min={1}
+                    max={120}
+                    value={draft.idleDelay ?? 20}
+                    onChange={(event) =>
+                      setDraft({
+                        ...draft,
+                        idleDelay: Number(event.target.value),
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  <span>連續最多幾句</span>
+                  <input
+                    type="number"
+                    aria-label="連續最多幾句"
+                    min={1}
+                    max={5}
+                    value={draft.idleLimit ?? 2}
+                    onChange={(event) =>
+                      setDraft({
+                        ...draft,
+                        idleLimit: Number(event.target.value),
+                      })
+                    }
+                  />
+                </label>
+              </>
+            )}
             <button
               type="button"
               className="companion-row-button"

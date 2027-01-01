@@ -29,6 +29,7 @@ export function CompanionCall({
   onSay,
   onInterrupt,
   onHangUp,
+  onHearing,
 }: {
   companion: Companion;
   emotion: Emotion;
@@ -47,6 +48,7 @@ export function CompanionCall({
   /** You started talking: she stops speaking. */
   onInterrupt: () => void;
   onHangUp: () => void;
+  onHearing?: (hearing: boolean) => void;
 }) {
   const [text, setText] = useState('');
   const [hint, setHint] = useState('');
@@ -58,10 +60,12 @@ export function CompanionCall({
     onInterrupt();
     setHint('');
     setHearing(true);
+    onHearing?.(true);
     listening.current = listen();
     listening.current.catch((reason) => {
       listening.current = null;
       setHearing(false);
+      onHearing?.(false);
       setHint(reason instanceof Error ? reason.message : String(reason));
     });
   };
@@ -70,6 +74,7 @@ export function CompanionCall({
     if (!started) return;
     listening.current = null;
     setHearing(false);
+    onHearing?.(false);
     try {
       const words = (await (await started).stop()).trim();
       if (words) onSay({ text: words });
