@@ -1095,7 +1095,12 @@ try {
         (said) => said.includes('嘿嘿，好舒服。'),
         { label: `${name}: VRM unmute after hold-to-talk still speaks` }
       );
+      await page.evaluate(() => window.said.splice(0));
       await call.getByRole('button', { name: '掛斷' }).click();
+      assert.ok(
+        (await page.evaluate(() => window.said)).includes('<cancel>'),
+        'VRM hang-up after unmute pat stops her speaking'
+      );
       await thread.getByRole('button', { name: '編輯伴侶' }).click();
       await page
         .getByRole('checkbox', { name: /通話安靜時她會先開口/ })
