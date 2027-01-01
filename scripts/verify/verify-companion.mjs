@@ -549,6 +549,44 @@ try {
       (said) => said.includes('嘿嘿，好舒服。'),
       { label: `${name}: body-touch unmute still speaks` }
     );
+    await until(
+      () => call.getByRole('button', { name: '按住說話' }).isEnabled(),
+      Boolean,
+      { label: `${name}: call ready after body-touch unmute` }
+    );
+    await page.evaluate(() => window.said.splice(0));
+    const bodyUnmuteTalk = call.getByRole('button', { name: '按住說話' });
+    await bodyUnmuteTalk.dispatchEvent('pointerdown');
+    await call.locator('.companion-line').getByText('聆聽中…').waitFor();
+    assert.ok(
+      (await page.evaluate(() => window.said)).includes('<cancel>'),
+      'talking after body-touch unmute interrupts her'
+    );
+    await call
+      .getByRole('button', { name: '放開送出' })
+      .dispatchEvent('pointerup');
+    await until(
+      () =>
+        prompts
+          .slice(beforeBodyUnmutePat)
+          .some((body) => currentAsk(body).includes('我今天好累')),
+      Boolean,
+      { label: `${name}: spoken words after body-touch unmute are sent` }
+    );
+    await call
+      .locator('.companion-line')
+      .getByText('聆聽中…')
+      .waitFor({ state: 'detached' });
+    await until(
+      () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+      (said) => said.includes('麻糬好可愛！'),
+      { label: `${name}: hold-to-talk after body-touch unmute still speaks` }
+    );
+    await until(
+      () => call.getByRole('button', { name: '按住說話' }).isEnabled(),
+      Boolean,
+      { label: `${name}: call ready after body-touch unmute talk` }
+    );
     await page.evaluate(() => window.said.splice(0));
     await call.getByRole('button', { name: '掛斷' }).click();
     assert.ok(
