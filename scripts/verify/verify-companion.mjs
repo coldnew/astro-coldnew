@@ -162,6 +162,11 @@ try {
       .getByText('麻糬好可愛！')
       .waitFor();
     assert.match(prompts.at(-1), /現在是傳訊息/, 'told it is texting');
+    assert.deepEqual(
+      (await page.evaluate(() => window.said)).filter((s) => s !== '<cancel>'),
+      [],
+      `${name}: text replies are not spoken`
+    );
     assert.doesNotMatch(
       await thread.locator('.companion-messages').innerText(),
       /\[|記住/,
@@ -193,6 +198,11 @@ try {
     );
     assert.doesNotMatch(await coming.innerText(), /\[|記住/);
     await thread.locator('.companion-streaming').waitFor({ state: 'detached' });
+    assert.deepEqual(
+      (await page.evaluate(() => window.said)).filter((s) => s !== '<cancel>'),
+      [],
+      `${name}: streamed text replies are not spoken`
+    );
 
     // Typing while she replies: queued, then sent after her answer, in order.
     await input.fill('慢慢想');
