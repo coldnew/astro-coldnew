@@ -131,8 +131,10 @@ export async function showVrm(
         face.setValue('ih', shape === 'ih' ? mouth : 0);
         face.setValue('ou', shape === 'ou' ? mouth : 0);
       }
-      // The canvas is the VRM face; tests read the weight that was applied.
+      // The canvas is the VRM face; tests read the weight and action applied.
       canvas.dataset.intensity = weight.toFixed(1);
+      if (action) canvas.dataset.action = action;
+      else delete canvas.dataset.action;
       vrm.update(Math.min((now - last) / 1000, 0.1));
       renderer.render(scene, camera);
       last = now;

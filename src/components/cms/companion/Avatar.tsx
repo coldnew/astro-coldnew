@@ -48,6 +48,7 @@ function Avatar3D({ id, ...props }: AvatarProps & { id: string }) {
       className="companion-vrm"
       data-status={status}
       data-intensity={strength.toFixed(1)}
+      data-action={props.action}
     >
       {status !== 'ready' && <Avatar2D {...props} />}
       {status === 'failed' && !props.onTouch && (

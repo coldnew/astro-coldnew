@@ -715,6 +715,7 @@ try {
         .waitFor();
       await call.getByRole('img', { name: '角色，表情：happy' }).waitFor();
       await call.locator('canvas[data-intensity="1.0"]').waitFor();
+      await call.locator('canvas[data-action="nod"]').waitFor();
       assert.match(currentAsk(prompts.at(-1) ?? ''), /摸了摸你的頭/);
       await until(
         () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
