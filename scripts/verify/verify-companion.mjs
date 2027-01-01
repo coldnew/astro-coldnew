@@ -736,6 +736,13 @@ try {
       (said) => said.includes('你還在嗎？'),
       { label: `${name}: quiet talk still speaks` }
     );
+    await page.evaluate(() => window.said.splice(0));
+    await quietOn.getByRole('button', { name: '關閉聲音' }).click();
+    assert.ok(
+      (await page.evaluate(() => window.said)).includes('<cancel>'),
+      'mute after quiet talk stops her speaking'
+    );
+    await quietOn.getByRole('button', { name: '開啟聲音' }).click();
     const quietAsked = prompts.filter((body) =>
       currentAsk(body).includes('一陣子沒說話')
     ).length;
@@ -745,6 +752,29 @@ try {
         .length,
       quietAsked,
       `${name}: quiet talk stops at the consecutive limit`
+    );
+    await page.evaluate(() => window.said.splice(0));
+    await until(
+      () => quietOn.getByRole('button', { name: '按住說話' }).isEnabled(),
+      Boolean,
+      { label: `${name}: call ready after quiet-talk mute` }
+    );
+    const beforeQuietUnmutePat = prompts.length;
+    await quietOn
+      .locator('[data-touch="head"]')
+      .click({ position: { x: 60, y: 40 }, force: true });
+    await until(
+      () =>
+        prompts
+          .slice(beforeQuietUnmutePat)
+          .some((body) => currentAsk(body).includes('摸了摸你的頭')),
+      Boolean,
+      { label: `${name}: quiet-talk unmute pat is sent` }
+    );
+    await until(
+      () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+      (said) => said.includes('嘿嘿，好舒服。'),
+      { label: `${name}: quiet-talk unmute still speaks` }
     );
     await page.evaluate(() => window.said.splice(0));
     await quietOn.getByRole('button', { name: '掛斷' }).click();
@@ -829,8 +859,8 @@ try {
     const other = `澪${name}`;
     await thread.getByRole('button', { name: '伴侶', exact: true }).click();
     const list = page.getByRole('region', { name: '伴侶', exact: true });
-    // The list shows her newest message: the quiet-talk reply from the call.
-    await list.getByText('你還在嗎？').waitFor();
+    // The list shows her newest message: the pat after quiet-talk unmute.
+    await list.getByText('嘿嘿，好舒服。').waitFor();
     await list.getByLabel('通話').waitFor();
     await list.getByRole('button', { name: '新伴侶' }).click();
     await page.getByRole('textbox', { name: '名字' }).fill(other);
