@@ -445,6 +445,39 @@ try {
       Boolean,
       { label: `${name}: call ready after wave` }
     );
+    await page.evaluate(() => window.said.splice(0));
+    const faceUnmuteTalk = call.getByRole('button', { name: '按住說話' });
+    await faceUnmuteTalk.dispatchEvent('pointerdown');
+    await call.locator('.companion-line').getByText('聆聽中…').waitFor();
+    assert.ok(
+      (await page.evaluate(() => window.said)).includes('<cancel>'),
+      'talking after face-touch unmute interrupts her'
+    );
+    await call
+      .getByRole('button', { name: '放開送出' })
+      .dispatchEvent('pointerup');
+    await until(
+      () =>
+        prompts
+          .slice(beforeFaceUnmutePat)
+          .some((body) => currentAsk(body).includes('我今天好累')),
+      Boolean,
+      { label: `${name}: spoken words after face-touch unmute are sent` }
+    );
+    await call
+      .locator('.companion-line')
+      .getByText('聆聽中…')
+      .waitFor({ state: 'detached' });
+    await until(
+      () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+      (said) => said.includes('麻糬好可愛！'),
+      { label: `${name}: hold-to-talk after face-touch unmute still speaks` }
+    );
+    await until(
+      () => call.getByRole('button', { name: '按住說話' }).isEnabled(),
+      Boolean,
+      { label: `${name}: call ready after face-touch unmute talk` }
+    );
     const beforeBody = prompts.length;
     await page.evaluate(() => window.said.splice(0));
     // One short line: poll the SVG mouth, because it can close before a
