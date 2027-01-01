@@ -880,6 +880,44 @@ try {
       (said) => said.includes('嘿嘿，好舒服。'),
       { label: `${name}: quiet-talk unmute still speaks` }
     );
+    await until(
+      () => quietOn.getByRole('button', { name: '按住說話' }).isEnabled(),
+      Boolean,
+      { label: `${name}: call ready after quiet-talk unmute` }
+    );
+    await page.evaluate(() => window.said.splice(0));
+    const quietUnmuteTalk = quietOn.getByRole('button', { name: '按住說話' });
+    await quietUnmuteTalk.dispatchEvent('pointerdown');
+    await quietOn.locator('.companion-line').getByText('聆聽中…').waitFor();
+    assert.ok(
+      (await page.evaluate(() => window.said)).includes('<cancel>'),
+      'talking after quiet-talk unmute interrupts her'
+    );
+    await quietOn
+      .getByRole('button', { name: '放開送出' })
+      .dispatchEvent('pointerup');
+    await until(
+      () =>
+        prompts
+          .slice(beforeQuietUnmutePat)
+          .some((body) => currentAsk(body).includes('我今天好累')),
+      Boolean,
+      { label: `${name}: spoken words after quiet-talk unmute are sent` }
+    );
+    await quietOn
+      .locator('.companion-line')
+      .getByText('聆聽中…')
+      .waitFor({ state: 'detached' });
+    await until(
+      () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+      (said) => said.includes('麻糬好可愛！'),
+      { label: `${name}: hold-to-talk after quiet-talk unmute still speaks` }
+    );
+    await until(
+      () => quietOn.getByRole('button', { name: '按住說話' }).isEnabled(),
+      Boolean,
+      { label: `${name}: call ready after quiet-talk unmute talk` }
+    );
     await page.evaluate(() => window.said.splice(0));
     await quietOn.getByRole('button', { name: '掛斷' }).click();
     assert.ok(
@@ -963,8 +1001,8 @@ try {
     const other = `澪${name}`;
     await thread.getByRole('button', { name: '伴侶', exact: true }).click();
     const list = page.getByRole('region', { name: '伴侶', exact: true });
-    // The list shows her newest message: the pat after quiet-talk unmute.
-    await list.getByText('嘿嘿，好舒服。').waitFor();
+    // The list shows her newest message: hold-to-talk after quiet-talk unmute.
+    await list.getByText('麻糬好可愛！').waitFor();
     await list.getByLabel('通話').waitFor();
     await list.getByRole('button', { name: '新伴侶' }).click();
     await page.getByRole('textbox', { name: '名字' }).fill(other);
