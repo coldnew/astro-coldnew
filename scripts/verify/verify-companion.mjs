@@ -1172,6 +1172,41 @@ try {
         Boolean,
         { label: `${name}: VRM call ready after wave` }
       );
+      await page.evaluate(() => window.said.splice(0));
+      const vrmFaceUnmuteTalk = call.getByRole('button', { name: '按住說話' });
+      await vrmFaceUnmuteTalk.dispatchEvent('pointerdown');
+      await call.locator('.companion-line').getByText('聆聽中…').waitFor();
+      assert.ok(
+        (await page.evaluate(() => window.said)).includes('<cancel>'),
+        'VRM talking after face-touch unmute interrupts her'
+      );
+      await call
+        .getByRole('button', { name: '放開送出' })
+        .dispatchEvent('pointerup');
+      await until(
+        () =>
+          prompts
+            .slice(beforeVrmFaceUnmutePat)
+            .some((body) => currentAsk(body).includes('我今天好累')),
+        Boolean,
+        { label: `${name}: VRM spoken words after face-touch unmute are sent` }
+      );
+      await call
+        .locator('.companion-line')
+        .getByText('聆聽中…')
+        .waitFor({ state: 'detached' });
+      await until(
+        () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+        (said) => said.includes('麻糬好可愛！'),
+        {
+          label: `${name}: VRM hold-to-talk after face-touch unmute still speaks`,
+        }
+      );
+      await until(
+        () => call.getByRole('button', { name: '按住說話' }).isEnabled(),
+        Boolean,
+        { label: `${name}: VRM call ready after face-touch unmute talk` }
+      );
       const beforeVrmBody = prompts.length;
       await page.evaluate(() => window.said.splice(0));
       // One short line: poll the canvas, because the open-mouth shape can
