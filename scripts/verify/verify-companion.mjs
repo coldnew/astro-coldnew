@@ -423,7 +423,12 @@ try {
       '';
     assert.match(lastCallAsk, /現在是通話/, 'told it is a call');
     assert.match(lastCallAsk, /養了一隻貓叫麻糬/, 'memory reaches the model');
+    await page.evaluate(() => window.said.splice(0));
     await call.getByRole('button', { name: '掛斷' }).click();
+    assert.ok(
+      (await page.evaluate(() => window.said)).includes('<cancel>'),
+      'hang-up after the call stops her speaking'
+    );
     // Back in the thread the call is one item that opens to its turns.
     const record = thread.locator('.companion-call-record');
     await record.getByText(/通話 · /).click();
