@@ -1301,6 +1301,34 @@ try {
         { label: `${name}: VRM quiet talk still speaks` }
       );
       await page.evaluate(() => window.said.splice(0));
+      await call.getByRole('button', { name: '關閉聲音' }).click();
+      assert.ok(
+        (await page.evaluate(() => window.said)).includes('<cancel>'),
+        'VRM mute after quiet talk stops her speaking'
+      );
+      await call.getByRole('button', { name: '開啟聲音' }).click();
+      await page.evaluate(() => window.said.splice(0));
+      await until(
+        () => call.getByRole('button', { name: '按住說話' }).isEnabled(),
+        Boolean,
+        { label: `${name}: VRM call ready after quiet-talk mute` }
+      );
+      const beforeVrmQuietUnmutePat = prompts.length;
+      await call.locator('canvas').click({ position: { x: 100, y: 40 } });
+      await until(
+        () =>
+          prompts
+            .slice(beforeVrmQuietUnmutePat)
+            .some((body) => currentAsk(body).includes('摸了摸你的頭')),
+        Boolean,
+        { label: `${name}: VRM quiet-talk unmute pat is sent` }
+      );
+      await until(
+        () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
+        (said) => said.includes('嘿嘿，好舒服。'),
+        { label: `${name}: VRM quiet-talk unmute still speaks` }
+      );
+      await page.evaluate(() => window.said.splice(0));
       await call.getByRole('button', { name: '掛斷' }).click();
       assert.ok(
         (await page.evaluate(() => window.said)).includes('<cancel>'),
