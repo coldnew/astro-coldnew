@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { errorText, fetchJson } from '../request-utils';
 import { Avatar } from './Avatar';
-import { type Appearance, DEFAULT_APPEARANCE } from './Avatar2D';
+import { type Appearance, DEFAULT_APPEARANCE, type Viseme } from './Avatar2D';
 import { type DeviceVoice, deviceVoices, speak } from './companion-speech';
 import type { Companion } from './companion-types';
 
@@ -84,6 +84,7 @@ export function CompanionEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [mouth, setMouth] = useState(0);
+  const [shape, setShape] = useState<Viseme>('aa');
   // 關於我 is shared by every companion; saved with her when it changed.
   const [aboutMe, setAboutMe] = useState<string>();
   const [savedAboutMe, setSavedAboutMe] = useState('');
@@ -277,6 +278,7 @@ export function CompanionEditor({
             companionId={draft.id}
             emotion="happy"
             mouth={mouth}
+            shape={shape}
             gaze={{ x: 0, y: 0 }}
             appearance={draft.look}
           />
@@ -488,7 +490,7 @@ export function CompanionEditor({
               />
             </label>
             <p className="companion-hint">
-              空白就用上面的裝置語音。只接受本機或內網；所有伴侶共用。儲存後試聽與通話會改用這台語音，嘴型跟著音量開合。
+              空白就用上面的裝置語音。只接受本機或內網；所有伴侶共用。儲存後試聽與通話會改用這台語音，嘴會跟著音量開合，並依聲音換成啊、衣、烏。
             </p>
             <button
               type="button"
@@ -499,7 +501,10 @@ export function CompanionEditor({
                   `嗨，我是${draft.name || '你的伴侶'}。今天過得好嗎？`,
                   {
                     muted: false,
-                    onMouth: setMouth,
+                    onMouth: (open: number, next?: Viseme) => {
+                      setMouth(open);
+                      setShape(next ?? 'aa');
+                    },
                     ...draft.voice,
                     tts: Boolean(savedTts.url),
                   }

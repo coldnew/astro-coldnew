@@ -2,7 +2,7 @@ import '../../../styles/companion.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { companionBond } from '../../../lib/companion-bond.mjs';
 import { errorText, fetchJson } from '../request-utils';
-import type { Action, Emotion, TouchPart } from './Avatar2D';
+import type { Action, Emotion, TouchPart, Viseme } from './Avatar2D';
 import { CompanionCall } from './CompanionCall';
 import { CompanionCheckIn } from './CompanionCheckIn';
 import { CompanionEditor } from './CompanionEditor';
@@ -147,6 +147,7 @@ export function CompanionApp() {
   const [action, setAction] = useState<Action>();
   const actionTimer = useRef(0);
   const [mouth, setMouth] = useState(0);
+  const [shape, setShape] = useState<Viseme>('aa');
   const [pending, setPending] = useState('');
   // Her reply while it is still coming in.
   const [streamed, setStreamed] = useState('');
@@ -301,7 +302,10 @@ export function CompanionApp() {
     // On a call each sentence is spoken as soon as it has arrived.
     const voice = {
       muted,
-      onMouth: setMouth,
+      onMouth: (open: number, next?: Viseme) => {
+        setMouth(open);
+        setShape(next ?? 'aa');
+      },
       ...current.voice,
       queue: true,
       tts: Boolean(state?.tts),
@@ -499,6 +503,7 @@ export function CompanionApp() {
           emotion={emotion}
           action={action}
           mouth={mouth}
+          shape={shape}
           line={streamed || callLine}
           streamed={Boolean(streamed)}
           scene={scenes[current.id]}

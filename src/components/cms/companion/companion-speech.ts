@@ -44,9 +44,32 @@ export function mouthFromTimeDomain(samples: Uint8Array): number {
   return Math.min(1, Math.sqrt(sum / Math.max(1, samples.length)) * 4);
 }
 
+export type Viseme = 'aa' | 'ih' | 'ou';
+
+/** One vowel shape from analyser frequency bands: ou low, aa mid, ih high. */
+export function visemeFromFrequency(
+  bins: Uint8Array,
+  sampleRate: number
+): Viseme {
+  const hz = sampleRate / 2 / Math.max(1, bins.length);
+  const energy = (from: number, to: number) => {
+    let sum = 0;
+    const start = Math.max(0, Math.floor(from / hz));
+    const end = Math.min(bins.length, Math.ceil(to / hz));
+    for (let i = start; i < end; i += 1) sum += bins[i];
+    return sum;
+  };
+  const ou = energy(200, 800);
+  const aa = energy(800, 2000);
+  const ih = energy(2000, 4500);
+  if (ou >= aa && ou >= ih) return 'ou';
+  if (ih >= aa && ih >= ou) return 'ih';
+  return 'aa';
+}
+
 type SpeakOptions = {
   muted: boolean;
-  onMouth: (open: number) => void;
+  onMouth: (open: number, shape?: Viseme) => void;
   pitch?: number;
   rate?: number;
   /** A voice from `deviceVoices()`; else the first Chinese one. */
@@ -71,7 +94,7 @@ function stopCustom() {
 
 async function playCustom(
   text: string,
-  onMouth: (open: number) => void,
+  onMouth: (open: number, shape?: Viseme) => void,
   mine: number
 ) {
   const response = await fetch('/api/companion/speech', {
@@ -93,11 +116,16 @@ async function playCustom(
   source.connect(analyser);
   analyser.connect(audio.destination);
   const samples = new Uint8Array(analyser.fftSize);
+  const bins = new Uint8Array(analyser.frequencyBinCount);
   let frame = 0;
   const tick = () => {
     if (mine !== generation) return;
     analyser.getByteTimeDomainData(samples);
-    onMouth(mouthFromTimeDomain(samples));
+    analyser.getByteFrequencyData(bins);
+    onMouth(
+      mouthFromTimeDomain(samples),
+      visemeFromFrequency(bins, audio?.sampleRate ?? 48000)
+    );
     frame = requestAnimationFrame(tick);
   };
   await new Promise<void>((resolve, reject) => {
@@ -108,12 +136,12 @@ async function playCustom(
       } catch {
         // Already stopped.
       }
-      onMouth(0);
+      onMouth(0, 'aa');
       resolve();
     };
     source.onended = () => {
       cancelAnimationFrame(frame);
-      onMouth(0);
+      onMouth(0, 'aa');
       resolve();
     };
     try {
@@ -145,14 +173,18 @@ function speakDevice(text: string, options: SpeakOptions): () => void {
     if (done) return;
     done = true;
     cancelAnimationFrame(frame);
-    onMouth(0);
+    onMouth(0, 'aa');
   };
   const tick = (now: number) => {
     if (done) return;
     if (!voiced && now - started > readTime) return stop();
     // Syllable-like flapping: two waves, never quite the same.
     const t = (now - started) / 1000;
-    onMouth(Math.max(0, Math.sin(t * 13) * 0.6 + Math.sin(t * 7.3) * 0.4));
+    const shapes: Viseme[] = ['aa', 'ih', 'ou'];
+    onMouth(
+      Math.max(0, Math.sin(t * 13) * 0.6 + Math.sin(t * 7.3) * 0.4),
+      shapes[Math.floor(t * 8) % 3]
+    );
     frame = requestAnimationFrame(tick);
   };
   frame = requestAnimationFrame(tick);
@@ -206,7 +238,7 @@ export function speak(text: string, options: SpeakOptions): () => void {
     stopped = true;
     fallback?.();
     stopCustom();
-    onMouth(0);
+    onMouth(0, 'aa');
   };
   const run = async () => {
     if (stopped || mine !== generation) return;

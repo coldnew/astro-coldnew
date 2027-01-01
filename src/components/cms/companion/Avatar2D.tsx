@@ -9,6 +9,7 @@ export type Emotion =
   | 'shy'
   | 'thinking';
 export type Action = 'nod' | 'tilt' | 'wave';
+export type Viseme = 'aa' | 'ih' | 'ou';
 export type TouchPart = 'head' | 'face' | 'body';
 export type Appearance = {
   hair: 'long' | 'bob' | 'twintails' | 'ponytail' | 'short';
@@ -36,6 +37,8 @@ export type AvatarProps = {
   emotion: Emotion;
   /** How open the mouth is, 0–1 (speech drives it). */
   mouth: number;
+  /** Vowel shape while the mouth is open. */
+  shape?: Viseme;
   /** Where to look, -1–1 on each axis. */
   gaze: { x: number; y: number };
   appearance?: Appearance;
@@ -77,6 +80,7 @@ export function Avatar2D({
   onTouch,
   still = false,
   action,
+  shape = 'aa',
 }: AvatarProps) {
   const [blink, setBlink] = useState(false);
   useEffect(() => {
@@ -275,9 +279,22 @@ export function Avatar2D({
             <ellipse
               cx="200"
               cy={334}
-              rx={10 + open * 5}
-              ry={3 + open * 13}
+              rx={
+                shape === 'ih'
+                  ? 14 + open * 8
+                  : shape === 'ou'
+                    ? 6 + open * 4
+                    : 10 + open * 5
+              }
+              ry={
+                shape === 'ih'
+                  ? 2 + open * 6
+                  : shape === 'ou'
+                    ? 4 + open * 12
+                    : 3 + open * 13
+              }
               fill="#c0566a"
+              data-shape={shape}
             />
           ) : (
             <path

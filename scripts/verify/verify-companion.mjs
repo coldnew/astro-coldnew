@@ -112,7 +112,7 @@ try {
           cancel: () => said.push('<cancel>'),
           speak: (line) => {
             said.push(line.text);
-            setTimeout(() => line.onend?.(), 50);
+            setTimeout(() => line.onend?.(), 400);
           },
         },
       });
@@ -204,6 +204,9 @@ try {
     // Unmuted for the pat: each sentence is spoken as soon as it arrives.
     await call.getByRole('button', { name: '開啟聲音' }).click();
     await page.evaluate(() => window.said.splice(0));
+    const sawShape = call
+      .locator('.companion-avatar [data-shape]')
+      .waitFor({ state: 'attached' });
     await call
       .locator('[data-touch="head"]')
       // The breathing never stops moving it: no stability wait.
@@ -211,6 +214,7 @@ try {
     await call.locator('.companion-line').getByText('嘿嘿，好舒服。').waitFor();
     await call.getByRole('img', { name: '角色，表情：happy' }).waitFor();
     await call.locator('.companion-avatar [data-action="nod"]').waitFor();
+    await sawShape;
     assert.doesNotMatch(await call.innerText(), /動作|點頭/);
     await until(
       () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),

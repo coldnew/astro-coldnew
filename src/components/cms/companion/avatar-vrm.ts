@@ -97,7 +97,7 @@ export async function showVrm(
   const render = (now: number) => {
     if (now - last < 32 || signal.aborted) return;
     try {
-      const { emotion, gaze, mouth, action } = props();
+      const { emotion, gaze, mouth, action, shape = 'aa' } = props();
       if ((action ?? '') !== lastAction) {
         lastAction = action ?? '';
         actionAt = now;
@@ -121,12 +121,9 @@ export async function showVrm(
           emotion === 'thinking' ? 0.45 : 0.85
         );
         if (!reduced.matches && now % 4100 < 120) face.setValue('blink', 1);
-        // Blend vowels across syllables while keeping the total opening at mouth.
-        const ih = 0.2 + 0.2 * Math.sin(now * 0.017);
-        const ou = 0.2 + 0.2 * Math.sin(now * 0.011);
-        face.setValue('aa', mouth * (1 - ih - ou));
-        face.setValue('ih', mouth * ih);
-        face.setValue('ou', mouth * ou);
+        face.setValue('aa', shape === 'aa' ? mouth : 0);
+        face.setValue('ih', shape === 'ih' ? mouth : 0);
+        face.setValue('ou', shape === 'ou' ? mouth : 0);
       }
       vrm.update(Math.min((now - last) / 1000, 0.1));
       renderer.render(scene, camera);
