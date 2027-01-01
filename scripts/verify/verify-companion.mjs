@@ -189,13 +189,18 @@ try {
     await input.press('Enter');
     await input.fill('第二句');
     await input.press('Enter');
-    await thread.getByText('待送出').waitFor();
+    const queued = thread.locator('.companion-queued-note');
+    await queued.first().waitFor();
     await until(
       () => prompts.at(-1) ?? '',
       (body) => body.includes('第二句'),
       { label: `${name}: queued text sent after the reply` }
     );
-    await thread.getByText('待送出').waitFor({ state: 'detached' });
+    await until(
+      () => queued.count(),
+      (count) => count === 0,
+      { label: `${name}: queued notes clear after send` }
+    );
     await thread.locator('.companion-typing').waitFor({ state: 'detached' });
     await thread.locator('.companion-streaming').waitFor({ state: 'detached' });
     const said = await thread
