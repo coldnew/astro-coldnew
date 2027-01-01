@@ -92,13 +92,28 @@ export async function showVrm(
   const face = vrm.expressionManager;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let last = 0;
+  let actionAt = 0;
+  let lastAction = '';
   const render = (now: number) => {
     if (now - last < 32 || signal.aborted) return;
     try {
-      const { emotion, gaze, mouth } = props();
+      const { emotion, gaze, mouth, action } = props();
+      if ((action ?? '') !== lastAction) {
+        lastAction = action ?? '';
+        actionAt = now;
+      }
+      const beat =
+        action && now - actionAt < 1200
+          ? Math.sin(((now - actionAt) / 1200) * Math.PI)
+          : 0;
       const x = emotion === 'thinking' ? -0.6 : gaze.x;
       const y = emotion === 'shy' ? 0.6 : gaze.y;
-      head.rotation.set(y * 0.22, x * 0.36, emotion === 'shy' ? 0.12 : 0);
+      head.rotation.set(
+        y * 0.22 + (action === 'nod' ? beat * 0.28 : 0),
+        x * 0.36,
+        (emotion === 'shy' ? 0.12 : 0) + (action === 'tilt' ? beat * 0.22 : 0)
+      );
+      if (right) right.rotation.z = 1.25 - (action === 'wave' ? beat * 0.9 : 0);
       if (face) {
         face.resetValues();
         face.setValue(

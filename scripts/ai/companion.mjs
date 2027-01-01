@@ -89,10 +89,17 @@ const RULES = [
   `聊到你們一起在某個地方或時刻時，可以在回覆最後加上 [場景：名稱]，名稱只能是：${SCENES.join('、')}。`,
 ].join('\n');
 
+/** Call-only gestures, separate from the face. */
+export const ACTIONS = {
+  點頭: 'nod',
+  歪頭: 'tilt',
+  揮手: 'wave',
+};
+
 // The same companion, told how you are talking right now.
 const MODES = {
   text: '現在是傳訊息：回得簡短，像通訊軟體聊天，可以用表情符號，不要描寫動作。',
-  call: '現在是通話，你的話會被念出來：口語、自然，不要用表情符號、符號或條列。',
+  call: '現在是通話，你的話會被念出來：口語、自然，不要用表情符號、符號或條列。可以在回覆最後加上 [動作：名稱]，名稱只能是：點頭、歪頭、揮手。',
 };
 
 const MEMORY_LINES = 60;
@@ -112,6 +119,8 @@ export function parseReply(raw) {
   let emotion = 'neutral';
   /** @type {string | undefined} */
   let scene;
+  /** @type {string | undefined} */
+  let action;
   const lead = text.match(/^\[([a-z]+)\]\s*/i);
   if (lead) {
     const name = lead[1].toLowerCase();
@@ -130,10 +139,25 @@ export function parseReply(raw) {
       if (SCENES.includes(picked)) scene = picked;
       return '';
     })
+    .replace(/\[(?:動作|动作)[：:]\s*([^\]]+)\]/g, (_, name) => {
+      const picked = String(name).trim();
+      action =
+        ACTIONS[/** @type {keyof typeof ACTIONS} */ (picked)] ??
+        (picked === 'nod' || picked === 'tilt' || picked === 'wave'
+          ? picked
+          : undefined);
+      return '';
+    })
     // Stray emotion tags later in the text are not spoken.
     .replace(new RegExp(`\\[(${EMOTIONS.join('|')})\\]`, 'gi'), '')
     .trim();
-  return { text, emotion, remember, ...(scene ? { scene } : {}) };
+  return {
+    text,
+    emotion,
+    remember,
+    ...(scene ? { scene } : {}),
+    ...(action ? { action } : {}),
+  };
 }
 
 /**
@@ -549,6 +573,8 @@ export function createCompanions({
     let emotion = 'neutral';
     /** @type {string | undefined} */
     let scene;
+    /** @type {string | undefined} */
+    let action;
     try {
       const { text: raw } = await generate(
         {
@@ -564,6 +590,7 @@ export function createCompanions({
       const reply = parseReply(raw);
       emotion = reply.emotion;
       scene = reply.scene;
+      action = reply.action;
       if (reply.remember.length)
         await serial(`${companion.id}/memory`, async () => {
           await mkdir(folder(companion.id), { recursive: true });
@@ -619,6 +646,7 @@ export function createCompanions({
       chat,
       emotion,
       ...(scene ? { scene } : {}),
+      ...(action ? { action } : {}),
       memories: await memory(companion.id),
     };
   }

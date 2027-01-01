@@ -2,7 +2,7 @@ import '../../../styles/companion.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { companionBond } from '../../../lib/companion-bond.mjs';
 import { errorText, fetchJson } from '../request-utils';
-import type { Emotion, TouchPart } from './Avatar2D';
+import type { Action, Emotion, TouchPart } from './Avatar2D';
 import { CompanionCall } from './CompanionCall';
 import { CompanionCheckIn } from './CompanionCheckIn';
 import { CompanionEditor } from './CompanionEditor';
@@ -29,6 +29,7 @@ type SayResult = {
   chat: CompanionChat;
   emotion: Emotion;
   scene?: string;
+  action?: Action;
   memories: string[];
 };
 // Her words so far, without [表情] or [記住：…] tags, even half-written ones.
@@ -143,6 +144,8 @@ export function CompanionApp() {
   });
   const [thread, setThread] = useState<Thread>();
   const [emotion, setEmotion] = useState<Emotion>('neutral');
+  const [action, setAction] = useState<Action>();
+  const actionTimer = useRef(0);
   const [mouth, setMouth] = useState(0);
   const [pending, setPending] = useState('');
   // Her reply while it is still coming in.
@@ -363,6 +366,13 @@ export function CompanionApp() {
             end: Date.now() + FOCUS_MINUTES * 60_000,
           });
         setEmotion(data.emotion);
+        window.clearTimeout(actionTimer.current);
+        setAction(data.action);
+        if (data.action)
+          actionTimer.current = window.setTimeout(
+            () => setAction(undefined),
+            1600
+          );
         // Only a call speaks; the thread stays quiet. What is left unsaid now.
         say((reply?.content ?? '').slice(spoken));
       }
@@ -487,6 +497,7 @@ export function CompanionApp() {
         <CompanionCall
           companion={current}
           emotion={emotion}
+          action={action}
           mouth={mouth}
           line={streamed || callLine}
           streamed={Boolean(streamed)}
@@ -502,6 +513,7 @@ export function CompanionApp() {
           onInterrupt={() => stopSpeech.current()}
           onHangUp={() => {
             setEmotion('neutral');
+            setAction(undefined);
             go('thread');
           }}
         />

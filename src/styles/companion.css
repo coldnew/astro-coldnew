@@ -110,6 +110,30 @@
 .companion-idle[data-tilt='right'] {
   animation: companion-tilt-right 1.6s ease-in-out;
 }
+.companion-idle[data-action='nod'] {
+  animation: companion-nod 1.2s ease-in-out;
+}
+.companion-idle[data-action='tilt'] {
+  animation: companion-tilt-right 1.2s ease-in-out;
+}
+.companion-idle[data-action='wave'] {
+  animation: companion-wave 1.2s ease-in-out;
+}
+@keyframes companion-nod {
+  35%,
+  65% {
+    transform: translateY(10px);
+  }
+}
+@keyframes companion-wave {
+  25%,
+  75% {
+    transform: rotate(-6deg) translateX(-6px);
+  }
+  50% {
+    transform: rotate(6deg) translateX(6px);
+  }
+}
 @keyframes companion-tilt-left {
   40%,
   60% {
@@ -124,7 +148,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .companion-breath,
-  .companion-idle[data-tilt] {
+  .companion-idle[data-tilt],
+  .companion-idle[data-action] {
     animation: none;
   }
 }

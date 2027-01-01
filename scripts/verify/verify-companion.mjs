@@ -30,7 +30,7 @@ const provider = createHttpServer(async (req, res) => {
   // A slow reply, to type more while she answers.
   if (body.includes('慢慢想')) await new Promise((r) => setTimeout(r, 2500));
   const content = body.includes('摸了摸你的頭')
-    ? '[happy] 嘿嘿，好舒服。我們去看櫻花吧！[場景：櫻花]'
+    ? '[happy] 嘿嘿，好舒服。我們去看櫻花吧！[場景：櫻花][動作：點頭]'
     : '[shy] 麻糬好可愛！[記住：養了一隻貓叫麻糬]';
   // A streamed reply comes in two pieces, the second a little later.
   if (JSON.parse(body).stream) {
@@ -210,6 +210,8 @@ try {
       .click({ position: { x: 60, y: 40 }, force: true });
     await call.locator('.companion-line').getByText('嘿嘿，好舒服。').waitFor();
     await call.getByRole('img', { name: '角色，表情：happy' }).waitFor();
+    await call.locator('.companion-avatar [data-action="nod"]').waitFor();
+    assert.doesNotMatch(await call.innerText(), /動作|點頭/);
     await until(
       () => page.evaluate(() => window.said.filter((s) => s !== '<cancel>')),
       (said) => said.length === 2,

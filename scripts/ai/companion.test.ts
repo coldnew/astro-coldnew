@@ -31,6 +31,15 @@ test('parseReply: the face, the words and what to remember, tags never spoken', 
   const unknown = parseReply('走吧 [場景：月球]');
   expect(unknown.text).toBe('走吧');
   expect(unknown.scene).toBeUndefined();
+  expect(parseReply('[happy] 嗨！[動作：點頭]')).toEqual({
+    text: '嗨！',
+    emotion: 'happy',
+    remember: [],
+    action: 'nod',
+  });
+  expect(parseReply('[shy] 嗯 [動作：揮手]').action).toBe('wave');
+  expect(parseReply('走吧 [動作：跳舞]').action).toBeUndefined();
+  expect(parseReply('走吧 [動作：跳舞]').text).toBe('走吧');
 });
 
 test('cleanLook keeps known choices and colors only', () => {

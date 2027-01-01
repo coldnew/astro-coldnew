@@ -2,7 +2,7 @@ import { Mic, PhoneOff, Send, Volume2, VolumeX } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { haptic } from '../offline-photos';
 import { Avatar } from './Avatar';
-import type { Emotion, TouchPart } from './Avatar2D';
+import type { Action, Emotion, TouchPart } from './Avatar2D';
 import { canListen, type Listening, listen } from './companion-listen';
 import type { Companion } from './companion-types';
 
@@ -17,6 +17,7 @@ function clock(seconds: number) {
 export function CompanionCall({
   companion,
   emotion,
+  action,
   mouth,
   line,
   streamed,
@@ -30,6 +31,7 @@ export function CompanionCall({
 }: {
   companion: Companion;
   emotion: Emotion;
+  action?: Action;
   mouth: number;
   line: string;
   /** Her reply is coming in; show it instead of the dots. */
@@ -123,6 +125,7 @@ export function CompanionCall({
         <Avatar
           companionId={companion.id}
           emotion={emotion}
+          action={action}
           mouth={mouth}
           gaze={gaze}
           appearance={companion.look}

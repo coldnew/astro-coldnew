@@ -8,6 +8,7 @@ export type Emotion =
   | 'surprised'
   | 'shy'
   | 'thinking';
+export type Action = 'nod' | 'tilt' | 'wave';
 export type TouchPart = 'head' | 'face' | 'body';
 export type Appearance = {
   hair: 'long' | 'bob' | 'twintails' | 'ponytail' | 'short';
@@ -41,6 +42,8 @@ export type AvatarProps = {
   onTouch?: (part: TouchPart) => void;
   /** A small, decorative face (lists, headers): no blinking or breathing. */
   still?: boolean;
+  /** A call gesture, separate from the face. */
+  action?: Action;
 };
 
 // Brow tilt (deg, inner end) and lift per emotion.
@@ -73,6 +76,7 @@ export function Avatar2D({
   appearance = DEFAULT_APPEARANCE,
   onTouch,
   still = false,
+  action,
 }: AvatarProps) {
   const [blink, setBlink] = useState(false);
   useEffect(() => {
@@ -94,7 +98,7 @@ export function Avatar2D({
   // Now and then a small head tilt, left or right, so she is never frozen.
   const [tiltSide, setTiltSide] = useState<'left' | 'right'>();
   useEffect(() => {
-    if (still) return;
+    if (still || action) return;
     let timer = 0;
     const next = () => {
       timer = window.setTimeout(
@@ -110,7 +114,7 @@ export function Avatar2D({
     };
     next();
     return () => window.clearTimeout(timer);
-  }, [still]);
+  }, [still, action]);
 
   const { hair, hairColor, eyeColor, skin, outfit, outfitColor, accessory } =
     appearance;
@@ -190,7 +194,11 @@ export function Avatar2D({
       aria-hidden={still || undefined}
       aria-label={still ? undefined : `角色，表情：${emotion}`}
     >
-      <g className="companion-idle" data-tilt={tiltSide}>
+      <g
+        className="companion-idle"
+        data-tilt={action ? undefined : tiltSide}
+        data-action={action}
+      >
         <g className={still ? undefined : 'companion-breath'}>
           <path d={BACK_HAIR[hair]} fill={hairColor} />
           <path
