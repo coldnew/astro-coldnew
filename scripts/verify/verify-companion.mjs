@@ -328,6 +328,19 @@ try {
     );
     const beforeWave = prompts.length;
     await page.evaluate(() => window.said.splice(0));
+    // One short line: poll the SVG mouth, because it can close before a
+    // locator wait notices data-shape.
+    const sawFaceShape = until(
+      () =>
+        page.evaluate(
+          () =>
+            document
+              .querySelector('.companion-avatar [data-shape]')
+              ?.getAttribute('data-shape') ?? ''
+        ),
+      (shape) => Boolean(shape),
+      { label: `${name}: face touch shows a mouth shape` }
+    );
     await call.locator('[data-touch="face"]').click({ force: true });
     await until(
       () =>
@@ -337,6 +350,10 @@ try {
       Boolean,
       { label: `${name}: face touch is sent` }
     );
+    await call.locator('.companion-line').getByText('臉頰好癢。').waitFor();
+    await sawFaceShape;
+    await call.getByRole('img', { name: '角色，表情：happy' }).waitFor();
+    await call.locator('.companion-avatar[data-intensity="0.7"]').waitFor();
     await call.locator('.companion-avatar [data-action="wave"]').waitFor();
     assert.doesNotMatch(await call.innerText(), /動作|揮手/);
     await until(
@@ -912,6 +929,17 @@ try {
       const canvas = call.locator('canvas');
       const box = await canvas.boundingBox();
       assert.ok(box, 'VRM canvas is on screen');
+      // One short line: poll the canvas, because the open-mouth shape can
+      // disappear before a locator wait notices it.
+      const sawVrmFaceShape = until(
+        () =>
+          call
+            .locator('canvas')
+            .evaluate((el) => el.dataset.shape ?? '')
+            .catch(() => ''),
+        (shape) => Boolean(shape),
+        { label: `${name}: VRM face touch shows a mouth shape` }
+      );
       await canvas.click({
         position: { x: box.width / 2, y: box.height * 0.45 },
       });
@@ -923,6 +951,10 @@ try {
         Boolean,
         { label: `${name}: VRM face touch is sent` }
       );
+      await call.locator('.companion-line').getByText('臉頰好癢。').waitFor();
+      await sawVrmFaceShape;
+      await call.getByRole('img', { name: '角色，表情：happy' }).waitFor();
+      await call.locator('canvas[data-intensity="0.7"]').waitFor();
       await call.locator('canvas[data-action="wave"]').waitFor();
       assert.doesNotMatch(await call.innerText(), /動作|揮手/);
       await until(
